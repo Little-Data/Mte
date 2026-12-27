@@ -9,7 +9,7 @@
 <p align="center">A lightweight, responsive native code editor for macOS, Windows, and Linux.</p>
 
 <p align="center">
-  <a href="mygo.json"><img src="https://img.shields.io/badge/MTE-0.1.4-4F6EF7" alt="MTE 0.1.4"></a>
+  <a href="https://github.com/Open-Mte/Mte/releases/latest"><img src="https://img.shields.io/github/v/release/Open-Mte/Mte?label=MTE&color=4F6EF7" alt="MTE Latest Release"></a>
   <a href="go.mod"><img src="https://img.shields.io/badge/Go-1.27.3-00ADD8" alt="Go 1.27.3"></a>
   <a href="https://github.com/egoist/mygo/releases/tag/v1.0.0-beta.16"><img src="https://img.shields.io/badge/MyGo-v1.0.0--beta.16-6E40C9" alt="MyGo v1.0.0-beta.16"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue" alt="GNU GPL v3.0"></a>
