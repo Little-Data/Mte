@@ -201,7 +201,7 @@
   "minimapLeft": "Left",
   "minimapRight": "Right",
   "encoding": "Encoding",
-  "encodingDescription": "Choose an encoding for files without a BOM. Auto Detect tries UTF-8 first and asks if the encoding is unclear.",
+  "encodingDescription": "Choose an encoding for files without a BOM. Auto Detect tries UTF-8 first, then detects legacy encodings, and asks if unclear.",
   "endOfLine": "End of Line",
   "endOfLineDescription": "Choose a line ending for files that have none. Existing line endings are preserved.",
   "defaultLanguage": "Default Language",

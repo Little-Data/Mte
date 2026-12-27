@@ -11,7 +11,11 @@ func TestOpenFileAtCharacterColumn(t *testing.T) {
 	root := t.TempDir()
 	write(t, root, "gbk.txt", "first\r\n\xd6\xd0\xce\xc4text")
 	path := filepath.Join(root, "gbk.txt")
-	a, tt, c := preferenceApp(t, root, settings.Store{})
+	store := settings.Store{Dir: t.TempDir()}
+	if err := store.Save("", settings.Values{fileEncoding: "UTF-8"}); err != nil {
+		t.Fatal(err)
+	}
+	a, tt, c := preferenceApp(t, root, store)
 	c.Post(func() { a.openFileAt(path, 2, 3) })
 	until(t, tt, func() bool { return a.picker.Peek() != nil })
 	click(t, tt, "GBK")

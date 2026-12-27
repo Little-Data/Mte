@@ -2,11 +2,14 @@ package app
 
 import (
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
+	"golang.org/x/text/encoding/simplifiedchinese"
 
+	"mte/internal/settings"
 	"mte/internal/textfile"
 )
 
@@ -209,10 +212,32 @@ func TestPickEncoding(t *testing.T) {
 	checkBytes(t, d, "\ufeff中文\n")
 }
 
+func TestAutoDetectLegacyEncodingOnOpen(t *testing.T) {
+	root := t.TempDir()
+	// Windows Notepad ANSI (GBK) text long enough to be detected across all locales.
+	gbkBytes, err := simplifiedchinese.GBK.NewEncoder().Bytes([]byte("这是一份使用系统记事本以ANSI格式保存的简体中文文件，包含多句用于自动检测编码的文本内容。\r\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, root, "ansi.txt", string(gbkBytes))
+	a, tt := testApp(t, root)
+	until(t, tt, func() bool { return tt.HasExactText("ansi.txt") })
+	click(t, tt, "ansi.txt")
+	until(t, tt, func() bool { return a.current() != nil })
+	d := a.current()
+	if d.encoding.Peek() != textfile.GBK || !tt.HasExactText("GBK") || !strings.Contains(d.edit.Buffer.String(), "记事本以ANSI格式保存") {
+		t.Fatalf("auto-detected document = (%s, %q)", d.encoding.Peek(), d.edit.Buffer.String())
+	}
+}
+
 func TestChooseLegacyEncodingOnOpen(t *testing.T) {
 	root := t.TempDir()
 	write(t, root, "gbk.txt", "\xd6\xd0\xce\xc4")
-	a, tt := testApp(t, root)
+	store := settings.Store{Dir: t.TempDir()}
+	if err := store.Save("", settings.Values{fileEncoding: "UTF-8"}); err != nil {
+		t.Fatal(err)
+	}
+	a, tt, _ := preferenceApp(t, root, store)
 	until(t, tt, func() bool { return tt.HasExactText("gbk.txt") })
 	click(t, tt, "gbk.txt")
 	until(t, tt, func() bool { return a.picker.Peek() != nil })

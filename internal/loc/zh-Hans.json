@@ -201,7 +201,7 @@
   "minimapLeft": "左侧",
   "minimapRight": "右侧",
   "encoding": "文件编码",
-  "encodingDescription": "打开无 BOM 文件时使用的编码。自动模式优先使用 UTF-8，无法识别时询问。",
+  "encodingDescription": "打开无 BOM 文件时使用的编码。自动模式优先使用 UTF-8，否则自动检测编码，无法确定时询问。",
   "endOfLine": "换行符",
   "endOfLineDescription": "设置尚无换行符的文件使用的换行符。已有换行符保持原样。",
   "defaultLanguage": "默认语言",

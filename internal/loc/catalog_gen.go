@@ -2458,13 +2458,13 @@ func (msgs Messages) Encoding() string {
 	return Catalog.Format(msgs.locale, "encoding", nil)
 }
 
-// EncodingDescription says "打开无 BOM 文件时使用的编码。自动模式优先使用 UTF-8，无法识别时询问。"
+// EncodingDescription says "打开无 BOM 文件时使用的编码。自动模式优先使用 UTF-8…"
 // in the language the app shows.
 func EncodingDescription() string {
 	return Catalog.Say("encodingDescription", nil)
 }
 
-// EncodingDescription says "打开无 BOM 文件时使用的编码。自动模式优先使用 UTF-8，无法识别时询问。"
+// EncodingDescription says "打开无 BOM 文件时使用的编码。自动模式优先使用 UTF-8…"
 // in the language of msgs.
 func (msgs Messages) EncodingDescription() string {
 	return Catalog.Format(msgs.locale, "encodingDescription", nil)

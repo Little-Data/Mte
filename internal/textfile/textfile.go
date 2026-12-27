@@ -265,14 +265,16 @@ func Untitled(enc Encoding) *File {
 
 func (f *File) IsUntitled() bool { return f.path == "" }
 
-// OpenAs reads the file with a specified encoding. An empty choice means
-// BOM detection with a strict UTF-8 fallback, never a guessed legacy code page.
+// OpenAs reads the file with a specified encoding. An empty choice runs BOM
+// detection, then strict UTF-8 validation, and falls back to automatic legacy
+// encoding detection when the input is not valid UTF-8.
 func OpenAs(path string, enc Encoding) (string, *File, error) {
 	return OpenPreferred(path, enc, "")
 }
 
 // OpenPreferred gives an explicit reopen request priority over a BOM.
-// A saved preference is used only when neither one specifies the encoding.
+// A saved preference is used only when neither one specifies the encoding;
+// when both are empty (auto mode), non-UTF-8 files are detected automatically.
 // Files are read in chunks so binary or invalid UTF-8 inputs fail fast
 // before allocating space for the full document.
 type asyncChunkHasher struct {
@@ -341,11 +343,16 @@ func OpenPreferred(path string, enc, preferred Encoding) (string, *File, error) 
 	if err != nil {
 		return "", nil, fmt.Errorf("%s%w", loc.FilesOpenFailed(), err)
 	}
+	autoDetect := false
 	first := chunkBuf[:n]
 	if enc == "" {
 		enc = detect(first)
-		if enc == UTF8 && preferred != "" {
-			enc = preferred
+		if enc == UTF8 {
+			if preferred != "" {
+				enc = preferred
+			} else {
+				autoDetect = true
+			}
 		}
 	}
 	format, ok := formats[enc]
@@ -379,6 +386,8 @@ func OpenPreferred(path string, enc, preferred Encoding) (string, *File, error) 
 		pendLen := 0
 		grown := false
 		firstChunk := true
+		chunkIndex := 0
+		invalidUTF8 := false
 		for {
 			chunk := chunkBuf[:n]
 			if len(chunk) > 0 {
@@ -408,6 +417,10 @@ func OpenPreferred(path string, enc, preferred Encoding) (string, *File, error) 
 					} else {
 						r, w := utf8.DecodeRune(merged)
 						if r == utf8.RuneError && w == 1 {
+							if autoDetect {
+								invalidUTF8 = true
+								break
+							}
 							return "", nil, ErrEncoding
 						}
 						out.Write(pending[:w])
@@ -426,9 +439,17 @@ func OpenPreferred(path string, enc, preferred Encoding) (string, *File, error) 
 						}
 					}
 					if !utf8.Valid(data[:split]) {
+						if autoDetect {
+							invalidUTF8 = true
+							break
+						}
 						return "", nil, ErrEncoding
 					}
 					if eof && split < len(data) {
+						if autoDetect {
+							invalidUTF8 = true
+							break
+						}
 						return "", nil, ErrEncoding
 					}
 					if !grown {
@@ -452,9 +473,102 @@ func OpenPreferred(path string, enc, preferred Encoding) (string, *File, error) 
 			if err != nil {
 				return "", nil, fmt.Errorf("%s%w", loc.FilesOpenFailed(), err)
 			}
+			chunkIndex++
 		}
-		if pendLen > 0 {
-			return "", nil, ErrEncoding
+		if !invalidUTF8 && pendLen > 0 {
+			if autoDetect {
+				invalidUTF8 = true
+			} else {
+				return "", nil, ErrEncoding
+			}
+		}
+		if invalidUTF8 {
+			out.Reset()
+			var raw []byte
+			useFreshHash := chunkIndex > 0
+			if !useFreshHash {
+				if eof {
+					raw = chunkBuf[:n]
+				} else {
+					want := max(int64(n), current.Size())
+					if want > 0 && want <= math.MaxInt {
+						raw = make([]byte, 0, int(want))
+					}
+					raw = append(raw, chunkBuf[:n]...)
+					for {
+						n, eof, err = readFullChunk(in, chunkBuf)
+						if err != nil {
+							return "", nil, fmt.Errorf("%s%w", loc.FilesOpenFailed(), err)
+						}
+						chunk := chunkBuf[:n]
+						if len(chunk) > 0 {
+							if bytes.IndexByte(chunk, 0) >= 0 {
+								return "", nil, errNotText
+							}
+							if hasher != nil {
+								hasher.Write(chunk)
+							}
+							total += int64(len(chunk))
+							raw = append(raw, chunk...)
+						}
+						if eof {
+							break
+						}
+					}
+				}
+			} else {
+				chunkHasher.close()
+				if _, err := in.Seek(0, io.SeekStart); err != nil {
+					return "", nil, fmt.Errorf("%s%w", loc.FilesOpenFailed(), err)
+				}
+				freshHash := sha256.New()
+				var freshTotal int64
+				if current.Size() > 0 && current.Size() <= math.MaxInt {
+					raw = make([]byte, 0, int(current.Size()))
+				}
+				for {
+					n, eof, err = readFullChunk(in, chunkBuf)
+					if err != nil {
+						return "", nil, fmt.Errorf("%s%w", loc.FilesOpenFailed(), err)
+					}
+					chunk := chunkBuf[:n]
+					if len(chunk) > 0 {
+						if bytes.IndexByte(chunk, 0) >= 0 {
+							return "", nil, errNotText
+						}
+						freshHash.Write(chunk)
+						freshTotal += int64(len(chunk))
+						raw = append(raw, chunk...)
+					}
+					if eof {
+						break
+					}
+				}
+				content, detected, err := detectLegacyEncoding(raw)
+				if err != nil {
+					return "", nil, err
+				}
+				var sum [sha256.Size]byte
+				copy(sum[:], freshHash.Sum(nil))
+				f := &File{path: path, sum: sum, size: freshTotal}
+				f.enc.Store(&detected)
+				return content, f, nil
+			}
+			content, detected, err := detectLegacyEncoding(raw)
+			if err != nil {
+				return "", nil, err
+			}
+			if asyncHash {
+				asyncFile.size = total
+				asyncFile.enc.Store(&detected)
+				chunkHasher.close()
+				return content, asyncFile, nil
+			}
+			var sum [sha256.Size]byte
+			copy(sum[:], shaHash.Sum(nil))
+			f := &File{path: path, sum: sum, size: total}
+			f.enc.Store(&detected)
+			return content, f, nil
 		}
 		content := out.String()
 		if asyncHash {
