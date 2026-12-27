@@ -52,6 +52,7 @@ type document struct {
 	editorKind      *ui.Signal[editorID] // Active Layer 1 editor pane ID for this tab.
 	rendered        *ui.Signal[bool]     // Kept synced with preview modes for compatibility.
 	image           *imagePreview        // Raster images have no text buffer.
+	imageZoom       *imagePreviewZoom    // Per-view zoom and scroll state for image preview.
 	custom          any                  // Opaque payload owned by custom non-text editors.
 	binaryNotice    *binaryNoticeInfo    // Non-nil when displaying the binary file warning pane.
 	forcedBinary    bool                 // True when a binary file was forcibly opened as read-only text.

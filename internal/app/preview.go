@@ -68,30 +68,6 @@ func (a *app) previewPage(d *document) {
 	a.markdownPreviewPage(d)
 }
 
-func (a *app) imagePreviewPage(d *document) {
-	ui.Column().Style(fill, s.Height(0), s.Padding(24), s.Justify(s.Center), s.Align(s.Center)).Children(func() {
-		if d.image != nil {
-			ui.Image(func() ui.ImageSource { return d.image.src }).Fit(ui.ScaleDown).
-				Label(d.title()).Style(s.Width(s.Fill), s.Height(s.Fill))
-			return
-		}
-		if d.edit == nil {
-			return
-		}
-		// Parse the current SVG, including unsaved changes, off the UI thread.
-		svg := ui.NewAsync(d.contentVersion, func(_ context.Context, _ uint64) (ui.ImageSource, error) {
-			img, err := decodeImagePreview(d.path, []byte(d.edit.Buffer.String()))
-			if err != nil {
-				return nil, err
-			}
-			return img.src, nil
-		})
-		ui.Errored(func(err error, _ func()) { hint(err.Error()) }, func() {
-			ui.Image(svg).Fit(ui.Contain).Label(d.title()).Style(s.Width(s.Fill), s.Height(s.Fill))
-		})
-	})
-}
-
 func (a *app) markdownPreviewPage(d *document) {
 	if d.edit == nil {
 		return

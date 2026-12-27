@@ -102,6 +102,15 @@ func (a *app) availableCommands() commandList {
 	if a.win != nil {
 		cmds.add(loc.View(), loc.CmdFullScreen(), "toggle full screen", "", a.win.ToggleFullScreen)
 	}
+	if d != nil && d.kind() == editorImagePreview {
+		if nat := d.imageNaturalSize(); nat.Width > 0 && nat.Height > 0 {
+			z := d.ensureImageZoom()
+			cmds.add(loc.View(), loc.ImageZoomSelect(), "zoom level scale percentage image 缩放比例 缩放级别", "", func() { a.pickImageZoom(d) })
+			cmds.add(loc.View(), loc.ImageZoomIn(), "zoom in image enlarge 放大图片 缩放", "", func() { z.zoomIn(d.peekImageNaturalSize()); z.focus() })
+			cmds.add(loc.View(), loc.ImageZoomOut(), "zoom out image shrink 缩小图片 缩放", "", func() { z.zoomOut(d.peekImageNaturalSize()); z.focus() })
+			cmds.add(loc.View(), loc.ImageZoomReset(), "reset zoom whole image fit 整张图片 重置缩放", "", func() { z.setFit(); z.focus() })
+		}
+	}
 	if d != nil && !d.showingPreview() {
 		if d.edit != nil {
 			a.documentCommands(&cmds, d)

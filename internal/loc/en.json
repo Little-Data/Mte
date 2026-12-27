@@ -1370,5 +1370,11 @@
   "editorAssociationRemove": "Remove {pattern}",
   "editorAssociationEmpty": "No custom associations. Built-in editors are selected automatically by file type.",
   "editorAssociationResetDefault": "Use Built-in Default",
-  "editorAssociationsInvalidObject": "Editor associations must be a JSON object mapping patterns to editor IDs."
+  "editorAssociationsInvalidObject": "Editor associations must be a JSON object mapping patterns to editor IDs.",
+  "imageZoomSelect": "Select zoom level",
+  "imageZoomWholeImage": "Whole Image",
+  "imageZoomCurrent": "Current Zoom",
+  "imageZoomIn": "Zoom In Image",
+  "imageZoomOut": "Zoom Out Image",
+  "imageZoomReset": "Reset Image Zoom"
 }

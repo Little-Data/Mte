@@ -1370,5 +1370,11 @@
   "editorAssociationRemove": "移除 {pattern}",
   "editorAssociationEmpty": "暂无自定义关联，默认由各内置编辑器按文件类型自动选择。",
   "editorAssociationResetDefault": "恢复内置默认",
-  "editorAssociationsInvalidObject": "编辑器关联必须是 JSON 对象，键值均为字符串。"
+  "editorAssociationsInvalidObject": "编辑器关联必须是 JSON 对象，键值均为字符串。",
+  "imageZoomSelect": "选择缩放级别",
+  "imageZoomWholeImage": "整张图片",
+  "imageZoomCurrent": "当前缩放",
+  "imageZoomIn": "放大图片",
+  "imageZoomOut": "缩小图片",
+  "imageZoomReset": "重置图片缩放"
 }

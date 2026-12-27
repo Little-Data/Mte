@@ -16497,3 +16497,75 @@ func EditorAssociationsInvalidObject() string {
 func (msgs Messages) EditorAssociationsInvalidObject() string {
 	return Catalog.Format(msgs.locale, "editorAssociationsInvalidObject", nil)
 }
+
+// ImageZoomSelect says "选择缩放级别"
+// in the language the app shows.
+func ImageZoomSelect() string {
+	return Catalog.Say("imageZoomSelect", nil)
+}
+
+// ImageZoomSelect says "选择缩放级别"
+// in the language of msgs.
+func (msgs Messages) ImageZoomSelect() string {
+	return Catalog.Format(msgs.locale, "imageZoomSelect", nil)
+}
+
+// ImageZoomWholeImage says "整张图片"
+// in the language the app shows.
+func ImageZoomWholeImage() string {
+	return Catalog.Say("imageZoomWholeImage", nil)
+}
+
+// ImageZoomWholeImage says "整张图片"
+// in the language of msgs.
+func (msgs Messages) ImageZoomWholeImage() string {
+	return Catalog.Format(msgs.locale, "imageZoomWholeImage", nil)
+}
+
+// ImageZoomCurrent says "当前缩放"
+// in the language the app shows.
+func ImageZoomCurrent() string {
+	return Catalog.Say("imageZoomCurrent", nil)
+}
+
+// ImageZoomCurrent says "当前缩放"
+// in the language of msgs.
+func (msgs Messages) ImageZoomCurrent() string {
+	return Catalog.Format(msgs.locale, "imageZoomCurrent", nil)
+}
+
+// ImageZoomIn says "放大图片"
+// in the language the app shows.
+func ImageZoomIn() string {
+	return Catalog.Say("imageZoomIn", nil)
+}
+
+// ImageZoomIn says "放大图片"
+// in the language of msgs.
+func (msgs Messages) ImageZoomIn() string {
+	return Catalog.Format(msgs.locale, "imageZoomIn", nil)
+}
+
+// ImageZoomOut says "缩小图片"
+// in the language the app shows.
+func ImageZoomOut() string {
+	return Catalog.Say("imageZoomOut", nil)
+}
+
+// ImageZoomOut says "缩小图片"
+// in the language of msgs.
+func (msgs Messages) ImageZoomOut() string {
+	return Catalog.Format(msgs.locale, "imageZoomOut", nil)
+}
+
+// ImageZoomReset says "重置图片缩放"
+// in the language the app shows.
+func ImageZoomReset() string {
+	return Catalog.Say("imageZoomReset", nil)
+}
+
+// ImageZoomReset says "重置图片缩放"
+// in the language of msgs.
+func (msgs Messages) ImageZoomReset() string {
+	return Catalog.Format(msgs.locale, "imageZoomReset", nil)
+}

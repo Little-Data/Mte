@@ -176,14 +176,14 @@ func (imagePreviewPane) Mount(a *app, g *editorGroup, d *document) {
 		}
 		a.imagePreviewPage(d)
 		if a.tabs.active.Peek() == g {
-			g.body.Focus()
+			imagePreviewPane{}.Focus(g, d)
 		}
 		return
 	}
 	a.breadcrumbs(g, documentView{doc: d, kind: editorImagePreview, rendered: true})
 	a.imagePreviewPage(d)
 	if a.tabs.active.Peek() == g {
-		g.body.Focus()
+		imagePreviewPane{}.Focus(g, d)
 	}
 }
 
@@ -199,33 +199,63 @@ func (imagePreviewPane) RenderActions(a *app, _ *editorGroup, d *document, narro
 	})
 }
 
-func (imagePreviewPane) RenderStatus(_ *app, d *document) {
+func (imagePreviewPane) RenderStatus(a *app, d *document) {
 	if d == nil {
 		return
 	}
+	z := d.ensureImageZoom()
 	if d.image != nil {
-		ui.Text(formatSize(d.image.size))
-		ui.Text(fmt.Sprintf("%d × %d px", d.image.width, d.image.height))
+		ui.Text(formatSize(d.image.size)).Style(s.NoWrap(true))
+		ui.Text(fmt.Sprintf("%d × %d px", d.image.width, d.image.height)).Style(s.NoWrap(true))
 	} else if d.edit != nil {
 		fileSizeView(d)
+		ui.Show(func() bool {
+			sz := z.svgSize.Get()
+			return sz.Width > 0 && sz.Height > 0
+		}, func() {
+			ui.Text(func() string {
+				sz := z.svgSize.Get()
+				return fmt.Sprintf("%d × %d px", int(sz.Width+0.5), int(sz.Height+0.5))
+			}).Style(s.NoWrap(true))
+		})
 	}
 	ui.Box().Style(flex)
 	if d.edit != nil {
 		ui.Text(loc.Saving()).Hidden(func() bool { return !d.saving.Get() })
 	}
+	ui.Row().Style(fixedRow, s.Height(s.Fill)).Children(func() {
+		ui.Show(func() bool {
+			nat := d.imageNaturalSize()
+			return nat.Width > 0 && nat.Height > 0
+		}, func() {
+			ui.ButtonBase().Style(a.themeStyle(tpStatusAction)).
+				Label(loc.ImageZoomSelect()).Tooltip(loc.ImageZoomSelect()).KeepFocus().
+				OnClick(func() { a.pickImageZoom(d) }).Children(func() {
+				ui.Text(func() string {
+					return formatImageZoom(z.effectiveScale(d.imageNaturalSize()))
+				}).Style(s.NoWrap(true))
+			})
+		})
+	})
 	ui.Row().Style(fixedRow, s.Gap(5)).Children(func() {
 		icon(lockIcon, 13)
 		ui.Text(loc.FilesImagePreview())
 	})
 }
 
-func (imagePreviewPane) Focus(g *editorGroup, _ *document) { g.body.Focus() }
+func (imagePreviewPane) Focus(g *editorGroup, d *document) {
+	if d != nil && d.imageZoom != nil && d.imageZoom.focus() {
+		return
+	}
+	g.body.Focus()
+}
 
 func (imagePreviewPane) Clone(a *app, source *document) *document {
 	view := *source
 	view.gitEdit = nil
 	view.preview = ui.NewSignal(false)
 	view.pinned = ui.NewSignal(false)
+	view.imageZoom = source.imageZoom.clone()
 	if source.edit != nil {
 		a.restoreTextView(&view, source)
 	} else {
