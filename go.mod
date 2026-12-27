@@ -8,6 +8,7 @@ require (
 	ekesti.dev/limn v0.10.2
 	github.com/ebitengine/purego v0.11.1
 	github.com/egoist/mygo v1.0.0-beta.16
+	github.com/gogs/chardet v0.0.0-20211120154057-b7413eaefb8f
 	golang.org/x/image v0.46.0
 	golang.org/x/net v0.59.0
 	golang.org/x/sys v0.50.0

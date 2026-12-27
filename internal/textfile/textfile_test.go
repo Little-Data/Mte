@@ -186,10 +186,15 @@ func TestLargeFileRoundTripAndChunkBoundaries(t *testing.T) {
 		t.Fatal("SameDigest did not match saved large file")
 	}
 
-	// Invalid UTF-8 straddling the chunk boundary must still be rejected.
+	// Invalid UTF-8 straddling the chunk boundary must still be rejected in UTF-8 mode.
 	bad := strings.Repeat("a", streamChunkSize-1) + "\xe4\xb8" + "x"
-	if _, _, err := Open(sample(t, bad)); !errors.Is(err, ErrEncoding) {
+	if _, _, err := OpenAs(sample(t, bad), UTF8); !errors.Is(err, ErrEncoding) {
 		t.Fatalf("expected ErrEncoding across chunk boundary, got %v", err)
+	}
+	// Bytes invalid in every supported encoding must still be rejected in auto mode.
+	undecodable := strings.Repeat("a", streamChunkSize-1) + "\x81\x20"
+	if _, _, err := Open(sample(t, undecodable)); !errors.Is(err, ErrEncoding) {
+		t.Fatalf("expected ErrEncoding for undecodable bytes across chunk boundary, got %v", err)
 	}
 	// NUL byte after the first chunk must still be rejected as binary.
 	bin := strings.Repeat("a", streamChunkSize+10) + "\x00"

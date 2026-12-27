@@ -39,12 +39,16 @@ func TestEncodingRoundTrips(t *testing.T) {
 			if got, err := EncodedSize(strings.NewReader(tc.content), tc.enc); err != nil || got != len(tc.disk) {
 				t.Fatalf("size %d, want %d, error %v", got, len(tc.disk), err)
 			}
-			text, reopened, err := Open(path)
+			var text string
+			var reopened *File
 			if !tc.auto {
-				if !errors.Is(err, ErrEncoding) {
-					t.Fatalf("expected explicit encoding choice, got %v", err)
+				// Explicit UTF-8 preference must never guess a legacy encoding.
+				if _, _, err := OpenPreferred(path, "", UTF8); !errors.Is(err, ErrEncoding) {
+					t.Fatalf("expected explicit UTF-8 preference to reject %s, got %v", tc.enc, err)
 				}
 				text, reopened, err = OpenAs(path, tc.enc)
+			} else {
+				text, reopened, err = Open(path)
 			}
 			if err != nil || text != tc.content || reopened.Encoding() != tc.enc {
 				t.Fatalf("reopen %q, %v, %v", text, reopened, err)
