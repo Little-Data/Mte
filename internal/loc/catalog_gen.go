@@ -16569,3 +16569,243 @@ func ImageZoomReset() string {
 func (msgs Messages) ImageZoomReset() string {
 	return Catalog.Format(msgs.locale, "imageZoomReset", nil)
 }
+
+// EditorVideoPreviewName says "视频预览"
+// in the language the app shows.
+func EditorVideoPreviewName() string {
+	return Catalog.Say("editorVideoPreviewName", nil)
+}
+
+// EditorVideoPreviewName says "视频预览"
+// in the language of msgs.
+func (msgs Messages) EditorVideoPreviewName() string {
+	return Catalog.Format(msgs.locale, "editorVideoPreviewName", nil)
+}
+
+// FilesVideoPreview says "视频预览"
+// in the language the app shows.
+func FilesVideoPreview() string {
+	return Catalog.Say("filesVideoPreview", nil)
+}
+
+// FilesVideoPreview says "视频预览"
+// in the language of msgs.
+func (msgs Messages) FilesVideoPreview() string {
+	return Catalog.Format(msgs.locale, "filesVideoPreview", nil)
+}
+
+// FilesInvalidVideo says "无法读取此视频文件。"
+// in the language the app shows.
+func FilesInvalidVideo() string {
+	return Catalog.Say("filesInvalidVideo", nil)
+}
+
+// FilesInvalidVideo says "无法读取此视频文件。"
+// in the language of msgs.
+func (msgs Messages) FilesInvalidVideo() string {
+	return Catalog.Format(msgs.locale, "filesInvalidVideo", nil)
+}
+
+// VideoPlay says "播放"
+// in the language the app shows.
+func VideoPlay() string {
+	return Catalog.Say("videoPlay", nil)
+}
+
+// VideoPlay says "播放"
+// in the language of msgs.
+func (msgs Messages) VideoPlay() string {
+	return Catalog.Format(msgs.locale, "videoPlay", nil)
+}
+
+// VideoPause says "暂停"
+// in the language the app shows.
+func VideoPause() string {
+	return Catalog.Say("videoPause", nil)
+}
+
+// VideoPause says "暂停"
+// in the language of msgs.
+func (msgs Messages) VideoPause() string {
+	return Catalog.Format(msgs.locale, "videoPause", nil)
+}
+
+// VideoReplay says "重新播放"
+// in the language the app shows.
+func VideoReplay() string {
+	return Catalog.Say("videoReplay", nil)
+}
+
+// VideoReplay says "重新播放"
+// in the language of msgs.
+func (msgs Messages) VideoReplay() string {
+	return Catalog.Format(msgs.locale, "videoReplay", nil)
+}
+
+// VideoSeek says "播放进度"
+// in the language the app shows.
+func VideoSeek() string {
+	return Catalog.Say("videoSeek", nil)
+}
+
+// VideoSeek says "播放进度"
+// in the language of msgs.
+func (msgs Messages) VideoSeek() string {
+	return Catalog.Format(msgs.locale, "videoSeek", nil)
+}
+
+// VideoMute says "静音"
+// in the language the app shows.
+func VideoMute() string {
+	return Catalog.Say("videoMute", nil)
+}
+
+// VideoMute says "静音"
+// in the language of msgs.
+func (msgs Messages) VideoMute() string {
+	return Catalog.Format(msgs.locale, "videoMute", nil)
+}
+
+// VideoUnmute says "取消静音"
+// in the language the app shows.
+func VideoUnmute() string {
+	return Catalog.Say("videoUnmute", nil)
+}
+
+// VideoUnmute says "取消静音"
+// in the language of msgs.
+func (msgs Messages) VideoUnmute() string {
+	return Catalog.Format(msgs.locale, "videoUnmute", nil)
+}
+
+// VideoVolume says "音量"
+// in the language the app shows.
+func VideoVolume() string {
+	return Catalog.Say("videoVolume", nil)
+}
+
+// VideoVolume says "音量"
+// in the language of msgs.
+func (msgs Messages) VideoVolume() string {
+	return Catalog.Format(msgs.locale, "videoVolume", nil)
+}
+
+// VideoLoop says "循环播放"
+// in the language the app shows.
+func VideoLoop() string {
+	return Catalog.Say("videoLoop", nil)
+}
+
+// VideoLoop says "循环播放"
+// in the language of msgs.
+func (msgs Messages) VideoLoop() string {
+	return Catalog.Format(msgs.locale, "videoLoop", nil)
+}
+
+// VideoSpeed says "播放速度"
+// in the language the app shows.
+func VideoSpeed() string {
+	return Catalog.Say("videoSpeed", nil)
+}
+
+// VideoSpeed says "播放速度"
+// in the language of msgs.
+func (msgs Messages) VideoSpeed() string {
+	return Catalog.Format(msgs.locale, "videoSpeed", nil)
+}
+
+// VideoLoading says "正在加载视频…"
+// in the language the app shows.
+func VideoLoading() string {
+	return Catalog.Say("videoLoading", nil)
+}
+
+// VideoLoading says "正在加载视频…"
+// in the language of msgs.
+func (msgs Messages) VideoLoading() string {
+	return Catalog.Format(msgs.locale, "videoLoading", nil)
+}
+
+// VideoBuffering says "正在缓冲…"
+// in the language the app shows.
+func VideoBuffering() string {
+	return Catalog.Say("videoBuffering", nil)
+}
+
+// VideoBuffering says "正在缓冲…"
+// in the language of msgs.
+func (msgs Messages) VideoBuffering() string {
+	return Catalog.Format(msgs.locale, "videoBuffering", nil)
+}
+
+// VideoPlaybackFailed says "无法播放此视频"
+// in the language the app shows.
+func VideoPlaybackFailed() string {
+	return Catalog.Say("videoPlaybackFailed", nil)
+}
+
+// VideoPlaybackFailed says "无法播放此视频"
+// in the language of msgs.
+func (msgs Messages) VideoPlaybackFailed() string {
+	return Catalog.Format(msgs.locale, "videoPlaybackFailed", nil)
+}
+
+// VideoUnsupportedSystem says "当前系统缺少可用的媒体播放框架。"
+// in the language the app shows.
+func VideoUnsupportedSystem() string {
+	return Catalog.Say("videoUnsupportedSystem", nil)
+}
+
+// VideoUnsupportedSystem says "当前系统缺少可用的媒体播放框架。"
+// in the language of msgs.
+func (msgs Messages) VideoUnsupportedSystem() string {
+	return Catalog.Format(msgs.locale, "videoUnsupportedSystem", nil)
+}
+
+// VideoRetry says "重新加载"
+// in the language the app shows.
+func VideoRetry() string {
+	return Catalog.Say("videoRetry", nil)
+}
+
+// VideoRetry says "重新加载"
+// in the language of msgs.
+func (msgs Messages) VideoRetry() string {
+	return Catalog.Format(msgs.locale, "videoRetry", nil)
+}
+
+// VideoTogglePlay says "播放/暂停视频"
+// in the language the app shows.
+func VideoTogglePlay() string {
+	return Catalog.Say("videoTogglePlay", nil)
+}
+
+// VideoTogglePlay says "播放/暂停视频"
+// in the language of msgs.
+func (msgs Messages) VideoTogglePlay() string {
+	return Catalog.Format(msgs.locale, "videoTogglePlay", nil)
+}
+
+// VideoToggleMute says "切换视频静音"
+// in the language the app shows.
+func VideoToggleMute() string {
+	return Catalog.Say("videoToggleMute", nil)
+}
+
+// VideoToggleMute says "切换视频静音"
+// in the language of msgs.
+func (msgs Messages) VideoToggleMute() string {
+	return Catalog.Format(msgs.locale, "videoToggleMute", nil)
+}
+
+// VideoToggleLoop says "切换视频循环"
+// in the language the app shows.
+func VideoToggleLoop() string {
+	return Catalog.Say("videoToggleLoop", nil)
+}
+
+// VideoToggleLoop says "切换视频循环"
+// in the language of msgs.
+func (msgs Messages) VideoToggleLoop() string {
+	return Catalog.Format(msgs.locale, "videoToggleLoop", nil)
+}

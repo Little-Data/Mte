@@ -72,6 +72,7 @@ func (a *app) view() {
 		if c.Locale() != language {
 			return
 		}
+		a.releaseAllTabResources()
 		a.terminals.closeAll()
 		a.lsp.reset(nil)
 		a.lsp.bind(nil)

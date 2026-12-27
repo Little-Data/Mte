@@ -53,6 +53,7 @@ type document struct {
 	rendered        *ui.Signal[bool]     // Kept synced with preview modes for compatibility.
 	image           *imagePreview        // Raster images have no text buffer.
 	imageZoom       *imagePreviewZoom    // Per-view zoom and scroll state for image preview.
+	video           *videoPreview        // Native video preview player and playback state.
 	custom          any                  // Opaque payload owned by custom non-text editors.
 	binaryNotice    *binaryNoticeInfo    // Non-nil when displaying the binary file warning pane.
 	forcedBinary    bool                 // True when a binary file was forcibly opened as read-only text.
@@ -97,6 +98,9 @@ func (d *document) kind() editorID {
 	if d.image != nil {
 		return editorImagePreview
 	}
+	if d.video != nil {
+		return editorVideoPreview
+	}
 	if d.rendered != nil && d.rendered.Get() {
 		if isSVG(d.path) {
 			return editorImagePreview
@@ -121,6 +125,24 @@ func (d *document) setEditorKind(id editorID) {
 	}
 	if d.rendered != nil {
 		d.rendered.Set(isPreviewEditorKind(id))
+	}
+}
+
+func (d *document) releaseResources() {
+	if d == nil {
+		return
+	}
+	if d.video != nil {
+		d.video.close()
+	}
+}
+
+func (a *app) releaseAllTabResources() {
+	if a == nil {
+		return
+	}
+	for d := range a.tabs.views {
+		d.releaseResources()
 	}
 }
 
@@ -358,6 +380,9 @@ func (a *app) addTab(doc *document, line, col int, preview bool, replace *docume
 		if tabs[i].isPinned() {
 			doc.pinned.Set(true)
 			doc.preview.Set(false)
+		}
+		if tabs[i] != doc {
+			tabs[i].releaseResources()
 		}
 		tabs[i] = doc
 	}

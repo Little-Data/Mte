@@ -77,6 +77,7 @@ type app struct {
 	lsp             *lspManager
 	formatter       *formatterManager
 	markdownClient  *http.Client // Optional HTTP client override for tests.
+	openVideo       func(path string) (*ui.VideoPlayer, error) // Optional video opener override for tests.
 	mdImages        *markdownImageStore
 	loading         *ui.Signal[bool]
 	cancelLoad      context.CancelFunc
@@ -275,6 +276,7 @@ func (a *app) openPath(path string) {
 		a.stopLoad()
 		a.leaveSession()
 		a.returnAllEditorViews()
+		a.releaseAllTabResources()
 		a.tabs.Set(nil)
 		a.files.clip.Set(fileClip{})
 		a.files.compare = ""

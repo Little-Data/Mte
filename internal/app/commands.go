@@ -111,6 +111,12 @@ func (a *app) availableCommands() commandList {
 			cmds.add(loc.View(), loc.ImageZoomReset(), "reset zoom whole image fit 整张图片 重置缩放", "", func() { z.setFit(); z.focus() })
 		}
 	}
+	if d != nil && d.kind() == editorVideoPreview && d.video != nil {
+		v := d.video
+		cmds.add(loc.View(), loc.VideoTogglePlay(), "video play pause 播放 暂停 视频", "", func() { v.togglePlay(); v.focus() })
+		cmds.add(loc.View(), loc.VideoToggleMute(), "video mute unmute sound audio 静音 取消静音 视频", "", func() { v.toggleMute(); v.focus() })
+		cmds.add(loc.View(), loc.VideoToggleLoop(), "video loop repeat 循环播放 视频", "", func() { v.toggleLoop(); v.focus() })
+	}
 	if d != nil && !d.showingPreview() {
 		if d.edit != nil {
 			a.documentCommands(&cmds, d)

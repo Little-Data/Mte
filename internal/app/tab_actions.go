@@ -154,6 +154,7 @@ func (a *app) closeViews(docs []*document) {
 				}
 				a.rememberClosed(g, i, d)
 				g.remove(i)
+				d.releaseResources()
 				a.tabs.closeEmpty(g)
 				if a.manager != nil {
 					a.manager.wait.onDocClosed(a, d)

@@ -353,6 +353,7 @@ func (t *treeActions) relocate(from, to string, dirty map[*textModel]fileRevisio
 				if i < current {
 					index--
 				}
+				d.releaseResources()
 				continue
 			}
 			tabs = append(tabs, d.moved(to+strings.TrimPrefix(d.path, from), a.registry(), a.editorRegistry()))
@@ -380,6 +381,12 @@ func (d *document) moved(path string, langs *languages.Registry, editors *editor
 	moved.blameOwner = nil
 	moved.merge = ui.NewSignal[*mergeEditor](nil)
 	moved.path = path
+	if moved.video != nil {
+		moved.video.close()
+		v := newVideoPreview(path, moved.video.size)
+		moved.video = v
+		moved.custom = v
+	}
 	if moved.edit == nil {
 		return &moved
 	}

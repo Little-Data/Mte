@@ -266,6 +266,91 @@ func (imagePreviewPane) Clone(a *app, source *document) *document {
 
 func (imagePreviewPane) AllowSplit(_ *document) bool { return true }
 
+// --- Video Preview Pane ---
+
+type videoPreviewPane struct{}
+
+func (videoPreviewPane) ID() editorID { return editorVideoPreview }
+
+func (videoPreviewPane) Mount(a *app, g *editorGroup, d *document) {
+	a.breadcrumbs(g, documentView{doc: d, kind: editorVideoPreview, rendered: true})
+	a.videoPreviewPage(d)
+	if a.tabs.active.Peek() == g {
+		videoPreviewPane{}.Focus(g, d)
+	}
+}
+
+func (videoPreviewPane) RenderActions(_ *app, _ *editorGroup, _ *document, _ func(float32) bool) {}
+
+func (videoPreviewPane) RenderStatus(_ *app, d *document) {
+	if d == nil || d.video == nil {
+		return
+	}
+	v := d.video
+	if v.size >= 0 {
+		ui.Text(formatSize64(v.size)).Style(s.NoWrap(true))
+	}
+	ui.Show(func() bool {
+		p := v.player.Get()
+		if p == nil {
+			return false
+		}
+		w, h := p.Size()
+		return w > 0 && h > 0
+	}, func() {
+		ui.Text(func() string {
+			p := v.player.Get()
+			if p == nil {
+				return ""
+			}
+			w, h := p.Size()
+			if w <= 0 || h <= 0 {
+				return ""
+			}
+			return fmt.Sprintf("%d × %d px", w, h)
+		}).Style(s.NoWrap(true))
+	})
+	ui.Show(func() bool {
+		p := v.player.Get()
+		return p != nil && p.Duration() > 0
+	}, func() {
+		ui.Text(func() string {
+			p := v.player.Get()
+			if p == nil {
+				return ""
+			}
+			return formatVideoDuration(p.Duration())
+		}).Style(s.NoWrap(true))
+	})
+	ui.Box().Style(flex)
+	ui.Row().Style(fixedRow, s.Gap(5)).Children(func() {
+		icon(lockIcon, 13)
+		ui.Text(loc.FilesVideoPreview())
+	})
+}
+
+func (videoPreviewPane) Focus(g *editorGroup, d *document) {
+	if d != nil && d.video != nil && d.video.focus() {
+		return
+	}
+	g.body.Focus()
+}
+
+func (videoPreviewPane) Clone(_ *app, source *document) *document {
+	view := *source
+	view.preview = ui.NewSignal(false)
+	view.pinned = ui.NewSignal(false)
+	view.editorKind = ui.NewSignal(editorVideoPreview)
+	if source.video != nil {
+		v := newVideoPreview(source.video.path, source.video.size)
+		view.video = v
+		view.custom = v
+	}
+	return &view
+}
+
+func (videoPreviewPane) AllowSplit(_ *document) bool { return true }
+
 // --- Binary / Unsupported Encoding Notice Pane ---
 
 type binaryNoticePane struct{}

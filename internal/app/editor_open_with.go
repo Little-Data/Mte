@@ -210,6 +210,7 @@ func (a *app) reopenTabWithEditor(d *document, targetID editorID, forceText bool
 					next.pinned = ui.NewSignal(d.isPinned())
 					tabs := slices.Clone(g.tabs.Peek())
 					if at := slices.Index(tabs, d); at >= 0 {
+						d.releaseResources()
 						tabs[at] = next
 						g.tabs.Set(tabs)
 						a.activate(g, at, 0, 0)

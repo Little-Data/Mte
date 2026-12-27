@@ -131,6 +131,12 @@ const (
 
 	previewIcon uiIcon = "preview"
 
+	videoPlayIcon   uiIcon = "video-play"
+	videoPauseIcon  uiIcon = "video-pause"
+	videoVolumeIcon uiIcon = "video-volume"
+	videoMutedIcon  uiIcon = "video-muted"
+	videoLoopIcon   uiIcon = "video-loop"
+
 	methodIcon  uiIcon = "method"
 	typeIcon    uiIcon = "type"
 	fieldIcon   uiIcon = "field"
