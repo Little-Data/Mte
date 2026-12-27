@@ -18,12 +18,12 @@ type navLocation struct {
 	path     string
 	group    weak.Pointer[editorGroup]
 	pos      editor.Pos
-	rendered bool
+	kind     editorID
 	encoding textfile.Encoding
 }
 
 func locationOf(g *editorGroup, d *document) navLocation {
-	at := navLocation{path: d.path, group: weak.Make(g), rendered: d.showingPreview()}
+	at := navLocation{path: d.path, group: weak.Make(g), kind: d.kind()}
 	if d.edit != nil {
 		at.pos = d.edit.CursorPos()
 		at.encoding = d.encoding.Get()
@@ -123,7 +123,7 @@ func (n *navigationHistory) record(at navLocation, explicit bool) {
 	}
 	if n.index < len(n.locations) {
 		prev := n.locations[n.index]
-		same := prev.path == at.path && prev.group == at.group && prev.rendered == at.rendered
+		same := prev.path == at.path && prev.group == at.group && prev.kind == at.kind
 		delta := at.pos.Line - prev.pos.Line
 		if same && (prev.pos == at.pos || !explicit && delta > -10 && delta < 10) {
 			n.locations[n.index] = at
@@ -201,7 +201,11 @@ func (a *app) visitLocation(at navLocation, closed *closedTab, done func(*docume
 			g.tabs.Set(slices.Insert(tabs, i, d))
 		}
 		if d.edit != nil {
-			d.rendered.Set(at.rendered)
+			if at.kind != "" && a.editorRegistry().isTextBacked(at.kind, d.path) {
+				d.setEditorKind(at.kind)
+			} else {
+				d.setEditorKind(editorText)
+			}
 			if closed == nil {
 				d.edit.GoTo(at.pos)
 			} else {
@@ -214,7 +218,12 @@ func (a *app) visitLocation(at navLocation, closed *closedTab, done func(*docume
 		done(d)
 	}
 	for d := range a.tabs.views {
-		if d.diff != nil || d.isGitPreview() || d.path != at.path {
+		if d.diff != nil || d.isGitPreview() || d.panelView != "" || d.path != at.path {
+			continue
+		}
+		compatible := d.peekKind() == at.kind ||
+			(d.edit != nil && !d.forcedBinary && (at.kind == "" || a.editorRegistry().isTextBacked(at.kind, d.path)))
+		if !compatible {
 			continue
 		}
 		if local := g.viewOf(d); local != nil {
@@ -231,7 +240,11 @@ func (a *app) visitLocation(at navLocation, closed *closedTab, done func(*docume
 		done(nil)
 		return
 	}
-	a.readDocument(at.path, fileOpen{loaded: visit}, at.encoding, nil)
+	openID := at.kind
+	if openID == editorBinaryNotice || openID == editorMerge {
+		openID = editorText
+	}
+	a.readDocument(at.path, fileOpen{editorID: openID, loaded: visit}, at.encoding, nil)
 }
 
 func (a *app) relocateNavigation(from, to string) {

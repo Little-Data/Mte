@@ -162,6 +162,16 @@ func (s Store) Load(root string) (Values, error) {
 			values[key] = string(canonical)
 			continue
 		}
+		if key == EditorAssociations {
+			rules, err := ParseEditorAssociations(string(data))
+			if err != nil {
+				return nil, err
+			}
+			if encoded := FormatEditorAssociations(rules); encoded != "" {
+				values[key] = encoded
+			}
+			continue
+		}
 		// Decoding into string directly would silently treat JSON null as "".
 		var value *string
 		if err := json.Unmarshal(data, &value); err != nil || value == nil {
@@ -219,6 +229,14 @@ func (s Store) Save(root string, values Values) error {
 				return err
 			}
 			object[k] = rules
+		case EditorAssociations:
+			rules, err := ParseEditorAssociations(v)
+			if err != nil {
+				return err
+			}
+			if len(rules) > 0 {
+				object[k] = rules
+			}
 		case Snippets, ColorCustomizations, TokenColorCustomizations:
 			object[k] = json.RawMessage(v)
 		case LSPServers:

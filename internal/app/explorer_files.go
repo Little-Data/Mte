@@ -355,7 +355,7 @@ func (t *treeActions) relocate(from, to string, dirty map[*textModel]fileRevisio
 				}
 				continue
 			}
-			tabs = append(tabs, d.moved(to+strings.TrimPrefix(d.path, from), a.registry()))
+			tabs = append(tabs, d.moved(to+strings.TrimPrefix(d.path, from), a.registry(), a.editorRegistry()))
 		}
 		g.tabs.Set(tabs)
 		g.index.Set(max(0, min(index, len(tabs)-1)))
@@ -373,17 +373,19 @@ func (t *treeActions) relocate(from, to string, dirty map[*textModel]fileRevisio
 	}
 }
 
-func (d *document) moved(path string, langs *languages.Registry) *document {
+func (d *document) moved(path string, langs *languages.Registry, editors *editorRegistry) *document {
 	moved := *d
 	moved.gitEdit = nil
 	moved.blame = ui.NewSignal[*gitBlameData](nil)
 	moved.blameOwner = nil
 	moved.merge = ui.NewSignal[*mergeEditor](nil)
 	moved.path = path
-	if moved.image != nil {
+	if moved.edit == nil {
 		return &moved
 	}
-	if !isMarkdown(path) && !isSVG(path) {
+	kind := d.peekKind()
+	if isPreviewEditorKind(kind) && !editors.matchesPath(kind, path) {
+		moved.editorKind = ui.NewSignal(editorText)
 		moved.rendered = ui.NewSignal(false)
 	}
 	moved.file.Relocate(path)

@@ -249,7 +249,7 @@ func (a *app) adoptSavePath(d *document, target string, file *textfile.File) {
 		if view := g.viewOf(d); view != nil {
 			tabs := slices.Clone(g.tabs.Peek())
 			view.preview.Set(false)
-			tabs[slices.Index(tabs, view)] = view.moved(target, a.registry())
+			tabs[slices.Index(tabs, view)] = view.moved(target, a.registry(), a.editorRegistry())
 			g.tabs.Set(tabs)
 		}
 	}

@@ -86,6 +86,7 @@ const (
 	updateAutoDownload     = "update.automaticDownloads"
 	workspaceTrustEnabled  = "security.workspace.trust.enabled"
 	previewMode            = "workbench.editor.enablePreview"
+	editorAssociations     = settings.EditorAssociations
 	sidebarVisible         = "window.showSidebar"
 )
 
@@ -219,6 +220,7 @@ var preferences = []preference{
 	{localHistoryExclude, sectionFilesLocalHistory, false, loc.Messages.LocalHistoryExclude, loc.LocalHistoryExcludeDescription, "", nil},
 	{previewMode, sectionWorkbenchEditor, false, loc.Messages.EnablePreview, loc.EnablePreviewDescription, "true", nil},
 	{breadcrumbsEnabled, sectionWorkbenchEditor, false, loc.Messages.Breadcrumbs, loc.BreadcrumbsDescription, "true", nil},
+	{editorAssociations, sectionWorkbenchEditor, false, loc.Messages.EditorAssociations, loc.EditorAssociationsDescription, "", nil},
 	{outlineEnabled, sectionWorkbenchOutline, false, loc.Messages.FileOutline, loc.OutlineDescription, "true", nil},
 	{outlineFollowCursor, sectionWorkbenchOutline, false, loc.Messages.OutlineFollowCursor, loc.OutlineFollowCursorDescription, "true", nil},
 	{outlineFilterOnType, sectionWorkbenchOutline, false, loc.Messages.OutlineFilterOnType, loc.OutlineFilterOnTypeDescription, "true", nil},
@@ -435,7 +437,7 @@ func (p *preferenceState) load(scope int, root string) {
 	}
 	// Ignore unknown values without changing the user's configuration file.
 	for _, def := range preferences {
-		if def.key == filesExclude || def.key == snippetTemplates || def.key == localHistoryExclude || def.key == lspServers {
+		if def.key == filesExclude || def.key == snippetTemplates || def.key == localHistoryExclude || def.key == lspServers || def.key == editorAssociations {
 			continue // Structured settings have their own editors.
 		}
 		if x, ok := v[def.key]; ok {
@@ -637,7 +639,7 @@ func (a *app) switchPreferences(root string) {
 
 func (a *app) applyPreference(key string) {
 	switch key {
-	case localHistorySize, localHistoryCount, localHistoryWindow, localHistoryExclude, localHistoryEnabled, gitIntegratedAskPass, gitAutofetch, gitAutofetchPeriod, gitAutofetchPrompt, gitAutorefresh, gitConfirmSync, lspHoverEnabled, lspInlayHintsEnabled, gotoMultipleDefinitions, gotoMultipleTypeDefinitions, gotoMultipleReferences, formatPrefOnSave, formatPrefFixOnSave, formatPrefOnSaveExclude, formatPrefCommands:
+	case localHistorySize, localHistoryCount, localHistoryWindow, localHistoryExclude, localHistoryEnabled, editorAssociations, gitIntegratedAskPass, gitAutofetch, gitAutofetchPeriod, gitAutofetchPrompt, gitAutorefresh, gitConfirmSync, lspHoverEnabled, lspInlayHintsEnabled, gotoMultipleDefinitions, gotoMultipleTypeDefinitions, gotoMultipleReferences, formatPrefOnSave, formatPrefFixOnSave, formatPrefOnSaveExclude, formatPrefCommands:
 		return
 	case minimapEnabled, minimapSide, autoSave, autoSaveDelay, mergeByDefault, outlineFollowCursor, outlineFilterOnType, outlineSortOrder, explorerAutoReveal:
 		return // The editor and file observers bind these directly.

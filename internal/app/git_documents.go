@@ -17,6 +17,9 @@ import (
 // A checkout or pull can change files that were absent from Git's change list.
 // Recheck every saved tab in the selected worktree, including inactive ones.
 func (a *app) refreshGitDocuments(root string, done func()) {
+	if a.mdImages != nil {
+		a.mdImages.clearLocal()
+	}
 	type request struct {
 		doc       *document
 		before    fileRevision
@@ -35,7 +38,7 @@ func (a *app) refreshGitDocuments(root string, done func()) {
 			pending = append(pending, request{doc: d})
 			continue
 		}
-		if d.edit == nil || d.saving.Peek() || d.modified() {
+		if d.edit == nil || d.forcedBinary || d.saving.Peek() || d.modified() {
 			continue
 		}
 		enc := d.encoding.Peek()

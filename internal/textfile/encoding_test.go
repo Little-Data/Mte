@@ -103,7 +103,7 @@ func TestInvalidEncodedText(t *testing.T) {
 		}
 	}
 	for _, enc := range Encodings {
-		if _, _, err := OpenAs(sample(t, "\x00\x00"), enc); !errors.Is(err, errNotText) {
+		if _, _, err := OpenAs(sample(t, "\x00\x00"), enc); !errors.Is(err, ErrBinary) {
 			t.Errorf("%s binary input: %v", enc, err)
 		}
 	}

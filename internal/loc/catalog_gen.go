@@ -16149,3 +16149,339 @@ func FormatApproveConfigDetail(command string, config string, root string) strin
 func (msgs Messages) FormatApproveConfigDetail(command string, config string, root string) string {
 	return Catalog.Format(msgs.locale, "formatApproveConfigDetail", map[string]any{"command": command, "config": config, "root": root})
 }
+
+// FilesOpenWith says "打开方式…"
+// in the language the app shows.
+func FilesOpenWith() string {
+	return Catalog.Say("filesOpenWith", nil)
+}
+
+// FilesOpenWith says "打开方式…"
+// in the language of msgs.
+func (msgs Messages) FilesOpenWith() string {
+	return Catalog.Format(msgs.locale, "filesOpenWith", nil)
+}
+
+// ReopenEditorWith says "重新打开编辑器方式…"
+// in the language the app shows.
+func ReopenEditorWith() string {
+	return Catalog.Say("reopenEditorWith", nil)
+}
+
+// ReopenEditorWith says "重新打开编辑器方式…"
+// in the language of msgs.
+func (msgs Messages) ReopenEditorWith() string {
+	return Catalog.Format(msgs.locale, "reopenEditorWith", nil)
+}
+
+// EditorSelectFor says "为“{name}”选择编辑器"
+// in the language the app shows.
+func EditorSelectFor(name string) string {
+	return Catalog.Say("editorSelectFor", map[string]any{"name": name})
+}
+
+// EditorSelectFor says "为“{name}”选择编辑器"
+// in the language of msgs.
+func (msgs Messages) EditorSelectFor(name string) string {
+	return Catalog.Format(msgs.locale, "editorSelectFor", map[string]any{"name": name})
+}
+
+// EditorSelectDefaultFor says "为“{pattern}”选择默认编辑器"
+// in the language the app shows.
+func EditorSelectDefaultFor(pattern string) string {
+	return Catalog.Say("editorSelectDefaultFor", map[string]any{"pattern": pattern})
+}
+
+// EditorSelectDefaultFor says "为“{pattern}”选择默认编辑器"
+// in the language of msgs.
+func (msgs Messages) EditorSelectDefaultFor(pattern string) string {
+	return Catalog.Format(msgs.locale, "editorSelectDefaultFor", map[string]any{"pattern": pattern})
+}
+
+// EditorConfigureDefaultFor says "为 \"{pattern}\" 配置默认编辑器…"
+// in the language the app shows.
+func EditorConfigureDefaultFor(pattern string) string {
+	return Catalog.Say("editorConfigureDefaultFor", map[string]any{"pattern": pattern})
+}
+
+// EditorConfigureDefaultFor says "为 \"{pattern}\" 配置默认编辑器…"
+// in the language of msgs.
+func (msgs Messages) EditorConfigureDefaultFor(pattern string) string {
+	return Catalog.Format(msgs.locale, "editorConfigureDefaultFor", map[string]any{"pattern": pattern})
+}
+
+// EditorResetDefaultFor says "恢复 \"{pattern}\" 的默认编辑器"
+// in the language the app shows.
+func EditorResetDefaultFor(pattern string) string {
+	return Catalog.Say("editorResetDefaultFor", map[string]any{"pattern": pattern})
+}
+
+// EditorResetDefaultFor says "恢复 \"{pattern}\" 的默认编辑器"
+// in the language of msgs.
+func (msgs Messages) EditorResetDefaultFor(pattern string) string {
+	return Catalog.Format(msgs.locale, "editorResetDefaultFor", map[string]any{"pattern": pattern})
+}
+
+// EditorTextName says "文本编辑器"
+// in the language the app shows.
+func EditorTextName() string {
+	return Catalog.Say("editorTextName", nil)
+}
+
+// EditorTextName says "文本编辑器"
+// in the language of msgs.
+func (msgs Messages) EditorTextName() string {
+	return Catalog.Format(msgs.locale, "editorTextName", nil)
+}
+
+// EditorImagePreviewName says "图像预览"
+// in the language the app shows.
+func EditorImagePreviewName() string {
+	return Catalog.Say("editorImagePreviewName", nil)
+}
+
+// EditorImagePreviewName says "图像预览"
+// in the language of msgs.
+func (msgs Messages) EditorImagePreviewName() string {
+	return Catalog.Format(msgs.locale, "editorImagePreviewName", nil)
+}
+
+// EditorMarkdownPreviewName says "Markdown Preview"
+// in the language the app shows.
+func EditorMarkdownPreviewName() string {
+	return Catalog.Say("editorMarkdownPreviewName", nil)
+}
+
+// EditorMarkdownPreviewName says "Markdown Preview"
+// in the language of msgs.
+func (msgs Messages) EditorMarkdownPreviewName() string {
+	return Catalog.Format(msgs.locale, "editorMarkdownPreviewName", nil)
+}
+
+// EditorBuiltin says "内置"
+// in the language the app shows.
+func EditorBuiltin() string {
+	return Catalog.Say("editorBuiltin", nil)
+}
+
+// EditorBuiltin says "内置"
+// in the language of msgs.
+func (msgs Messages) EditorBuiltin() string {
+	return Catalog.Format(msgs.locale, "editorBuiltin", nil)
+}
+
+// EditorBadgeDefault says "默认"
+// in the language the app shows.
+func EditorBadgeDefault() string {
+	return Catalog.Say("editorBadgeDefault", nil)
+}
+
+// EditorBadgeDefault says "默认"
+// in the language of msgs.
+func (msgs Messages) EditorBadgeDefault() string {
+	return Catalog.Format(msgs.locale, "editorBadgeDefault", nil)
+}
+
+// EditorBadgeActive says "活动"
+// in the language the app shows.
+func EditorBadgeActive() string {
+	return Catalog.Say("editorBadgeActive", nil)
+}
+
+// EditorBadgeActive says "活动"
+// in the language of msgs.
+func (msgs Messages) EditorBadgeActive() string {
+	return Catalog.Format(msgs.locale, "editorBadgeActive", nil)
+}
+
+// EditorBinaryNotice says "此文件是二进制文件或使用了不受支持的文本编码，所以无法在文本编辑器中显示。"
+// in the language the app shows.
+func EditorBinaryNotice() string {
+	return Catalog.Say("editorBinaryNotice", nil)
+}
+
+// EditorBinaryNotice says "此文件是二进制文件或使用了不受支持的文本编码，所以无法在文本编辑器中显示。"
+// in the language of msgs.
+func (msgs Messages) EditorBinaryNotice() string {
+	return Catalog.Format(msgs.locale, "editorBinaryNotice", nil)
+}
+
+// EditorOpenAnyway says "仍然打开"
+// in the language the app shows.
+func EditorOpenAnyway() string {
+	return Catalog.Say("editorOpenAnyway", nil)
+}
+
+// EditorOpenAnyway says "仍然打开"
+// in the language of msgs.
+func (msgs Messages) EditorOpenAnyway() string {
+	return Catalog.Format(msgs.locale, "editorOpenAnyway", nil)
+}
+
+// EditorBinaryReadOnly says "只读（二进制）"
+// in the language the app shows.
+func EditorBinaryReadOnly() string {
+	return Catalog.Say("editorBinaryReadOnly", nil)
+}
+
+// EditorBinaryReadOnly says "只读（二进制）"
+// in the language of msgs.
+func (msgs Messages) EditorBinaryReadOnly() string {
+	return Catalog.Format(msgs.locale, "editorBinaryReadOnly", nil)
+}
+
+// EditorAssociations says "编辑器关联"
+// in the language the app shows.
+func EditorAssociations() string {
+	return Catalog.Say("editorAssociations", nil)
+}
+
+// EditorAssociations says "编辑器关联"
+// in the language of msgs.
+func (msgs Messages) EditorAssociations() string {
+	return Catalog.Format(msgs.locale, "editorAssociations", nil)
+}
+
+// EditorAssociationsDescription says "为匹配的文件模式配置默认打开方式（如 *.md、*.svg）。"
+// in the language the app shows.
+func EditorAssociationsDescription() string {
+	return Catalog.Say("editorAssociationsDescription", nil)
+}
+
+// EditorAssociationsDescription says "为匹配的文件模式配置默认打开方式（如 *.md、*.svg）。"
+// in the language of msgs.
+func (msgs Messages) EditorAssociationsDescription() string {
+	return Catalog.Format(msgs.locale, "editorAssociationsDescription", nil)
+}
+
+// EditorAssociationAdd says "添加关联"
+// in the language the app shows.
+func EditorAssociationAdd() string {
+	return Catalog.Say("editorAssociationAdd", nil)
+}
+
+// EditorAssociationAdd says "添加关联"
+// in the language of msgs.
+func (msgs Messages) EditorAssociationAdd() string {
+	return Catalog.Format(msgs.locale, "editorAssociationAdd", nil)
+}
+
+// EditorAssociationPattern says "文件模式"
+// in the language the app shows.
+func EditorAssociationPattern() string {
+	return Catalog.Say("editorAssociationPattern", nil)
+}
+
+// EditorAssociationPattern says "文件模式"
+// in the language of msgs.
+func (msgs Messages) EditorAssociationPattern() string {
+	return Catalog.Format(msgs.locale, "editorAssociationPattern", nil)
+}
+
+// EditorAssociationPatternPlaceholder says "例如 *.md、*.svg 或 README.md"
+// in the language the app shows.
+func EditorAssociationPatternPlaceholder() string {
+	return Catalog.Say("editorAssociationPatternPlaceholder", nil)
+}
+
+// EditorAssociationPatternPlaceholder says "例如 *.md、*.svg 或 README.md"
+// in the language of msgs.
+func (msgs Messages) EditorAssociationPatternPlaceholder() string {
+	return Catalog.Format(msgs.locale, "editorAssociationPatternPlaceholder", nil)
+}
+
+// EditorAssociationEditor says "编辑器"
+// in the language the app shows.
+func EditorAssociationEditor() string {
+	return Catalog.Say("editorAssociationEditor", nil)
+}
+
+// EditorAssociationEditor says "编辑器"
+// in the language of msgs.
+func (msgs Messages) EditorAssociationEditor() string {
+	return Catalog.Format(msgs.locale, "editorAssociationEditor", nil)
+}
+
+// EditorAssociationInvalid says "请输入有效的文件模式，例如 *.md"
+// in the language the app shows.
+func EditorAssociationInvalid() string {
+	return Catalog.Say("editorAssociationInvalid", nil)
+}
+
+// EditorAssociationInvalid says "请输入有效的文件模式，例如 *.md"
+// in the language of msgs.
+func (msgs Messages) EditorAssociationInvalid() string {
+	return Catalog.Format(msgs.locale, "editorAssociationInvalid", nil)
+}
+
+// EditorAssociationDuplicate says "该文件模式已配置关联"
+// in the language the app shows.
+func EditorAssociationDuplicate() string {
+	return Catalog.Say("editorAssociationDuplicate", nil)
+}
+
+// EditorAssociationDuplicate says "该文件模式已配置关联"
+// in the language of msgs.
+func (msgs Messages) EditorAssociationDuplicate() string {
+	return Catalog.Format(msgs.locale, "editorAssociationDuplicate", nil)
+}
+
+// EditorAssociationEdit says "编辑 {pattern}"
+// in the language the app shows.
+func EditorAssociationEdit(pattern string) string {
+	return Catalog.Say("editorAssociationEdit", map[string]any{"pattern": pattern})
+}
+
+// EditorAssociationEdit says "编辑 {pattern}"
+// in the language of msgs.
+func (msgs Messages) EditorAssociationEdit(pattern string) string {
+	return Catalog.Format(msgs.locale, "editorAssociationEdit", map[string]any{"pattern": pattern})
+}
+
+// EditorAssociationRemove says "移除 {pattern}"
+// in the language the app shows.
+func EditorAssociationRemove(pattern string) string {
+	return Catalog.Say("editorAssociationRemove", map[string]any{"pattern": pattern})
+}
+
+// EditorAssociationRemove says "移除 {pattern}"
+// in the language of msgs.
+func (msgs Messages) EditorAssociationRemove(pattern string) string {
+	return Catalog.Format(msgs.locale, "editorAssociationRemove", map[string]any{"pattern": pattern})
+}
+
+// EditorAssociationEmpty says "暂无自定义关联，默认由各内置编辑器按文件类型自动选择。"
+// in the language the app shows.
+func EditorAssociationEmpty() string {
+	return Catalog.Say("editorAssociationEmpty", nil)
+}
+
+// EditorAssociationEmpty says "暂无自定义关联，默认由各内置编辑器按文件类型自动选择。"
+// in the language of msgs.
+func (msgs Messages) EditorAssociationEmpty() string {
+	return Catalog.Format(msgs.locale, "editorAssociationEmpty", nil)
+}
+
+// EditorAssociationResetDefault says "恢复内置默认"
+// in the language the app shows.
+func EditorAssociationResetDefault() string {
+	return Catalog.Say("editorAssociationResetDefault", nil)
+}
+
+// EditorAssociationResetDefault says "恢复内置默认"
+// in the language of msgs.
+func (msgs Messages) EditorAssociationResetDefault() string {
+	return Catalog.Format(msgs.locale, "editorAssociationResetDefault", nil)
+}
+
+// EditorAssociationsInvalidObject says "编辑器关联必须是 JSON 对象，键值均为字符串。"
+// in the language the app shows.
+func EditorAssociationsInvalidObject() string {
+	return Catalog.Say("editorAssociationsInvalidObject", nil)
+}
+
+// EditorAssociationsInvalidObject says "编辑器关联必须是 JSON 对象，键值均为字符串。"
+// in the language of msgs.
+func (msgs Messages) EditorAssociationsInvalidObject() string {
+	return Catalog.Format(msgs.locale, "editorAssociationsInvalidObject", nil)
+}

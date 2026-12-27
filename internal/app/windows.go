@@ -350,7 +350,11 @@ func (m *windowManager) applyReadyBootPreloadTasks(a *app, root string, restoreS
 		edit:      a.textEditor(pre.path, pre.buffer),
 	}
 	a.initTextDocument(doc, nil)
-	doc.rendered.Set(isSVG(pre.path) && task.file.line == 0)
+	if task.file.line == 0 {
+		if target := a.resolveEditorForPath(pre.path); a.editorRegistry().isTextBacked(target, pre.path) {
+			doc.setEditorKind(target)
+		}
+	}
 	pos := filePosition{line: task.file.line, characterColumn: task.file.col}
 	a.addTab(doc, pos.line, pos.column(pre.buffer), false, nil)
 	if task.wait != nil {

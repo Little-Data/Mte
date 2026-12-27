@@ -198,7 +198,7 @@ func TestLargeFileRoundTripAndChunkBoundaries(t *testing.T) {
 	}
 	// NUL byte after the first chunk must still be rejected as binary.
 	bin := strings.Repeat("a", streamChunkSize+10) + "\x00"
-	if _, _, err := Open(sample(t, bin)); !errors.Is(err, errNotText) {
-		t.Fatalf("expected errNotText in later chunk, got %v", err)
+	if _, _, err := Open(sample(t, bin)); !errors.Is(err, ErrBinary) {
+		t.Fatalf("expected ErrBinary in later chunk, got %v", err)
 	}
 }

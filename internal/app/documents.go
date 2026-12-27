@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -46,11 +47,15 @@ type document struct {
 	blameOwner *gitBlameOwner
 	merge      *ui.Signal[*mergeEditor]
 	indent   *ui.Signal[editor.Indentation]
-	preview  *ui.Signal[bool] // Temporary tab, independent of its content.
-	pinned   *ui.Signal[bool] // Each view can be pinned independently.
-	rendered *ui.Signal[bool] // Show the text buffer as Markdown or SVG.
-	image    *imagePreview    // Raster images have no text buffer.
-	change      gitview.Change
+	preview         *ui.Signal[bool]     // Temporary tab, independent of its content.
+	pinned          *ui.Signal[bool]     // Each view can be pinned independently.
+	editorKind      *ui.Signal[editorID] // Active Layer 1 editor pane ID for this tab.
+	rendered        *ui.Signal[bool]     // Kept synced with preview modes for compatibility.
+	image           *imagePreview        // Raster images have no text buffer.
+	custom          any                  // Opaque payload owned by custom non-text editors.
+	binaryNotice    *binaryNoticeInfo    // Non-nil when displaying the binary file warning pane.
+	forcedBinary    bool                 // True when a binary file was forcibly opened as read-only text.
+	change          gitview.Change
 	status      *gitview.Status
 	commit      *gitview.Commit
 	parent      string
@@ -65,6 +70,57 @@ func (d *document) isFileCompare() bool { return d.diff != nil && d.comparePath 
 
 func (d *document) isGitPreview() bool {
 	return d != nil && d.image != nil && d.diff == nil && (d.commit != nil || d.change.Path != "")
+}
+
+func (d *document) kind() editorID {
+	if d == nil {
+		return ""
+	}
+	if d.panelView != "" {
+		return editorPanelView
+	}
+	if d.diff != nil {
+		return editorDiff
+	}
+	if d.merge != nil && d.merge.Get() != nil {
+		return editorMerge
+	}
+	if d.editorKind != nil {
+		if id := d.editorKind.Get(); id != "" {
+			return id
+		}
+	}
+	if d.binaryNotice != nil {
+		return editorBinaryNotice
+	}
+	if d.image != nil {
+		return editorImagePreview
+	}
+	if d.rendered != nil && d.rendered.Get() {
+		if isSVG(d.path) {
+			return editorImagePreview
+		}
+		return editorMarkdownPreview
+	}
+	return editorText
+}
+
+func (d *document) peekKind() editorID {
+	return ui.Untrack(d.kind)
+}
+
+func (d *document) setEditorKind(id editorID) {
+	if d == nil {
+		return
+	}
+	if d.editorKind == nil {
+		d.editorKind = ui.NewSignal(id)
+	} else {
+		d.editorKind.Set(id)
+	}
+	if d.rendered != nil {
+		d.rendered.Set(isPreviewEditorKind(id))
+	}
 }
 
 func (d *document) syncEditorBlocks() {
@@ -246,24 +302,29 @@ func (a *app) addTab(doc *document, line, col int, preview bool, replace *docume
 	i := -1
 	switch {
 	case replace != nil:
-		i = slices.Index(tabs, replace)
-		if i < 0 {
+		owner, at := a.tabs.locate(replace)
+		if owner == nil || at < 0 {
 			return
 		}
+		g = owner
+		tabs = slices.Clone(g.tabs.Peek())
+		i = at
 		// Reopening with another encoding replaces the shared buffer in
 		// every group. Leaving one view behind would allow a stale save.
-		for _, other := range a.tabs.layout.Peek().groups() {
-			if other == g {
-				continue
-			}
-			if old := other.viewOf(replace); old != nil {
-				next := *doc
-				next.preview = old.preview
-				next.pinned = old.pinned
-				a.restoreTextView(&next, old)
-				groupTabs := slices.Clone(other.tabs.Peek())
-				groupTabs[slices.Index(groupTabs, old)] = &next
-				other.tabs.Set(groupTabs)
+		if replace.edit != nil && doc.edit != nil && replace.textModel != doc.textModel {
+			for _, other := range a.tabs.layout.Peek().groups() {
+				if other == g {
+					continue
+				}
+				if old := other.viewOf(replace); old != nil && old.edit != nil {
+					next := *doc
+					next.preview = old.preview
+					next.pinned = old.pinned
+					a.restoreTextView(&next, old)
+					groupTabs := slices.Clone(other.tabs.Peek())
+					groupTabs[slices.Index(groupTabs, old)] = &next
+					other.tabs.Set(groupTabs)
+				}
 			}
 		}
 	case doc.diff != nil || doc.isGitPreview():
@@ -317,7 +378,7 @@ func (a *app) activateWithFocus(g *editorGroup, index, line, col int, focus bool
 		d.edit.GoTo(editor.Pos{Line: line - 1, Col: max(0, col-1)})
 		a.nav.record(locationOf(g, d), true)
 	}
-	if focus && same && d.edit != nil && !d.rendered.Peek() {
+	if focus && same && d.edit != nil && d.peekKind() == editorText {
 		g.editor.Focus()
 	}
 }
@@ -361,6 +422,8 @@ type fileOpen struct {
 	pos       filePosition
 	temporary bool
 	render    bool
+	editorID  editorID
+	forceText bool
 	keepFocus bool
 	merge     *mergeEditor
 	// History may restore the file to a different group or tab position.
@@ -370,30 +433,74 @@ type fileOpen struct {
 	onReady func(*document)
 }
 
+func (a *app) resolveOpenTarget(path string, opt fileOpen) editorID {
+	if opt.pos.line > 0 || opt.merge != nil {
+		return editorText
+	}
+	if opt.editorID != "" {
+		return opt.editorID
+	}
+	if opt.render {
+		return a.editorRegistry().defaultPreviewKind(path)
+	}
+	return a.resolveEditorForPath(path)
+}
+
 func (a *app) showFile(path string, opt fileOpen) {
 	a.stopLoad()
 	path = filepath.Clean(path)
-	// SVG remains editable. A search hit must land in the source.
-	if isSVG(path) && opt.pos.line == 0 {
-		opt.render = true
-	}
-	for _, d := range a.tabs.Peek() {
-		if d.diff == nil && !d.isGitPreview() && pathutil.Same(d.path, path) {
-			// A navigation request should preserve the other panes' positions.
-			if local := a.tabs.active.Peek().viewOf(d); local != nil {
-				d = local
+	targetID := a.resolveOpenTarget(path, opt)
+	opt.editorID = targetID
+	opt.render = isPreviewEditorKind(targetID)
+
+	// First prefer an already-open tab matching both path and target editor
+	// (prioritizing the active group), so split views in different modes stay intact.
+	var exact, fallback *document
+	activeGroup := a.tabs.active.Peek()
+	for d := range a.tabs.views {
+		if d.diff != nil || d.isGitPreview() || d.panelView != "" || !pathutil.Same(d.path, path) {
+			continue
+		}
+		g, _ := a.tabs.locate(d)
+		curKind := d.peekKind()
+		if curKind == targetID || (curKind == editorBinaryNotice && targetID == editorText && !opt.forceText) {
+			if exact == nil || g == activeGroup {
+				exact = d
 			}
+		}
+		if fallback == nil || g == activeGroup {
+			fallback = d
+		}
+	}
+	if d := exact; d != nil {
+		if !opt.temporary {
+			d.preview.Set(false)
+		}
+		col := 0
+		if d.edit != nil {
+			if opt.merge != nil {
+				d.merge.Set(opt.merge)
+			}
+			col = opt.pos.column(d.edit.Buffer)
+		}
+		g, i := a.tabs.locate(d)
+		a.activateWithFocus(g, i, opt.pos.line, col, !opt.keepFocus)
+		if opt.onReady != nil {
+			opt.onReady(d)
+		}
+		return
+	}
+	if d := fallback; d != nil {
+		reg := a.editorRegistry()
+		if d.edit != nil && !d.forcedBinary && reg.isTextBacked(targetID, path) {
 			if !opt.temporary {
 				d.preview.Set(false)
 			}
-			col := 0
-			if d.edit != nil {
-				d.rendered.Set(opt.render)
-				if opt.merge != nil {
-					d.merge.Set(opt.merge)
-				}
-				col = opt.pos.column(d.edit.Buffer)
+			d.setEditorKind(targetID)
+			if opt.merge != nil {
+				d.merge.Set(opt.merge)
 			}
+			col := opt.pos.column(d.edit.Buffer)
 			g, i := a.tabs.locate(d)
 			a.activateWithFocus(g, i, opt.pos.line, col, !opt.keepFocus)
 			if opt.onReady != nil {
@@ -401,6 +508,15 @@ func (a *app) showFile(path string, opt fileOpen) {
 			}
 			return
 		}
+		// Existing tab uses an incompatible representation (e.g. raster image vs text/binary notice).
+		if d.edit != nil && d.modified() && len(a.tabs.viewsOf(d)) == 1 {
+			a.guard(d, func() {
+				a.readDocument(path, opt, "", d)
+			})
+			return
+		}
+		a.readDocument(path, opt, "", d)
+		return
 	}
 	opt.temporary = opt.temporary && a.pref(previewMode) == "true"
 	a.readDocument(path, opt, "", nil)
@@ -458,7 +574,8 @@ func (a *app) openFilesToSide(paths []string) {
 				return
 			}
 		}
-		a.readDocument(path, fileOpen{render: isSVG(path), loaded: place}, "", nil)
+		targetID := a.resolveEditorForPath(path)
+		a.readDocument(path, fileOpen{editorID: targetID, loaded: place}, "", nil)
 	}
 	a.stopLoad()
 	step(0)
@@ -575,6 +692,7 @@ func (a *app) textEditor(path string, buf *editor.Buffer) *editor.State {
 func (a *app) initTextDocument(doc, old *document) {
 	// Take the current bindings on the UI thread, after the file worker returns.
 	doc.edit.Bindings = a.keys.editorKeys.text
+	doc.editorKind = ui.NewSignal(editorText)
 	doc.rendered = ui.NewSignal(false)
 	doc.blame = ui.NewSignal[*gitBlameData](nil)
 	doc.merge = ui.NewSignal[*mergeEditor](nil)
@@ -583,6 +701,42 @@ func (a *app) initTextDocument(doc, old *document) {
 	doc.encoding = ui.NewSignal(doc.file.Encoding())
 	doc.ending = ui.NewSignal("")
 	a.configureDocument(doc, old)
+}
+
+// loadTextDocument is the default Loader used by text-backed file editors.
+func loadTextDocument(ctx context.Context, a *app, req fileLoadRequest) (*document, error) {
+	if req.forceText {
+		text, f, err := textfile.OpenForced(req.path, req.encoding)
+		if err != nil {
+			return nil, err
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		d := a.textDocument(req.path, text, f)
+		d.edit.ReadOnly = true
+		d.forcedBinary = true
+		return d, nil
+	}
+	text, f, err := textfile.OpenPreferred(req.path, req.encoding, req.preferred)
+	if err != nil {
+		if errors.Is(err, textfile.ErrBinary) {
+			var size int64 = -1
+			if info, statErr := os.Lstat(req.path); statErr == nil {
+				size = info.Size()
+			}
+			return &document{
+				path:         req.path,
+				editorKind:   ui.NewSignal(editorBinaryNotice),
+				binaryNotice: &binaryNoticeInfo{size: size, reason: err, encoding: req.encoding},
+			}, nil
+		}
+		return nil, err
+	}
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	return a.textDocument(req.path, text, f), nil
 }
 
 func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old *document) {
@@ -594,9 +748,14 @@ func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old
 		return
 	}
 	preferred := a.preferredEncoding()
+	targetID := opt.editorID
+	if targetID == "" {
+		targetID = a.resolveOpenTarget(path, opt)
+	}
+	isEncodingReopen := old != nil && old.edit != nil && enc != ""
 	var version uint64
 	var ending string
-	if old != nil {
+	if isEncodingReopen {
 		version, ending = old.edit.Buffer.Version(), old.ending.Peek()
 	}
 	var gitRoot string
@@ -605,7 +764,7 @@ func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old
 		gitRoot = a.gitRoot()
 	}
 	var preloaded *bootFilePreload
-	if old == nil && enc == "" && a.manager != nil {
+	if old == nil && enc == "" && !opt.forceText && a.editorRegistry().isTextBacked(targetID, path) && a.manager != nil {
 		preloaded = a.manager.takeBootFile(path, preferred)
 	}
 	a.load(func(ctx context.Context) (*document, error) {
@@ -631,28 +790,19 @@ func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old
 		// Use the same spelling as the tree and search index for unsaved
 		// buffers, moves and saves, even when opened via a command-line alias.
 		path := pathutil.Spelling(path)
-		if old == nil && isNonTextPreviewable(path) {
-			img, err := readImage(path)
-			if err != nil {
-				return nil, err
-			}
-			return &document{path: path, image: img}, nil
-		}
-		text, f, err := textfile.OpenPreferred(path, enc, preferred)
-		if err != nil {
-			return nil, err
-		}
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-		return a.textDocument(path, text, f), nil
+		return a.editorRegistry().loadFile(ctx, a, targetID, fileLoadRequest{
+			path:      path,
+			encoding:  enc,
+			preferred: preferred,
+			forceText: opt.forceText,
+		})
 	}, func(doc *document, err error) {
 		if enc == "" && errors.Is(err, textfile.ErrEncoding) {
 			if opt.onReady != nil {
 				opt.onReady(nil)
 			}
 			a.pickEncoding(loc.FilesChooseEncoding(filepath.Base(path)), "", func(chosen textfile.Encoding) {
-				a.readDocument(path, opt, chosen, nil)
+				a.readDocument(path, opt, chosen, old)
 			})
 			return
 		}
@@ -666,11 +816,11 @@ func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old
 			}
 			return
 		}
-		if doc.image != nil {
+		if doc.edit == nil {
 			if opt.loaded != nil {
 				opt.loaded(doc)
 			} else {
-				a.addTab(doc, 0, 0, opt.temporary, nil)
+				a.addTab(doc, 0, 0, opt.temporary, old)
 			}
 			if opt.onReady != nil {
 				opt.onReady(doc)
@@ -678,7 +828,7 @@ func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old
 			a.reclaimAfterFileLoad(nil, docMemoryBytes(doc))
 			return
 		}
-		if old != nil {
+		if isEncodingReopen {
 			if a.current() != old || old.saving.Peek() || old.edit.Buffer.Version() != version || old.ending.Peek() != ending {
 				ui.Current().Toast(loc.FilesReopenCanceled())
 				if opt.onReady != nil {
@@ -693,11 +843,18 @@ func (a *app) readDocument(path string, opt fileOpen, enc textfile.Encoding, old
 		if gitRoot != "" && gitRoot == a.gitRoot() && a.git.Peek() == nil && a.gitError.Peek() == nil {
 			a.gitHint = maybeGit
 		}
-		a.initTextDocument(doc, old)
-		if opt.render && isMarkdown(doc.path) && doc.buffer != nil && doc.buffer.Len() > maxMarkdownPreviewBytes {
-			opt.render = false
+		var prevText *document
+		if isEncodingReopen {
+			prevText = old
 		}
-		doc.rendered.Set(opt.render)
+		a.initTextDocument(doc, prevText)
+		if doc.forcedBinary {
+			doc.edit.ReadOnly = true
+			targetID = editorText
+		} else if a.editorRegistry().shouldFallbackToText(targetID, doc) {
+			targetID = editorText
+		}
+		doc.setEditorKind(targetID)
 		doc.merge.Set(opt.merge)
 		if opt.loaded != nil {
 			opt.loaded(doc)
@@ -856,21 +1013,10 @@ func (a *app) confirmation() {
 // Copy the starting position but never the editor's internal UI references
 // or callbacks. Each new state watches the same buffer on its own.
 func (a *app) copyView(source *document) *document {
-	view := *source
-	view.gitEdit = nil
-	view.preview = ui.NewSignal(false)
-	view.pinned = ui.NewSignal(false)
-	switch {
-	case source.edit != nil:
-		a.restoreTextView(&view, source)
-	case source.diff != nil:
-		old := source.diff
-		view.diff = a.newDiff(old.Old, old.New, old.Layout)
-		view.diff.SplitPercent = old.SplitPercent
-		view.diff.SetScrollY(old.ScrollY())
-		view.revealFirstHunk = false
+	if source == nil {
+		return nil
 	}
-	return &view
+	return a.editorRegistry().paneFor(source.peekKind()).Clone(a, source)
 }
 
 func (a *app) restoreTextView(d, source *document) {
@@ -883,7 +1029,12 @@ func (a *app) restoreTextView(d, source *document) {
 	st.Font, st.LineNumbers, st.SoftWrap = prev.Font, prev.LineNumbers, prev.SoftWrap
 	st.Indent, st.TabSize, st.ReadOnly = prev.Indent, prev.TabSize, prev.ReadOnly
 	d.indent = ui.NewSignal(source.indent.Peek())
-	d.rendered = ui.NewSignal(source.rendered.Peek())
+	kind := source.peekKind()
+	if kind == editorMerge || kind == "" {
+		kind = editorText
+	}
+	d.editorKind = ui.NewSignal(kind)
+	d.rendered = ui.NewSignal(isPreviewEditorKind(kind))
 	st.SetSelections(prev.Selections()...)
 	st.SetScrollY(prev.ScrollY())
 	st.SetScrollX(prev.ScrollX())

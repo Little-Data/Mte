@@ -62,6 +62,9 @@ func (a *app) availableCommands() commandList {
 		if d.canSave() && !pathInside(d.path, a.files.moving) {
 			cmds.add(loc.File(), loc.Save(), "save", a.keys.text("workbench.save"), a.saveCurrent)
 		}
+		if a.canReopenEditorWith(d) {
+			cmds.add(loc.View(), loc.ReopenEditorWith(), "reopen editor with open with 选择编辑器 打开方式", "", func() { a.pickEditorForTab(d) })
+		}
 		cmds.add(loc.File(), loc.CloseTab(), "close editor 关闭当前文件", a.keys.text("workbench.close"), a.closeCurrent)
 	}
 	cmds.add(loc.View(), loc.ToggleSidebar(), "toggle sidebar 显示侧边栏 隐藏侧边栏", a.keys.text("workbench.sidebar"), a.toggleSidebar)

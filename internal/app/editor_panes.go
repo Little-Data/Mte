@@ -1,0 +1,381 @@
+package app
+
+import (
+	"fmt"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
+
+	"mte/internal/loc"
+	"mte/internal/textfile"
+)
+
+// binaryNoticeInfo stores metadata for a file that could not be displayed in
+// the text editor because it is binary or uses an unsupported encoding.
+type binaryNoticeInfo struct {
+	size     int64
+	reason   error
+	encoding textfile.Encoding
+}
+
+// editorPane is the Layer 1 workbench host abstraction implemented by every
+// built-in view rendered inside an editorGroup tab.
+type editorPane interface {
+	ID() editorID
+	Mount(a *app, g *editorGroup, d *document)
+	RenderActions(a *app, g *editorGroup, d *document, narrow func(float32) bool)
+	RenderStatus(a *app, d *document)
+	Focus(g *editorGroup, d *document)
+	Clone(a *app, d *document) *document
+	AllowSplit(d *document) bool
+}
+
+// --- Text Editor Pane ---
+
+type textEditorPane struct{}
+
+func (textEditorPane) ID() editorID { return editorText }
+
+func (textEditorPane) Mount(a *app, g *editorGroup, d *document) {
+	if d.edit == nil {
+		return
+	}
+	a.breadcrumbs(g, documentView{doc: d, kind: editorText})
+	a.bindGitEditor(d)
+	a.bindGitBlame(d)
+	onLeft := func() bool { return a.prefs.get(minimapSide, workspaceScope) == "left" }
+	showMinimap := func() bool {
+		return !isLargeBuffer(d.buffer) && a.prefs.get(minimapEnabled, workspaceScope) == "true"
+	}
+	ui.Row().Style(fill, s.Reverse(onLeft)).Children(func() {
+		a.bindEditingAssist(d)
+		c := ui.Current()
+		hc := d.ensureHoverController()
+		ui.OnCleanup(func() { hc.reset() })
+		g.editor = editor.View(d.edit).OnKey(a.editorChord).OnPointerMove(func(x, y float32) {
+			d.onEditorPointerMove(c, x, y)
+		}).Style(flex, s.Height(s.Fill))
+		a.watchEditorBlur(g.editor, d)
+		if a.tabs.active.Peek() == g {
+			g.editor.Focus()
+		}
+		ui.Show(showMinimap, func() {
+			editor.Minimap(d.edit).Style(s.Width(86), s.MaxWidth(s.Percent(15)), s.Height(s.Fill))
+		})
+	})
+}
+
+func (textEditorPane) RenderActions(a *app, _ *editorGroup, d *document, narrow func(float32) bool) {
+	if d == nil || d.edit == nil {
+		return
+	}
+	if target := a.editorRegistry().quickPreviewFor(d.path); target != "" {
+		iconButton(previewIcon, loc.FilesPreview(), func() { a.reopenTabWithEditor(d, target, false) }).
+			Hidden(func() bool { return narrow(144) })
+	}
+}
+
+func (textEditorPane) RenderStatus(a *app, d *document) {
+	if d == nil || d.edit == nil {
+		return
+	}
+	fileSizeView(d)
+	ui.Box().Style(flex)
+	ui.Text(loc.Saving()).Hidden(func() bool { return !d.saving.Get() })
+	if d.forcedBinary {
+		ui.Row().Style(fixedRow, s.Gap(5)).Children(func() {
+			icon(lockIcon, 13)
+			ui.Text(loc.EditorBinaryReadOnly())
+		})
+		return
+	}
+	a.statusActions(d)
+}
+
+func (textEditorPane) Focus(g *editorGroup, _ *document) { g.editor.Focus() }
+
+func (textEditorPane) Clone(a *app, source *document) *document {
+	view := *source
+	view.gitEdit = nil
+	view.preview = ui.NewSignal(false)
+	view.pinned = ui.NewSignal(false)
+	a.restoreTextView(&view, source)
+	return &view
+}
+
+func (textEditorPane) AllowSplit(_ *document) bool { return true }
+
+// --- Markdown Preview Pane ---
+
+type markdownPreviewPane struct{}
+
+func (markdownPreviewPane) ID() editorID { return editorMarkdownPreview }
+
+func (markdownPreviewPane) Mount(a *app, g *editorGroup, d *document) {
+	if d.edit == nil {
+		return
+	}
+	a.breadcrumbs(g, documentView{doc: d, kind: editorMarkdownPreview, rendered: true})
+	a.markdownPreviewPage(d)
+	if a.tabs.active.Peek() == g {
+		g.body.Focus()
+	}
+}
+
+func (markdownPreviewPane) RenderActions(a *app, _ *editorGroup, d *document, narrow func(float32) bool) {
+	if d == nil || d.edit == nil {
+		return
+	}
+	compact := func() bool { return narrow(242) }
+	ui.ButtonBase().Label(loc.FilesEditSource()).Style(action, s.Height(25), s.PaddingX(7), s.Gap(5)).
+		OnClick(func() { a.reopenTabWithEditor(d, editorText, false) }).Children(func() {
+		icon(codeIcon, 16)
+		ui.Text(loc.FilesEditSource()).Style(s.FontSize(12)).Hidden(compact)
+	})
+}
+
+func (markdownPreviewPane) RenderStatus(_ *app, d *document) {
+	if d == nil || d.edit == nil {
+		return
+	}
+	fileSizeView(d)
+	ui.Box().Style(flex)
+	ui.Text(loc.Saving()).Hidden(func() bool { return !d.saving.Get() })
+	ui.Row().Style(fixedRow, s.Gap(5)).Children(func() {
+		icon(lockIcon, 13)
+		ui.Text(loc.FilesMarkdownPreview())
+	})
+}
+
+func (markdownPreviewPane) Focus(g *editorGroup, _ *document) { g.body.Focus() }
+
+func (markdownPreviewPane) Clone(a *app, source *document) *document {
+	view := *source
+	view.gitEdit = nil
+	view.preview = ui.NewSignal(false)
+	view.pinned = ui.NewSignal(false)
+	if source.edit != nil {
+		a.restoreTextView(&view, source)
+	}
+	return &view
+}
+
+func (markdownPreviewPane) AllowSplit(_ *document) bool { return true }
+
+// --- Image Preview Pane (Raster Images, SVG, and Git Image Preview) ---
+
+type imagePreviewPane struct{}
+
+func (imagePreviewPane) ID() editorID { return editorImagePreview }
+
+func (imagePreviewPane) Mount(a *app, g *editorGroup, d *document) {
+	if d.isGitPreview() {
+		if d.commit == nil {
+			a.watchLiveDiff(d)
+		}
+		a.imagePreviewPage(d)
+		if a.tabs.active.Peek() == g {
+			g.body.Focus()
+		}
+		return
+	}
+	a.breadcrumbs(g, documentView{doc: d, kind: editorImagePreview, rendered: true})
+	a.imagePreviewPage(d)
+	if a.tabs.active.Peek() == g {
+		g.body.Focus()
+	}
+}
+
+func (imagePreviewPane) RenderActions(a *app, _ *editorGroup, d *document, narrow func(float32) bool) {
+	if d == nil || d.edit == nil || d.isGitPreview() {
+		return
+	}
+	compact := func() bool { return narrow(242) }
+	ui.ButtonBase().Label(loc.FilesEditSource()).Style(action, s.Height(25), s.PaddingX(7), s.Gap(5)).
+		OnClick(func() { a.reopenTabWithEditor(d, editorText, false) }).Children(func() {
+		icon(codeIcon, 16)
+		ui.Text(loc.FilesEditSource()).Style(s.FontSize(12)).Hidden(compact)
+	})
+}
+
+func (imagePreviewPane) RenderStatus(_ *app, d *document) {
+	if d == nil {
+		return
+	}
+	if d.image != nil {
+		ui.Text(formatSize(d.image.size))
+		ui.Text(fmt.Sprintf("%d × %d px", d.image.width, d.image.height))
+	} else if d.edit != nil {
+		fileSizeView(d)
+	}
+	ui.Box().Style(flex)
+	if d.edit != nil {
+		ui.Text(loc.Saving()).Hidden(func() bool { return !d.saving.Get() })
+	}
+	ui.Row().Style(fixedRow, s.Gap(5)).Children(func() {
+		icon(lockIcon, 13)
+		ui.Text(loc.FilesImagePreview())
+	})
+}
+
+func (imagePreviewPane) Focus(g *editorGroup, _ *document) { g.body.Focus() }
+
+func (imagePreviewPane) Clone(a *app, source *document) *document {
+	view := *source
+	view.gitEdit = nil
+	view.preview = ui.NewSignal(false)
+	view.pinned = ui.NewSignal(false)
+	if source.edit != nil {
+		a.restoreTextView(&view, source)
+	} else {
+		view.editorKind = ui.NewSignal(editorImagePreview)
+	}
+	return &view
+}
+
+func (imagePreviewPane) AllowSplit(_ *document) bool { return true }
+
+// --- Binary / Unsupported Encoding Notice Pane ---
+
+type binaryNoticePane struct{}
+
+func (binaryNoticePane) ID() editorID { return editorBinaryNotice }
+
+func (binaryNoticePane) Mount(a *app, g *editorGroup, d *document) {
+	a.breadcrumbs(g, documentView{doc: d, kind: editorBinaryNotice, rendered: true})
+	ui.Column().Label(loc.EditorBinaryNotice()).Style(fill, s.Height(0), s.Padding(32),
+		s.Justify(s.Center), s.Align(s.Center), s.Gap(16)).Children(func() {
+		icon(confirmWarningIcon, 44).Style(s.TextColor(func() s.Color { return a.theme.sig.Get().amber }))
+		ui.Text(loc.EditorBinaryNotice()).Style(s.FontSize(14), s.LineHeight(1.5), s.TextAlign(s.Center),
+			s.MaxWidth(480), s.TextColor(ink))
+		ui.PrimaryButton(loc.EditorOpenAnyway()).Style(s.Height(30), s.PaddingX(16), s.Radius(4)).
+			OnClick(func() { a.openBinaryNoticeAnyway(d) })
+	})
+	if a.tabs.active.Peek() == g {
+		g.body.Focus()
+	}
+}
+
+func (binaryNoticePane) RenderActions(_ *app, _ *editorGroup, _ *document, _ func(float32) bool) {}
+
+func (binaryNoticePane) RenderStatus(_ *app, d *document) {
+	if d == nil {
+		return
+	}
+	if d.binaryNotice != nil && d.binaryNotice.size >= 0 {
+		ui.Text(formatSize(int(d.binaryNotice.size)))
+	}
+	ui.Box().Style(flex)
+	ui.Row().Style(fixedRow, s.Gap(5)).Children(func() {
+		icon(lockIcon, 13)
+		ui.Text(loc.EditorBinaryReadOnly())
+	})
+}
+
+func (binaryNoticePane) Focus(g *editorGroup, _ *document) { g.body.Focus() }
+
+func (binaryNoticePane) Clone(_ *app, source *document) *document {
+	view := *source
+	view.preview = ui.NewSignal(false)
+	view.pinned = ui.NewSignal(false)
+	view.editorKind = ui.NewSignal(editorBinaryNotice)
+	return &view
+}
+
+func (binaryNoticePane) AllowSplit(_ *document) bool { return true }
+
+// --- Diff Editor Pane ---
+
+type diffEditorPane struct{}
+
+func (diffEditorPane) ID() editorID { return editorDiff }
+
+func (diffEditorPane) Mount(a *app, _ *editorGroup, d *document) {
+	a.diffPage(d)
+}
+
+func (diffEditorPane) RenderActions(a *app, g *editorGroup, d *document, narrow func(float32) bool) {
+	a.gitDiffActions(g, d, narrow)
+}
+
+func (diffEditorPane) RenderStatus(_ *app, _ *document) {
+	ui.Box().Style(flex)
+	ui.Row().Style(fixedRow, s.Gap(5)).Children(func() {
+		icon(lockIcon, 13)
+		ui.Text(loc.ReadOnlyDiff())
+	})
+}
+
+func (diffEditorPane) Focus(_ *editorGroup, d *document) {
+	if d.diff != nil {
+		d.diff.Focus()
+	}
+}
+
+func (diffEditorPane) Clone(a *app, source *document) *document {
+	view := *source
+	view.gitEdit = nil
+	view.preview = ui.NewSignal(false)
+	view.pinned = ui.NewSignal(false)
+	if source.diff != nil {
+		old := source.diff
+		view.diff = a.newDiff(old.Old, old.New, old.Layout)
+		view.diff.SplitPercent = old.SplitPercent
+		view.diff.SetScrollY(old.ScrollY())
+		view.revealFirstHunk = false
+	}
+	return &view
+}
+
+func (diffEditorPane) AllowSplit(_ *document) bool { return false }
+
+// --- Merge Editor Pane ---
+
+type mergeEditorPane struct{}
+
+func (mergeEditorPane) ID() editorID { return editorMerge }
+
+func (mergeEditorPane) Mount(a *app, g *editorGroup, d *document) {
+	if d.merge != nil {
+		if m := d.merge.Peek(); m != nil {
+			m.mount(a, g, d)
+		}
+	}
+}
+
+func (mergeEditorPane) RenderActions(_ *app, _ *editorGroup, d *document, _ func(float32) bool) {
+	iconButton(codeIcon, loc.MergeReturn(), func() { d.merge.Set(nil) })
+}
+
+func (mergeEditorPane) RenderStatus(a *app, d *document) {
+	textEditorPane{}.RenderStatus(a, d)
+}
+
+func (mergeEditorPane) Focus(g *editorGroup, _ *document) { g.editor.Focus() }
+
+func (mergeEditorPane) Clone(a *app, source *document) *document {
+	return textEditorPane{}.Clone(a, source)
+}
+
+func (mergeEditorPane) AllowSplit(_ *document) bool { return true }
+
+// --- Docked Workbench Panel View Pane ---
+
+type panelViewPane struct{}
+
+func (panelViewPane) ID() editorID { return editorPanelView }
+
+func (panelViewPane) Mount(a *app, g *editorGroup, d *document) {
+	a.editorDockedView(d.panelView, g)
+}
+
+func (panelViewPane) RenderActions(_ *app, _ *editorGroup, _ *document, _ func(float32) bool) {}
+
+func (panelViewPane) RenderStatus(_ *app, _ *document) {}
+
+func (panelViewPane) Focus(g *editorGroup, _ *document) { g.body.Focus() }
+
+func (panelViewPane) Clone(_ *app, source *document) *document { return source }
+
+func (panelViewPane) AllowSplit(_ *document) bool { return false }

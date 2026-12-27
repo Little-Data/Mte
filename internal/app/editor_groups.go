@@ -4,6 +4,8 @@ import (
 	"slices"
 
 	"github.com/egoist/mygo/ui"
+
+	"mte/internal/pathutil"
 )
 
 // Each group holds at most one view of any given file.
@@ -11,6 +13,7 @@ type editorGroup struct {
 	tabs         *ui.Signal[[]*document]
 	index        *ui.Signal[int]
 	body, editor ui.Element
+	editors      *editorRegistry
 }
 
 func newEditorGroup(docs []*document) *editorGroup {
@@ -27,18 +30,14 @@ func (g *editorGroup) current() *document {
 
 func (g *editorGroup) focus() {
 	d := g.current()
-	switch {
-	case d == nil:
+	if d == nil {
 		return
-	case d.panelView != "":
-		g.body.Focus()
-	case d.diff != nil:
-		d.diff.Focus()
-	case d.showingPreview():
-		g.body.Focus()
-	default:
-		g.editor.Focus()
 	}
+	reg := g.editors
+	if reg == nil {
+		reg = newEditorRegistry()
+	}
+	reg.paneFor(d.peekKind()).Focus(g, d)
 }
 
 func (g *editorGroup) remove(i int) {
@@ -106,13 +105,20 @@ func (l *editorLayout) replace(g *editorGroup, next *editorLayout) *editorLayout
 }
 
 type editorTabs struct {
-	layout *ui.Signal[*editorLayout]
-	active *ui.Signal[*editorGroup]
+	layout  *ui.Signal[*editorLayout]
+	active  *ui.Signal[*editorGroup]
+	editors *editorRegistry
 }
 
 func newEditorTabs() editorTabs {
 	g := newEditorGroup(nil)
 	return editorTabs{layout: ui.NewSignal(&editorLayout{group: g}), active: ui.NewSignal(g)}
+}
+
+func newEditorTabsWithRegistry(reg *editorRegistry) editorTabs {
+	g := newEditorGroup(nil)
+	g.editors = reg
+	return editorTabs{layout: ui.NewSignal(&editorLayout{group: g}), active: ui.NewSignal(g), editors: reg}
 }
 
 // Search, replacement and workspace save guards visit each shared file
@@ -143,6 +149,7 @@ func (t editorTabs) Peek() []*document { return ui.Untrack(t.Get) }
 // Replacing the workspace starts a single group.
 func (t editorTabs) Set(docs []*document) {
 	g := newEditorGroup(docs)
+	g.editors = t.editors
 	t.active.Set(g)
 	t.layout.Set(&editorLayout{group: g})
 }
@@ -158,11 +165,24 @@ func (t editorTabs) views(yield func(*document) bool) {
 }
 
 func (d *document) sameResource(other *document) bool {
-	return d == other ||
-		d.panelView != "" && d.panelView == other.panelView ||
-		d.textModel != nil && d.textModel == other.textModel ||
-		d.image != nil && other.image != nil && !d.isGitPreview() && !other.isGitPreview() && d.path == other.path ||
-		d.diff != nil && other.diff != nil && d.diff.New == other.diff.New
+	if d == other {
+		return true
+	}
+	if d.panelView != "" && d.panelView == other.panelView {
+		return true
+	}
+	if d.textModel != nil && d.textModel == other.textModel {
+		return true
+	}
+	if d.diff != nil && other.diff != nil && d.diff.New == other.diff.New {
+		return true
+	}
+	return d.edit == nil && other.edit == nil &&
+		d.diff == nil && other.diff == nil &&
+		d.panelView == "" && other.panelView == "" &&
+		!d.isGitPreview() && !other.isGitPreview() &&
+		d.path != "" && pathutil.Same(d.path, other.path) &&
+		d.peekKind() == other.peekKind()
 }
 
 func (g *editorGroup) viewOf(d *document) *document {
@@ -308,6 +328,7 @@ func (a *app) transferTab(d *document, target *editorGroup, side editorDrop, bef
 
 func (a *app) addEditorGroup(target *editorGroup, side editorDrop) *editorGroup {
 	added := newEditorGroup(nil)
+	added.editors = a.editorRegistry()
 	split := &editorLayout{
 		first: &editorLayout{group: target}, second: &editorLayout{group: added},
 		stacked: side == dropTop || side == dropBottom, percent: ui.NewSignal[float32](50),

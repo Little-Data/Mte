@@ -21,13 +21,17 @@ func isMarkdown(path string) bool {
 }
 
 func (d *document) showingPreview() bool {
-	return d.image != nil || d.rendered != nil && d.rendered.Get()
+	if d == nil {
+		return false
+	}
+	return isPreviewEditorKind(d.kind())
 }
 
 // Switch the page and its controls together without replacing the tab or
 // losing the source editor's undo history, cursor and scroll position.
 type documentView struct {
 	doc      *document
+	kind     editorID
 	rendered bool
 	merge    *mergeEditor
 }
@@ -38,38 +42,63 @@ func (a *app) currentView() documentView {
 
 func (g *editorGroup) currentView() documentView {
 	d := g.current()
-	v := documentView{doc: d, rendered: d != nil && d.showingPreview()}
-	if !v.rendered && d != nil && d.merge != nil {
+	if d == nil {
+		return documentView{}
+	}
+	k := d.kind()
+	v := documentView{
+		doc:      d,
+		kind:     k,
+		rendered: isPreviewEditorKind(k),
+	}
+	if k == editorMerge && d.merge != nil {
 		v.merge = d.merge.Get()
 	}
 	return v
 }
 
 func (a *app) previewPage(d *document) {
-	if d.image == nil && isMarkdown(d.path) && d.edit != nil && d.edit.Buffer.Len() > maxMarkdownPreviewBytes {
-		ui.Column().Style(fill, s.Height(0), s.Padding(24), s.Justify(s.Center), s.Align(s.Center)).Children(func() {
-			hint(loc.FilesPreviewTooLarge())
-		})
+	if d == nil {
 		return
 	}
 	if d.image != nil || isSVG(d.path) {
-		ui.Column().Style(fill, s.Height(0), s.Padding(24), s.Justify(s.Center), s.Align(s.Center)).Children(func() {
-			if d.image != nil {
-				ui.Image(func() ui.ImageSource { return d.image.src }).Fit(ui.ScaleDown).
-					Label(d.title()).Style(s.Width(s.Fill), s.Height(s.Fill))
-				return
+		a.imagePreviewPage(d)
+		return
+	}
+	a.markdownPreviewPage(d)
+}
+
+func (a *app) imagePreviewPage(d *document) {
+	ui.Column().Style(fill, s.Height(0), s.Padding(24), s.Justify(s.Center), s.Align(s.Center)).Children(func() {
+		if d.image != nil {
+			ui.Image(func() ui.ImageSource { return d.image.src }).Fit(ui.ScaleDown).
+				Label(d.title()).Style(s.Width(s.Fill), s.Height(s.Fill))
+			return
+		}
+		if d.edit == nil {
+			return
+		}
+		// Parse the current SVG, including unsaved changes, off the UI thread.
+		svg := ui.NewAsync(d.contentVersion, func(_ context.Context, _ uint64) (ui.ImageSource, error) {
+			img, err := decodeImagePreview(d.path, []byte(d.edit.Buffer.String()))
+			if err != nil {
+				return nil, err
 			}
-			// Parse the current SVG, including unsaved changes, off the UI thread.
-			svg := ui.NewAsync(d.contentVersion, func(_ context.Context, _ uint64) (ui.ImageSource, error) {
-				img, err := decodeImagePreview(d.path, []byte(d.edit.Buffer.String()))
-				if err != nil {
-					return nil, err
-				}
-				return img.src, nil
-			})
-			ui.Errored(func(err error, _ func()) { hint(err.Error()) }, func() {
-				ui.Image(svg).Fit(ui.Contain).Label(d.title()).Style(s.Width(s.Fill), s.Height(s.Fill))
-			})
+			return img.src, nil
+		})
+		ui.Errored(func(err error, _ func()) { hint(err.Error()) }, func() {
+			ui.Image(svg).Fit(ui.Contain).Label(d.title()).Style(s.Width(s.Fill), s.Height(s.Fill))
+		})
+	})
+}
+
+func (a *app) markdownPreviewPage(d *document) {
+	if d.edit == nil {
+		return
+	}
+	if d.edit.Buffer.Len() > maxMarkdownPreviewBytes {
+		ui.Column().Style(fill, s.Height(0), s.Padding(24), s.Justify(s.Center), s.Align(s.Center)).Children(func() {
+			hint(loc.FilesPreviewTooLarge())
 		})
 		return
 	}
@@ -117,6 +146,7 @@ func (a *app) previewPage(d *document) {
 			}
 		}, func(st previewState) {
 			cache := newMarkdownImageCache(ctx, a.root.Peek(), filepath.Dir(d.path))
+			cache.shared = a.mdImages
 			if a.markdownClient != nil {
 				cache.client = a.markdownClient
 			}
@@ -143,6 +173,8 @@ func (a *app) previewPage(d *document) {
 				OnLink:         handleLink,
 				ShareSelection: true,
 			}
+			cache.seedMarkdownOptions(opts)
+			cache.seedMarkdownOptions(inner)
 			renderer := &markdownHTMLRenderer{app: a, cache: cache, inner: inner, onLink: onLink}
 			opts.HTML = renderer.renderFragment
 			opts.Block = renderer.renderBlock

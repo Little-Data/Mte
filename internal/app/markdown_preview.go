@@ -164,6 +164,152 @@ func safeRemoteImageDialContext(dialer *net.Dialer) func(ctx context.Context, ne
 	}
 }
 
+const maxSharedMarkdownImages = 64
+
+type cachedMarkdownImage struct {
+	key  string
+	kind string
+	root string
+	src  ui.ImageSource
+}
+
+// markdownImageStore keeps decoded Markdown preview images across tab switches
+// within the active workspace so switching between Markdown tabs renders cached
+// local and remote images on frame 0 without collapsing layout or re-fetching.
+type markdownImageStore struct {
+	mu      sync.Mutex
+	entries map[string]cachedMarkdownImage
+	order   []string
+	dests   map[string]map[string]string // dir -> rawDest -> cacheKey
+}
+
+func newMarkdownImageStore() *markdownImageStore {
+	return &markdownImageStore{
+		entries: make(map[string]cachedMarkdownImage),
+		dests:   make(map[string]map[string]string),
+	}
+}
+
+func (s *markdownImageStore) clear() {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	clear(s.entries)
+	s.order = nil
+	clear(s.dests)
+	s.mu.Unlock()
+}
+
+func (s *markdownImageStore) clearLocal() {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	for k, e := range s.entries {
+		if e.kind == "local" {
+			delete(s.entries, k)
+		}
+	}
+	kept := s.order[:0]
+	for _, k := range s.order {
+		if _, ok := s.entries[k]; ok {
+			kept = append(kept, k)
+		}
+	}
+	s.order = kept
+	for dir, m := range s.dests {
+		for raw, k := range m {
+			if _, ok := s.entries[k]; !ok {
+				delete(m, raw)
+			}
+		}
+		if len(m) == 0 {
+			delete(s.dests, dir)
+		}
+	}
+	s.mu.Unlock()
+}
+
+func (s *markdownImageStore) get(key, kind, root string, allowRemote bool) ui.ImageSource {
+	if s == nil || (kind == "remote" && !allowRemote) {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	e, ok := s.entries[key]
+	if !ok || e.src == nil {
+		return nil
+	}
+	if e.kind == "local" && e.root != root {
+		return nil
+	}
+	return e.src
+}
+
+func (s *markdownImageStore) put(key, kind, root, dir, rawDest string, src ui.ImageSource) {
+	if s == nil || src == nil || key == "" {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, exists := s.entries[key]; !exists {
+		if len(s.order) >= maxSharedMarkdownImages {
+			evict := s.order[0]
+			s.order = s.order[1:]
+			delete(s.entries, evict)
+			for d, m := range s.dests {
+				for raw, k := range m {
+					if k == evict {
+						delete(m, raw)
+					}
+				}
+				if len(m) == 0 {
+					delete(s.dests, d)
+				}
+			}
+		}
+		s.order = append(s.order, key)
+	}
+	s.entries[key] = cachedMarkdownImage{key: key, kind: kind, root: root, src: src}
+	if rawDest != "" {
+		if s.dests[dir] == nil {
+			s.dests[dir] = make(map[string]string)
+		}
+		s.dests[dir][rawDest] = key
+	}
+}
+
+func (s *markdownImageStore) seed(opts *markdown.Options, root, dir string, allowRemote bool) {
+	if s == nil || opts == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if byDest := s.dests[dir]; len(byDest) > 0 {
+		for rawDest, key := range byDest {
+			e, ok := s.entries[key]
+			if !ok || e.src == nil {
+				continue
+			}
+			if e.kind == "remote" && !allowRemote {
+				continue
+			}
+			if e.kind == "local" && e.root != root {
+				continue
+			}
+			opts.SetImage(rawDest, e.src)
+		}
+	}
+	if allowRemote {
+		for _, e := range s.entries {
+			if e.kind == "remote" && e.src != nil {
+				opts.SetImage(e.key, e.src)
+			}
+		}
+	}
+}
+
 type markdownImageCache struct {
 	ctx             context.Context
 	root            string
@@ -171,6 +317,7 @@ type markdownImageCache struct {
 	client          *http.Client
 	allowRemote     bool
 	onRemoteBlocked func()
+	shared          *markdownImageStore
 
 	mu       sync.Mutex
 	loaded   map[string]ui.ImageSource
@@ -219,13 +366,24 @@ func (c *markdownImageCache) cacheKey(dest string) (key string, kind string, loc
 }
 
 func (c *markdownImageCache) peek(dest string) ui.ImageSource {
-	key, _, _, ok := c.cacheKey(dest)
+	key, kind, _, ok := c.cacheKey(dest)
 	if !ok {
 		return nil
 	}
+	if kind == "remote" && !c.allowRemote {
+		return nil
+	}
 	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.loaded[key]
+	src := c.loaded[key]
+	c.mu.Unlock()
+	if src != nil {
+		return src
+	}
+	return c.shared.get(key, kind, c.root, c.allowRemote)
+}
+
+func (c *markdownImageCache) seedMarkdownOptions(opts *markdown.Options) {
+	c.shared.seed(opts, c.root, c.dir, c.allowRemote)
 }
 
 func (c *markdownImageCache) load(dest string) (ui.ImageSource, error) {
@@ -235,6 +393,10 @@ func (c *markdownImageCache) load(dest string) (ui.ImageSource, error) {
 	}
 	if err := c.ctx.Err(); err != nil {
 		return nil, err
+	}
+	if sharedSrc := c.shared.get(key, kind, c.root, c.allowRemote); sharedSrc != nil {
+		c.shared.put(key, kind, c.root, c.dir, dest, sharedSrc)
+		return sharedSrc, nil
 	}
 	c.mu.Lock()
 	if src := c.loaded[key]; src != nil {
@@ -279,6 +441,9 @@ func (c *markdownImageCache) load(dest string) (ui.ImageSource, error) {
 	call.src, call.err = src, err
 	close(call.done)
 	c.mu.Unlock()
+	if err == nil && src != nil {
+		c.shared.put(key, kind, c.root, c.dir, dest, src)
+	}
 	return src, err
 }
 
@@ -1057,10 +1222,15 @@ func (r *markdownHTMLRenderer) renderImageItem(item markdownImageItem) {
 			if label == "" {
 				label = "image"
 			}
-			pill := ui.Row().Role(ui.RoleImage).Label(item.alt).Style(
+			pillStyle := s.Of(
 				s.Padding(3, 8), s.Radius(4), r.app.bg(tpElevatedBG),
 				s.BorderWidth(1), r.app.border(tpLine),
+				s.Justify(s.Center), s.Align(s.Center),
 			)
+			if item.width > 0 && item.height > 0 {
+				pillStyle = s.Of(pillStyle, s.Width(item.width), s.Height(s.Auto), s.AspectRatio(item.width/item.height), s.MaxWidth(s.Percent(100)))
+			}
+			pill := ui.Row().Role(ui.RoleImage).Label(item.alt).Style(pillStyle)
 			pill.Children(func() {
 				ui.Text(label).Style(s.TextColor(muted), s.FontSize(12.5))
 			})

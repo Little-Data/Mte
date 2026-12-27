@@ -174,7 +174,7 @@ func (w *watchedFile) check(a *app) fileCheck {
 
 func (w *watchedFile) canRead(a *app) bool {
 	d := w.doc
-	return a.disk.files[d.textModel] == w && !d.saving.Peek() &&
+	return a.disk.files[d.textModel] == w && !d.forcedBinary && !d.saving.Peek() &&
 		!pathInside(d.path, a.files.moving) && !a.disk.dialogOpen()
 }
 

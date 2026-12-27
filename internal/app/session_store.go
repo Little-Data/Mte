@@ -30,6 +30,7 @@ type workspaceSession struct {
 type sessionFile struct {
 	Path             string
 	Untitled, Image  bool
+	EditorID         string `json:",omitempty"` // Non-empty for custom non-text file editors.
 	Encoding         textfile.Encoding
 	Language, Ending string
 	Baseline         [32]byte
@@ -50,6 +51,7 @@ type sessionLayout struct {
 type sessionTab struct {
 	File                      int
 	PanelView                 string `json:",omitempty"`
+	EditorID                  string `json:",omitempty"`
 	Pinned, Preview, Rendered bool
 	Selections                []editor.Selection
 	ScrollX                   float32
@@ -158,9 +160,9 @@ func readSession(store settings.Store, root string) (*workspaceSession, error) {
 		return nil, os.ErrInvalid
 	}
 	for _, f := range s.Files {
-		if f.Path == "" || (f.Untitled && (filepath.Base(f.Path) != f.Path || f.Image)) ||
+		if f.Path == "" || (f.Untitled && (filepath.Base(f.Path) != f.Path || f.Image || f.EditorID != "")) ||
 			(!f.Untitled && !filepath.IsAbs(f.Path)) ||
-			(!f.Image && !slices.Contains(textfile.Encodings, f.Encoding)) {
+			(!f.Image && f.EditorID == "" && !slices.Contains(textfile.Encodings, f.Encoding)) {
 			return nil, os.ErrInvalid
 		}
 	}

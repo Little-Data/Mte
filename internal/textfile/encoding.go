@@ -85,7 +85,7 @@ func decode(b []byte, enc Encoding) (string, error) {
 		return "", ErrEncoding
 	}
 	if enc != UTF16LE && enc != UTF16BE && bytes.IndexByte(b, 0) >= 0 {
-		return "", errNotText
+		return "", ErrBinary
 	}
 	if format.codec == nil {
 		if !utf8.Valid(b) {
@@ -115,7 +115,7 @@ func decode(b []byte, enc Encoding) (string, error) {
 		}
 	}
 	if bytes.IndexByte(decoded, 0) >= 0 {
-		return "", errNotText
+		return "", ErrBinary
 	}
 	return string(decoded), nil
 }
@@ -124,7 +124,7 @@ type nonBinary struct{ dst io.Writer }
 
 func (w nonBinary) Write(p []byte) (int, error) {
 	if bytes.IndexByte(p, 0) >= 0 {
-		return 0, errNotText
+		return 0, ErrBinary
 	}
 	return w.dst.Write(p)
 }

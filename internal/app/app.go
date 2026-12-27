@@ -34,6 +34,7 @@ const (
 type app struct {
 	keys               *keymapState
 	langs              *languages.Registry
+	editorReg          *editorRegistry
 	theme              *themeState
 	prefs              *preferenceState
 	history            *openHistory
@@ -76,6 +77,7 @@ type app struct {
 	lsp             *lspManager
 	formatter       *formatterManager
 	markdownClient  *http.Client // Optional HTTP client override for tests.
+	mdImages        *markdownImageStore
 	loading         *ui.Signal[bool]
 	cancelLoad      context.CancelFunc
 	picker          *ui.Signal[*statusPicker]
@@ -139,8 +141,9 @@ func newWorkbenchWithLanguages(root string, history *openHistory, langs *languag
 	if tab, ok := bottomTabForView(dock.bottomActive.Peek()); ok {
 		terminals.tab.Set(tab)
 	}
+	editorReg := newEditorRegistry()
 	a := &app{
-		keys: newKeymap(history.store), langs: langs, prefs: prefs, history: history, quick: newQuickOpenState(),
+		keys: newKeymap(history.store), langs: langs, editorReg: editorReg, prefs: prefs, history: history, quick: newQuickOpenState(),
 		localHistory: ui.NewSignal[*historyComparison](nil),
 		diffUI:       diffUI,
 		historyUI:    historyState{recover: ui.NewSignal[*historyRecovery](nil), restore: ui.NewSignal[*historyComparison](nil)},
@@ -151,8 +154,9 @@ func newWorkbenchWithLanguages(root string, history *openHistory, langs *languag
 		query: ui.NewSignal(""), mode: ui.NewSignal(1), searchOptions: newSearchControls(), refresh: ui.NewSignal(0), treeRefresh: ui.NewSignal(0),
 		editorPreserveCase: ui.NewSignal(false),
 		git:                ui.NewSignal[*gitview.Status](nil), gitError: ui.NewSignal[error](nil), scm: scm,
-		tabs: newEditorTabs(), terminals: terminals, dock: dock, output: output, trust: newWorkspaceTrustManager(history.store), lsp: newLSPManager(output, history.store),
+		tabs: newEditorTabsWithRegistry(editorReg), terminals: terminals, dock: dock, output: output, trust: newWorkspaceTrustManager(history.store), lsp: newLSPManager(output, history.store),
 		formatter: newFormatterManager(history.store),
+		mdImages:  newMarkdownImageStore(),
 		loading:   ui.NewSignal(false), picker: ui.NewSignal[*statusPicker](nil),
 		confirm: ui.NewSignal(false), updateAvailable: ui.NewSignal(""),
 	}
@@ -292,6 +296,9 @@ func (a *app) switchWorkspace(path string) {
 	}
 	a.lsp.reset(a)
 	a.formatter.reset()
+	if a.mdImages != nil {
+		a.mdImages.clear()
+	}
 	a.output.resetWorkspace()
 	a.terminals.closeAll()
 	root := pathutil.Spelling(path)
@@ -338,6 +345,9 @@ func (a *app) toggleSidebar() { a.hidden.Set(!a.hidden.Peek()) }
 
 func (a *app) reload() {
 	a.quick.resetIndex(a.root.Peek())
+	if a.mdImages != nil {
+		a.mdImages.clearLocal()
+	}
 	a.scm.rescan()
 	a.reloadContents()
 }
