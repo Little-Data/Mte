@@ -237,6 +237,7 @@
   "filesChooseWorkspace": "Choose Workspace",
   "refresh": "Refresh",
   "filesNoFolderOpen": "No folder open",
+  "filesNoFolderOpened": "No Folder Opened",
   "filesWorkspaceFolder": "Workspace Folder",
   "filesLoading": "Loading…",
   "filesEmptyFolder": "Folder is empty",

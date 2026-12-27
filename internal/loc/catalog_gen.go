@@ -2890,6 +2890,18 @@ func (msgs Messages) FilesNoFolderOpen() string {
 	return Catalog.Format(msgs.locale, "filesNoFolderOpen", nil)
 }
 
+// FilesNoFolderOpened says "无打开的文件夹"
+// in the language the app shows.
+func FilesNoFolderOpened() string {
+	return Catalog.Say("filesNoFolderOpened", nil)
+}
+
+// FilesNoFolderOpened says "无打开的文件夹"
+// in the language of msgs.
+func (msgs Messages) FilesNoFolderOpened() string {
+	return Catalog.Format(msgs.locale, "filesNoFolderOpened", nil)
+}
+
 // FilesWorkspaceFolder says "工作区目录"
 // in the language the app shows.
 func FilesWorkspaceFolder() string {

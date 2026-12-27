@@ -237,6 +237,7 @@
   "filesChooseWorkspace": "选择工作区",
   "refresh": "刷新",
   "filesNoFolderOpen": "尚未打开文件夹",
+  "filesNoFolderOpened": "无打开的文件夹",
   "filesWorkspaceFolder": "工作区目录",
   "filesLoading": "正在加载…",
   "filesEmptyFolder": "文件夹为空",
