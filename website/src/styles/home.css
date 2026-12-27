@@ -564,7 +564,7 @@ html.intro-done .hero-stage { animation: hero-rise 0.96s var(--ease) 0.24s both;
 .nav-links a.is-active {
   color: var(--accent);
   background: var(--accent-soft);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .hero-copy,
@@ -631,10 +631,13 @@ html.intro-done .hero-stage { animation: hero-rise 0.96s var(--ease) 0.24s both;
   gap: 10px;
   font-weight: 700;
   font-size: 16px;
+  line-height: 1;
   letter-spacing: -0.015em;
 }
 
 .brand-icon {
+  display: block;
+  flex-shrink: 0;
   width: 28px;
   height: 28px;
   border-radius: 7px;
@@ -642,11 +645,17 @@ html.intro-done .hero-stage { animation: hero-rise 0.96s var(--ease) 0.24s both;
 }
 
 .brand-ver {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  padding: 0 7px;
   font-family: var(--mono);
   font-size: 11px;
   font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
   color: var(--ink-3);
-  padding: 1px 6px;
   border-radius: 99px;
   border: 1px solid var(--line);
 }
@@ -654,7 +663,7 @@ html.intro-done .hero-stage { animation: hero-rise 0.96s var(--ease) 0.24s both;
 .nav-end {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .nav-links {
@@ -664,11 +673,15 @@ html.intro-done .hero-stage { animation: hero-rise 0.96s var(--ease) 0.24s both;
 }
 
 .nav-links a {
-  padding: 6px 11px;
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 12px;
   border-radius: 99px;
-  font-size: 14px;
+  font-size: 13.5px;
+  font-weight: 500;
   color: var(--ink-2);
-  transition: color 0.2s, background-color 0.2s;
+  transition: color 0.2s var(--ease), background-color 0.2s var(--ease);
 }
 
 .nav-links a:hover {
@@ -690,23 +703,26 @@ html.intro-done .hero-stage { animation: hero-rise 0.96s var(--ease) 0.24s both;
 }
 
 .lang-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  place-items: center;
   width: 32px;
-  height: 30px;
+  height: 32px;
   padding: 0;
-  border-radius: 9px;
-  border: 1px solid var(--line);
-  background: color-mix(in srgb, var(--raised) 70%, transparent);
+  border-radius: 99px;
+  border: 1px solid transparent;
+  background: transparent;
   color: var(--ink-2);
-  transition: all 0.2s var(--ease);
+  transition: color 0.2s var(--ease), background-color 0.2s var(--ease), border-color 0.2s var(--ease);
 }
 
-.lang-btn:hover,
+.lang-btn:hover {
+  color: var(--ink);
+  background: var(--hover);
+}
+
 .lang-menu.is-open .lang-btn {
   color: var(--ink);
-  border-color: var(--line-strong);
+  border-color: var(--line);
   background: var(--raised);
 }
 
@@ -780,21 +796,22 @@ html.intro-done .hero-stage { animation: hero-rise 0.96s var(--ease) 0.24s both;
 .theme-seg {
   display: inline-flex;
   align-items: center;
+  height: 32px;
   padding: 2px;
   border-radius: 99px;
   border: 1px solid var(--line);
-  background: color-mix(in srgb, var(--paper-2) 85%, transparent);
-  gap: 1px;
+  background: color-mix(in srgb, var(--paper-2) 82%, transparent);
+  gap: 2px;
 }
 
 .theme-seg button {
   width: 26px;
-  height: 24px;
+  height: 26px;
   border-radius: 99px;
   display: grid;
   place-items: center;
   color: var(--ink-3);
-  transition: color 0.2s, background-color 0.2s, box-shadow 0.2s;
+  transition: color 0.2s var(--ease), background-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
 }
 
 .theme-seg button:hover {
@@ -808,13 +825,13 @@ html.intro-done .hero-stage { animation: hero-rise 0.96s var(--ease) 0.24s both;
 }
 
 .icon-link {
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   border-radius: 99px;
   display: grid;
   place-items: center;
   color: var(--ink-2);
-  transition: color 0.2s, background-color 0.2s;
+  transition: color 0.2s var(--ease), background-color 0.2s var(--ease);
 }
 
 .icon-link:hover {

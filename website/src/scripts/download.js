@@ -157,7 +157,7 @@ function bootstrap() {
   const primaryBtn = document.getElementById('stage-primary-btn');
   const primaryMorph = document.getElementById('stage-primary-morph');
   const primaryLabel = document.getElementById('stage-primary-label');
-  const primaryFile = document.getElementById('stage-primary-file');
+  const secondarySep = document.getElementById('stage-secondary-sep');
   const secondaryBtn = document.getElementById('stage-secondary-btn');
   const secondaryLabel = document.getElementById('stage-secondary-label');
 
@@ -181,16 +181,12 @@ function bootstrap() {
 
   function applySecondaryButton(opt) {
     if (!secondaryBtn) return;
-    if (opt.secondaryHref) {
-      secondaryBtn.classList.remove('is-gone');
-      secondaryBtn.setAttribute('aria-hidden', 'false');
-      secondaryBtn.tabIndex = 0;
+    const hasSecondary = Boolean(opt.secondaryHref);
+    if (secondarySep) secondarySep.hidden = !hasSecondary;
+    secondaryBtn.hidden = !hasSecondary;
+    if (hasSecondary) {
       secondaryBtn.href = opt.secondaryHref;
       if (secondaryLabel) secondaryLabel.textContent = opt.secondaryLabel;
-    } else {
-      secondaryBtn.classList.add('is-gone');
-      secondaryBtn.setAttribute('aria-hidden', 'true');
-      secondaryBtn.tabIndex = -1;
     }
   }
 
@@ -199,7 +195,6 @@ function bootstrap() {
     const commit = () => {
       if (primaryBtn) primaryBtn.href = opt.primaryHref;
       if (primaryLabel) primaryLabel.textContent = opt.primaryLabel;
-      if (primaryFile) primaryFile.textContent = opt.primaryFile;
       applySecondaryButton(opt);
     };
 

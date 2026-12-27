@@ -11,7 +11,7 @@ import { withBase } from '../utils/url';
 export interface Props {
   lang?: Locale;
   isHome?: boolean;
-  activeNav?: 'download' | 'docs' | 'blog' | null;
+  activeNav?: 'download' | 'about' | 'docs' | 'blog' | null;
 }
 
 const { lang = DEFAULT_LOCALE, isHome = true, activeNav = null } = Astro.props;
@@ -21,6 +21,7 @@ const zhHref = getLocalePath('zh-CN', subpath);
 const enHref = getLocalePath('en', subpath);
 const homeHref = getLocalePath(lang);
 const downloadHref = getLocalePath(lang, 'download/');
+const aboutHref = getLocalePath(lang, 'about/');
 const autoLabel = lang === 'en' ? 'Auto' : '自动';
 ---
 
@@ -42,6 +43,14 @@ const autoLabel = lang === 'en' ? 'Auto' : '自动';
           data-i18n="nav.download"
         >
           {t('nav.download')}
+        </a>
+        <a
+          href={aboutHref}
+          class={activeNav === 'about' ? 'is-active' : undefined}
+          aria-current={activeNav === 'about' ? 'page' : undefined}
+          data-i18n="nav.about"
+        >
+          {t('nav.about')}
         </a>
       </nav>
 

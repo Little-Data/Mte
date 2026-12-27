@@ -1,0 +1,612 @@
+/* ==========================================================================
+   MTE About Page — Unified Hero Positioning Showcase & Design Principles
+   ========================================================================== */
+
+.abp-main {
+  position: relative;
+  min-height: calc(100vh - 140px);
+}
+
+/* --------------------------------------------------------------------------
+   Unified Hero + Centerpiece Positioning Stage
+   -------------------------------------------------------------------------- */
+.abp-hero {
+  position: relative;
+  padding: clamp(148px, 14.5vw, 208px) 0 clamp(80px, 9.5vw, 120px);
+  overflow: clip;
+}
+
+.abp-hero-shader {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+  display: block;
+}
+
+.abp-hero-shader.shader-fallback {
+  background:
+    radial-gradient(56% 42% at 50% 16%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 72%),
+    radial-gradient(40% 36% at 74% 28%, color-mix(in srgb, var(--accent-2) 12%, transparent), transparent 68%);
+}
+
+.abp-hero-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 20px;
+  max-width: 980px;
+  margin: 0 auto;
+}
+
+.abp-hero-copy h1 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(34px, 4.8vw, 62px);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.032em;
+  white-space: nowrap;
+  color: var(--ink);
+  animation: hero-rise 0.85s var(--ease) 0.06s both;
+}
+
+@media (max-width: 680px) {
+  .abp-hero-copy h1 {
+    white-space: normal;
+    text-wrap: balance;
+  }
+}
+
+html:lang(zh) .abp-hero-copy h1 {
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+}
+
+.abp-sub {
+  margin: 0;
+  max-width: 45em;
+  font-size: clamp(16px, 1.5vw, 18px);
+  line-height: 1.72;
+  color: var(--ink-2);
+  text-wrap: balance;
+  animation: hero-rise 0.9s var(--ease) 0.13s both;
+}
+
+/* Scenario Chips */
+.abp-cases {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  animation: hero-rise 0.92s var(--ease) 0.19s both;
+}
+
+.abp-cases li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--raised) 86%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+  box-shadow: 0 1px 2px var(--shadow);
+}
+
+.abp-cases svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+/* Centerpiece 3-Column Positioning Spectrum */
+.abp-stage {
+  margin: clamp(44px, 5.4vw, 66px) auto 0;
+  max-width: 1120px;
+  animation: hero-rise 0.98s var(--ease) 0.25s both;
+}
+
+.abp-spectrum {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  align-items: stretch;
+}
+
+.abp-spec-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line);
+  background: var(--raised);
+  box-shadow: 0 1px 2px var(--shadow);
+  transition: transform 0.24s var(--ease), border-color 0.24s var(--ease), box-shadow 0.24s var(--ease);
+}
+
+.abp-spec-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--line-strong);
+  box-shadow: 0 14px 32px -22px var(--shadow-lg);
+}
+
+.abp-spec-card.is-mte {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line-strong));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent) 5%, var(--raised)) 0%,
+    var(--raised) 55%
+  );
+  box-shadow:
+    0 1px 2px var(--shadow),
+    0 20px 44px -26px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.abp-spec-card.is-mte:hover {
+  border-color: color-mix(in srgb, var(--accent) 70%, var(--line-strong));
+  box-shadow:
+    0 1px 2px var(--shadow),
+    0 24px 48px -22px color-mix(in srgb, var(--accent) 65%, transparent);
+}
+
+/* Mini Desktop Window Schematic Previews */
+.abp-mini-win {
+  margin: 14px 14px 0;
+  height: 122px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  user-select: none;
+}
+
+.abp-mini-win.is-mte-win {
+  border-color: color-mix(in srgb, var(--accent) 26%, var(--line));
+  background: var(--mte-bg);
+  box-shadow: 0 8px 20px -14px var(--shadow-lg);
+}
+
+.abp-mw-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+  padding: 0 9px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--paper-2) 85%, transparent);
+  flex-shrink: 0;
+}
+
+.abp-mini-win.is-mte-win .abp-mw-bar {
+  background: var(--mte-bar);
+  border-bottom-color: var(--mte-line);
+}
+
+.abp-mw-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.abp-mw-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--line-strong);
+}
+
+.abp-mw-dots.is-color i:nth-child(1) { background: #ff5f57; }
+.abp-mw-dots.is-color i:nth-child(2) { background: #febc2e; }
+.abp-mw-dots.is-color i:nth-child(3) { background: #28c840; }
+
+.abp-mw-title {
+  font-size: 10px;
+  color: var(--ink-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.abp-mw-tab {
+  font-size: 9.5px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  color: var(--mte-muted);
+}
+
+.abp-mw-tab.is-on {
+  background: var(--mte-bg);
+  color: var(--mte-bright);
+  box-shadow: inset 0 1.5px 0 var(--accent);
+}
+
+/* Plain Notepad Preview */
+.abp-mw-plain {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 10px 12px;
+  color: var(--ink-3);
+  line-height: 1.4;
+}
+
+/* MTE Native Preview */
+.abp-mw-split {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  min-height: 0;
+}
+
+.abp-mw-tree {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 9px;
+  border-right: 1px solid var(--mte-line);
+  background: var(--mte-side);
+}
+
+.abp-mw-tree i {
+  display: block;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--line-strong);
+}
+
+.abp-mw-tree i.is-hi {
+  background: color-mix(in srgb, var(--accent) 65%, transparent);
+}
+
+.abp-mw-code {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 10px;
+  color: var(--mte-text);
+  line-height: 1.4;
+}
+
+.abp-mw-code b { font-weight: 500; }
+.abp-mw-code .c-k { color: var(--mte-kw); }
+.abp-mw-code .c-v { color: var(--mte-var); }
+.abp-mw-code .c-s { color: var(--mte-str); }
+.abp-mw-code .c-n { color: var(--mte-num-tok); }
+
+.abp-mw-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 18px;
+  padding: 0 9px;
+  border-top: 1px solid var(--mte-line);
+  background: var(--mte-bar);
+  font-size: 9px;
+  color: var(--mte-muted);
+}
+
+/* Heavy IDE Preview */
+.abp-mw-ide-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 16px 46px minmax(0, 1fr);
+  min-height: 0;
+}
+
+.abp-mw-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-right: 1px solid var(--line);
+  background: color-mix(in srgb, var(--paper-2) 70%, transparent);
+}
+
+.abp-mw-rail i {
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--line-strong);
+}
+
+.abp-mini-win.is-ide .abp-mw-tree {
+  border-right-color: var(--line);
+  background: color-mix(in srgb, var(--paper-2) 40%, transparent);
+}
+
+.abp-mw-ide-main {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.abp-mw-ide-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 10px 8px;
+}
+
+.abp-mw-ide-bars i {
+  display: block;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--line-strong);
+}
+
+.abp-mw-ide-dock {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 9px;
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--paper-2) 75%, transparent);
+  font-size: 9.5px;
+  color: var(--ink-3);
+}
+
+/* Card Body Content */
+.abp-spec-card-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 14px;
+  padding: 18px 20px 22px;
+}
+
+.abp-spec-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.abp-mte-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.abp-mte-brand img {
+  display: block;
+  border-radius: 5px;
+}
+
+.abp-mte-full {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-3);
+}
+
+.abp-spec-card h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.abp-spec-card.is-mte h2 {
+  color: var(--accent);
+}
+
+.abp-spec-tag {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink-3);
+  padding: 2px 8px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: var(--paper-2);
+}
+
+.abp-spec-card.is-mte .abp-spec-tag {
+  border-color: color-mix(in srgb, var(--accent) 28%, transparent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.abp-spec-desc {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--ink-2);
+}
+
+/* Balance Meters */
+.abp-meters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.abp-meter {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.abp-meter-track {
+  height: 5px;
+  border-radius: 99px;
+  background: var(--paper-2);
+  overflow: hidden;
+}
+
+.abp-meter-track i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--ink-2) 55%, transparent);
+}
+
+.abp-meter-track i.is-dim {
+  background: color-mix(in srgb, var(--ink-3) 45%, transparent);
+}
+
+.abp-meter-track i.is-accent {
+  background: linear-gradient(90deg, var(--accent) 0%, var(--accent-2) 100%);
+}
+
+/* Takeaway Checklist */
+.abp-points {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.abp-points li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--ink-2);
+}
+
+.abp-points li::before {
+  flex-shrink: 0;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.abp-points li.is-pro::before {
+  content: "✓";
+  color: var(--c-green);
+}
+
+.abp-spec-card.is-mte .abp-points li.is-pro::before {
+  color: var(--accent);
+}
+
+.abp-points li.is-con {
+  color: var(--ink-3);
+}
+
+.abp-points li.is-con::before {
+  content: "−";
+  color: var(--ink-3);
+}
+
+/* --------------------------------------------------------------------------
+   Section 2: Design Principles (3-Column Hairline Grid)
+   -------------------------------------------------------------------------- */
+.abp-section {
+  padding: clamp(80px, 10vw, 132px) 0;
+}
+
+.abp-principles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px;
+}
+
+.abp-principle {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 22px;
+  border-top: 1px solid var(--line-strong);
+}
+
+.abp-prin-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.abp-prin-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+}
+
+.abp-prin-ico svg {
+  width: 17px;
+  height: 17px;
+}
+
+.abp-num {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-3);
+  letter-spacing: 0.04em;
+}
+
+.abp-principle h3 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 17.5px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.abp-principle p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.7;
+  color: var(--ink-2);
+}
+
+/* --------------------------------------------------------------------------
+   Responsive & Reduced Motion
+   -------------------------------------------------------------------------- */
+@media (max-width: 960px) {
+  .abp-spectrum,
+  .abp-principles {
+    grid-template-columns: 1fr;
+  }
+
+  .abp-principles {
+    gap: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .abp-hero-copy h1,
+  .abp-sub,
+  .abp-cases,
+  .abp-stage {
+    animation: none !important;
+  }
+}

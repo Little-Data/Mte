@@ -56,7 +56,6 @@ const stageManifest = {
         label: t('dlPage.macArm'),
         sub: t('dlPage.macArmSub'),
         primaryLabel: t('dlPage.macDmg'),
-        primaryFile: `mte-${ver}-arm64.dmg`,
         primaryHref: artifacts.macArmDmg,
         secondaryLabel: t('dlPage.macZip'),
         secondaryHref: artifacts.macArmZip,
@@ -66,7 +65,6 @@ const stageManifest = {
         label: t('dlPage.macIntel'),
         sub: t('dlPage.macIntelSub'),
         primaryLabel: t('dlPage.macDmg'),
-        primaryFile: `mte-${ver}-amd64.dmg`,
         primaryHref: artifacts.macIntelDmg,
         secondaryLabel: t('dlPage.macZip'),
         secondaryHref: artifacts.macIntelZip,
@@ -81,7 +79,6 @@ const stageManifest = {
         label: t('dlPage.winSetup'),
         sub: t('dlPage.winSetupSub'),
         primaryLabel: t('dlPage.winBtn'),
-        primaryFile: `mte-setup-${ver}-amd64.exe`,
         primaryHref: artifacts.winSetup,
         secondaryLabel: '',
         secondaryHref: '',
@@ -91,7 +88,6 @@ const stageManifest = {
         label: t('dlPage.winArchive'),
         sub: t('dlPage.winArchiveSub'),
         primaryLabel: t('dlPage.winArchiveBtn'),
-        primaryFile: `mte-${ver}-windows-amd64.tar.gz`,
         primaryHref: artifacts.winTar,
         secondaryLabel: '',
         secondaryHref: '',
@@ -106,7 +102,6 @@ const stageManifest = {
         label: t('dlPage.linuxDeb'),
         sub: t('dlPage.linuxDebSub'),
         primaryLabel: `${t('dlPage.stageDirectBtn')} .deb`,
-        primaryFile: `mte_${ver}_amd64.deb`,
         primaryHref: artifacts.linuxDeb,
         secondaryLabel: '.tar.gz',
         secondaryHref: artifacts.linuxTar,
@@ -116,7 +111,6 @@ const stageManifest = {
         label: t('dlPage.linuxRpm'),
         sub: t('dlPage.linuxRpmSub'),
         primaryLabel: `${t('dlPage.stageDirectBtn')} .rpm`,
-        primaryFile: `mte-${ver}-1.x86_64.rpm`,
         primaryHref: artifacts.linuxRpm,
         secondaryLabel: '.tar.gz',
         secondaryHref: artifacts.linuxTar,
@@ -126,7 +120,6 @@ const stageManifest = {
         label: t('dlPage.linuxTar'),
         sub: t('dlPage.linuxTarSub'),
         primaryLabel: `${t('dlPage.stageDirectBtn')} .tar.gz`,
-        primaryFile: `mte-${ver}-linux-amd64.tar.gz`,
         primaryHref: artifacts.linuxTar,
         secondaryLabel: '',
         secondaryHref: '',
@@ -155,13 +148,10 @@ const defaultOpt = defaultStage.options[0];
 
       <div class="container dlp-hero-container">
         <div class="dlp-hero-copy">
-          <div class="dlp-eyebrow">
-            <span class="dlp-eyebrow-dot" aria-hidden="true"></span>
-            <span>{t('dlPage.eyebrow')}</span>
-          </div>
-
           <h1>{t('dlPage.title')}</h1>
-          <p class="dlp-sub">{t('dlPage.sub')}</p>
+          <p class="dlp-sub">
+            <span>{t('dlPage.subPrefix')}</span><a class="inline-link" href="https://github.com/egoist/mygo" target="_blank" rel="noopener">MyGo</a><span>{t('dlPage.subSuffix')}</span>
+          </p>
         </div>
 
         <!-- Frameless Integrated Download Hub (Floats directly in the Shader Space) -->
@@ -172,7 +162,7 @@ const defaultOpt = defaultStage.options[0];
           data-manifest={JSON.stringify(stageManifest)}
         >
           <div class="dlp-stage-inner">
-            <!-- Floating OS Dock + Release Notes Anchor -->
+            <!-- Floating OS Dock -->
             <div class="dlp-stage-top">
               <div class="dlp-os-switcher" id="dlp-os-switcher" role="tablist" aria-label="Operating System">
                 <span class="dlp-os-slider" id="dlp-os-slider" aria-hidden="true"></span>
@@ -222,33 +212,29 @@ const defaultOpt = defaultStage.options[0];
 
                 <div class="dlp-stage-actions">
                   <a class="dlp-stage-primary" id="stage-primary-btn" href={defaultOpt.primaryHref} target="_blank" rel="noopener">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
                     </svg>
                     <span class="dlp-primary-morph" id="stage-primary-morph">
                       <span id="stage-primary-label">{defaultOpt.primaryLabel}</span>
-                      <code class="dlp-stage-file" id="stage-primary-file">{defaultOpt.primaryFile}</code>
                     </span>
                   </a>
+                </div>
 
+                <p class="dlp-stage-meta">
+                  <span id="stage-os-req">{defaultStage.req}</span>
+                  <span class="dlp-meta-sep" id="stage-secondary-sep" hidden={!defaultOpt.secondaryHref} aria-hidden="true">·</span>
                   <a
-                    class={defaultOpt.secondaryHref ? 'dlp-stage-secondary' : 'dlp-stage-secondary is-gone'}
+                    class="dlp-stage-secondary"
                     id="stage-secondary-btn"
                     href={defaultOpt.secondaryHref || '#'}
                     target="_blank"
                     rel="noopener"
-                    aria-hidden={defaultOpt.secondaryHref ? 'false' : 'true'}
-                    tabindex={defaultOpt.secondaryHref ? 0 : -1}
+                    hidden={!defaultOpt.secondaryHref}
                   >
                     <span id="stage-secondary-label">{defaultOpt.secondaryLabel}</span>
                   </a>
-
-                  <a class="dlp-glass-pill" href={`#v${ver}`}>
-                    <span>{t('dlPage.releaseNotes')} ↓</span>
-                  </a>
-                </div>
-
-                <p class="dlp-stage-req" id="stage-os-req">{defaultStage.req}</p>
+                </p>
               </div>
             </div>
           </div>

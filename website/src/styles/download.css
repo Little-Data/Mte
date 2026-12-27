@@ -5,7 +5,6 @@
 .dlp-main {
   position: relative;
   min-height: calc(100vh - 140px);
-  padding-bottom: 84px;
 }
 
 /* --------------------------------------------------------------------------
@@ -13,11 +12,8 @@
    -------------------------------------------------------------------------- */
 .dlp-hero {
   position: relative;
-  min-height: min(86vh, 800px);
-  display: flex;
-  align-items: center;
-  padding: 128px 0 88px;
-  overflow: hidden;
+  padding: clamp(148px, 14.5vw, 208px) 0 clamp(80px, 9.5vw, 120px);
+  overflow: clip;
 }
 
 .dlp-hero-shader {
@@ -42,73 +38,54 @@
 }
 
 .dlp-hero-copy {
-  text-align: center;
-  max-width: 720px;
-  margin: 0 auto 36px;
-}
-
-.dlp-eyebrow {
-  display: inline-flex;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 5px 14px;
-  border-radius: 99px;
-  border: 1px solid color-mix(in srgb, var(--line-strong) 95%, transparent);
-  background: color-mix(in srgb, var(--raised) 78%, transparent);
-  backdrop-filter: saturate(160%) blur(16px);
-  -webkit-backdrop-filter: saturate(160%) blur(16px);
-  font-family: var(--mono);
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--ink);
-  margin-bottom: 20px;
-}
-
-.dlp-eyebrow-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 10px var(--accent), 0 0 0 3px var(--accent-soft);
+  text-align: center;
+  gap: 20px;
+  max-width: 980px;
+  margin: 0 auto;
 }
 
 .dlp-hero-copy h1 {
-  margin: 0 0 16px;
+  margin: 0;
   font-family: var(--display);
-  font-size: clamp(44px, 6.4vw, 72px);
+  font-size: clamp(34px, 4.8vw, 62px);
   font-weight: 800;
-  line-height: 1.03;
-  letter-spacing: -0.038em;
+  line-height: 1.1;
+  letter-spacing: -0.032em;
+  white-space: nowrap;
   color: var(--ink);
-  text-shadow: 0 8px 36px color-mix(in srgb, var(--accent) 18%, transparent);
+  animation: hero-rise 0.85s var(--ease) 0.06s both;
+}
+
+@media (max-width: 680px) {
+  .dlp-hero-copy h1 {
+    white-space: normal;
+    text-wrap: balance;
+  }
+}
+
+html:lang(zh) .dlp-hero-copy h1 {
+  letter-spacing: -0.01em;
+  word-break: keep-all;
 }
 
 .dlp-sub {
-  margin: 0 auto;
-  font-size: clamp(15.5px, 1.4vw, 17.5px);
-  line-height: 1.65;
-  color: var(--ink);
-  opacity: 0.84;
-  max-width: 600px;
-}
-
-:root[data-resolved-theme="dark"] .dlp-hero-copy h1,
-:root[data-resolved-theme="dark"] .dlp-sub,
-:root[data-resolved-theme="dark"] .dlp-stage-req {
-  text-shadow: 0 2px 18px rgba(5, 8, 16, 0.92);
-}
-
-:root[data-resolved-theme="light"] .dlp-hero-copy h1,
-:root[data-resolved-theme="light"] .dlp-sub,
-:root[data-resolved-theme="light"] .dlp-stage-req {
-  text-shadow: 0 1px 16px rgba(248, 250, 252, 0.95);
+  margin: 0;
+  max-width: 36em;
+  font-size: clamp(16px, 1.5vw, 18px);
+  line-height: 1.72;
+  color: var(--ink-2);
+  text-wrap: balance;
+  animation: hero-rise 0.9s var(--ease) 0.13s both;
 }
 
 /* Frameless Download Hub — Melts Directly Into the Live Shader */
 .dlp-stage {
   position: relative;
   max-width: 760px;
-  margin: 0 auto;
+  margin: clamp(32px, 3.6vw, 44px) auto 0;
   background: transparent;
   border: none;
   box-shadow: none;
@@ -120,7 +97,7 @@
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 28px;
+  gap: 16px;
 }
 
 /* Floating Glass OS Dock */
@@ -128,40 +105,41 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  animation: hero-rise 0.92s var(--ease) 0.2s both;
 }
 
 .dlp-os-switcher {
   position: relative;
   display: inline-flex;
   align-items: center;
-  padding: 5px;
+  padding: 4px;
   border-radius: 99px;
-  background: color-mix(in srgb, var(--raised) 76%, transparent);
-  border: 1px solid color-mix(in srgb, var(--line-strong) 98%, transparent);
+  background: color-mix(in srgb, var(--raised) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--line-strong) 92%, transparent);
   backdrop-filter: saturate(180%) blur(20px);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.16) inset,
-    0 16px 40px -18px var(--shadow-lg);
+    0 1px 0 rgba(255, 255, 255, 0.14) inset,
+    0 10px 28px -16px var(--shadow-lg);
 }
 
 .dlp-os-slider {
   position: absolute;
-  top: 5px;
+  top: 4px;
   left: 0;
-  height: calc(100% - 10px);
+  height: calc(100% - 8px);
   border-radius: 99px;
   background: var(--raised);
   border: 1px solid var(--line-strong);
-  box-shadow: 0 4px 16px -4px var(--shadow-lg);
+  box-shadow: 0 2px 10px -4px var(--shadow-lg);
   transition: transform 0.36s var(--spring), width 0.36s var(--spring);
   pointer-events: none;
   z-index: 0;
 }
 
 :root[data-resolved-theme="dark"] .dlp-os-slider {
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.13);
+  border-color: rgba(255, 255, 255, 0.2);
 }
 
 .dlp-os-tab {
@@ -169,11 +147,11 @@
   z-index: 1;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 40px;
-  padding: 0 20px;
+  gap: 7px;
+  height: 34px;
+  padding: 0 16px;
   border-radius: 99px;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 500;
   color: var(--ink-2);
   transition: color 0.2s var(--ease);
@@ -268,44 +246,36 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 20px;
   width: 100%;
 }
 
-.dlp-stage-req {
-  margin: 0;
-  font-family: var(--mono);
-  font-size: 12.5px;
-  color: var(--ink);
-  opacity: 0.72;
-}
-
-/* Refractive Glass Architecture Pills */
+/* Compact Neutral Architecture Selector */
 .dlp-arch-wrap {
   display: flex;
   justify-content: center;
   width: 100%;
+  animation: hero-rise 0.94s var(--ease) 0.26s both;
 }
 
 .dlp-arch-pills {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .dlp-arch-pill {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  min-width: 172px;
-  padding: 11px 18px;
-  border-radius: 14px;
-  border: 1px solid color-mix(in srgb, var(--line-strong) 95%, transparent);
-  background: color-mix(in srgb, var(--raised) 72%, transparent);
-  backdrop-filter: saturate(170%) blur(18px);
-  -webkit-backdrop-filter: saturate(170%) blur(18px);
+  gap: 1px;
+  min-width: 152px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--line) 95%, transparent);
+  background: color-mix(in srgb, var(--raised) 44%, transparent);
+  backdrop-filter: saturate(160%) blur(16px);
+  -webkit-backdrop-filter: saturate(160%) blur(16px);
   text-align: center;
   transition: border-color 0.2s var(--ease), background-color 0.2s var(--ease), transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
 }
@@ -316,42 +286,60 @@
 }
 
 .dlp-arch-pill strong {
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
-  color: var(--ink);
+  line-height: 1.35;
+  color: var(--ink-2);
+  transition: color 0.18s var(--ease);
 }
 
 .dlp-arch-pill span {
   font-size: 11.5px;
-  color: var(--ink-2);
+  line-height: 1.35;
+  color: var(--ink-3);
+  transition: color 0.18s var(--ease);
 }
 
 .dlp-arch-pill:hover {
-  transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--line-strong));
-  background: color-mix(in srgb, var(--raised) 68%, transparent);
+  transform: translateY(-1px);
+  border-color: var(--line-strong);
+  background: color-mix(in srgb, var(--raised) 74%, transparent);
+}
+
+.dlp-arch-pill:hover strong {
+  color: var(--ink);
 }
 
 .dlp-arch-pill.is-active {
-  border-color: color-mix(in srgb, var(--accent) 75%, var(--line));
-  background: color-mix(in srgb, var(--accent) 16%, color-mix(in srgb, var(--raised) 60%, transparent));
+  border-color: var(--line-strong);
+  background: var(--raised);
   box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--accent) 26%, transparent),
-    0 12px 28px -12px color-mix(in srgb, var(--accent) 55%, transparent);
+    0 1px 2px var(--shadow),
+    0 8px 20px -12px var(--shadow-lg);
 }
 
-:root[data-resolved-theme="dark"] .dlp-arch-pill.is-active span {
-  color: #bae6fd;
+.dlp-arch-pill.is-active strong {
+  color: var(--ink);
 }
 
-/* Oversized Luminous Download CTA Row */
+.dlp-arch-pill.is-active span {
+  color: var(--ink-2);
+}
+
+:root[data-resolved-theme="dark"] .dlp-arch-pill.is-active {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+/* Primary Download CTA Row (Aligned with Homepage .btn-primary) */
 .dlp-stage-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 12px;
-  margin-top: 4px;
+  margin-top: 22px;
+  animation: hero-rise 0.96s var(--ease) 0.32s both;
 }
 
 .dlp-stage-primary {
@@ -359,38 +347,41 @@
   overflow: hidden;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  min-height: 54px;
-  padding: 0 24px;
+  justify-content: center;
+  gap: 8px;
+  height: 46px;
+  min-width: 176px;
+  padding: 0 26px;
   border-radius: 99px;
-  background: linear-gradient(135deg, #0050db 0%, #0077ff 100%);
+  background: linear-gradient(135deg, var(--accent) 0%, #0077f5 52%, var(--accent-2) 100%);
   color: #ffffff;
-  font-size: 15.5px;
-  font-weight: 700;
+  font-size: 15px;
+  font-weight: 600;
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.3) inset,
-    0 14px 36px -8px rgba(0, 88, 235, 0.72),
-    0 0 42px -10px rgba(0, 150, 255, 0.55);
-  transition: transform 0.22s var(--spring), box-shadow 0.22s var(--ease), filter 0.22s var(--ease);
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 12px 28px -10px color-mix(in srgb, var(--accent) 62%, transparent);
+  transition: transform 0.28s var(--ease), box-shadow 0.28s var(--ease), filter 0.22s var(--ease);
 }
 
 .dlp-stage-primary::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.28) 50%, transparent 75%);
+  background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.24) 50%, transparent 75%);
   transform: translateX(-120%);
   transition: transform 0.65s var(--ease);
   pointer-events: none;
 }
 
 .dlp-stage-primary:hover {
-  transform: translateY(-2px) scale(1.015);
-  filter: brightness(1.06);
+  transform: translateY(-2px);
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.45) inset,
-    0 20px 46px -8px color-mix(in srgb, var(--accent) 82%, transparent),
-    0 0 54px -8px color-mix(in srgb, var(--accent-2) 70%, transparent);
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 16px 34px -10px color-mix(in srgb, var(--accent) 75%, transparent);
+}
+
+.dlp-stage-primary:active {
+  transform: translateY(0);
 }
 
 .dlp-stage-primary:hover::after {
@@ -400,7 +391,7 @@
 .dlp-primary-morph {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   transition: opacity 0.14s var(--ease), transform 0.18s var(--ease), filter 0.14s var(--ease);
 }
 
@@ -427,70 +418,53 @@
   }
 }
 
-.dlp-stage-file {
-  font-family: var(--mono);
-  font-size: 12px;
-  font-weight: 500;
-  padding: 3px 9px;
-  border-radius: 99px;
-  background: rgba(255, 255, 255, 0.2);
-  color: #ffffff;
-}
-
-.dlp-stage-secondary,
-.dlp-glass-pill {
+.dlp-stage-meta {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  min-height: 54px;
-  padding: 0 20px;
-  border-radius: 99px;
-  border: 1px solid color-mix(in srgb, var(--line-strong) 98%, transparent);
-  background: color-mix(in srgb, var(--raised) 76%, transparent);
-  backdrop-filter: saturate(170%) blur(18px);
-  -webkit-backdrop-filter: saturate(170%) blur(18px);
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  transition:
-    background-color 0.18s var(--ease),
-    border-color 0.18s var(--ease),
-    transform 0.24s var(--ease),
-    opacity 0.22s var(--ease),
-    max-width 0.28s var(--ease),
-    padding 0.28s var(--ease),
-    margin 0.28s var(--ease);
+  gap: 8px;
+  margin: 14px 0 0;
+  font-size: 13px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  animation: hero-rise 0.98s var(--ease) 0.38s both;
+}
+
+.dlp-meta-sep {
+  color: var(--ink-3);
 }
 
 .dlp-stage-secondary {
-  max-width: 180px;
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 55%, var(--line-strong));
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  transition: color 0.18s var(--ease), text-decoration-color 0.18s var(--ease);
 }
 
-.dlp-stage-secondary:hover,
-.dlp-glass-pill:hover {
-  background: color-mix(in srgb, var(--raised) 92%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--line-strong));
-  transform: translateY(-2px);
+.dlp-stage-secondary:hover {
+  color: var(--accent);
+  text-decoration-color: var(--accent);
 }
 
-.dlp-stage-secondary.is-gone {
-  max-width: 0;
-  padding-left: 0;
-  padding-right: 0;
-  margin-left: -12px;
-  border-color: transparent;
-  opacity: 0;
-  transform: scale(0.86);
-  pointer-events: none;
+.dlp-meta-sep[hidden],
+.dlp-stage-secondary[hidden] {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .dlp-hero-copy h1,
+  .dlp-sub,
+  .dlp-stage-top,
+  .dlp-arch-wrap,
+  .dlp-stage-actions,
+  .dlp-stage-meta,
   .dlp-stage-body,
   .dlp-arch-pill,
-  .dlp-primary-morph,
-  .dlp-stage-secondary {
+  .dlp-primary-morph {
     animation: none !important;
     transition: none !important;
     filter: none !important;
@@ -501,11 +475,7 @@
    Complete Release History — Open Interactive Editorial Timeline
    -------------------------------------------------------------------------- */
 .dlp-section {
-  padding: 56px 0 40px;
-}
-
-.dlp-sec-head {
-  margin-bottom: 36px;
+  padding: clamp(80px, 10vw, 132px) 0;
 }
 
 .dlp-sec-head h2 {
@@ -942,18 +912,9 @@
 }
 
 @media (max-width: 680px) {
-  .dlp-hero {
-    padding: 104px 0 44px;
-  }
   .dlp-stage-inner {
-    padding: 18px;
-    gap: 20px;
-  }
-  .dlp-stage-primary {
-    width: 100%;
-    justify-content: center;
-    flex-wrap: wrap;
-    padding: 10px 14px;
+    padding: 0;
+    gap: 14px;
   }
   .dlp-tl-entry {
     padding: 6px 6px;
