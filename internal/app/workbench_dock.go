@@ -243,9 +243,10 @@ type workbenchDock struct {
 	dragging          *ui.Signal[workbenchViewID]
 	folded            map[workbenchViewID]*ui.Signal[bool]
 	outlineCollapse   *ui.Signal[int]
-	fileTimelineLocal *ui.Signal[bool]
-	fileTimelineGit   *ui.Signal[bool]
-	gitTimeline       *gitTimeline
+	fileTimelineLocal   *ui.Signal[bool]
+	fileTimelineGit     *ui.Signal[bool]
+	timelineDetailWidth *ui.Signal[float32]
+	gitTimeline         *gitTimeline
 	workbenchArea     ui.Element
 	editorAreaEl      ui.Element
 	savePending       chan struct{}
@@ -336,8 +337,9 @@ func newWorkbenchDock(store settings.Store, timelineFolded *ui.Signal[bool], scm
 		dragging:          ui.NewSignal(workbenchViewID("")),
 		folded:            folded,
 		outlineCollapse:   ui.NewSignal(0),
-		fileTimelineLocal: ui.NewSignal(true),
-		fileTimelineGit:   ui.NewSignal(true),
+		fileTimelineLocal:   ui.NewSignal(true),
+		fileTimelineGit:     ui.NewSignal(true),
+		timelineDetailWidth: ui.NewSignal[float32](timelineDetailDefaultWidth),
 	}
 }
 

@@ -14,15 +14,25 @@ import (
 )
 
 const (
-	timelineHoverDelay         = 400 * time.Millisecond
-	timelineHoverPrefetchDelay = 120 * time.Millisecond
-	timelineHoverSwitchDelay   = 60 * time.Millisecond
-	timelineHoverFollowDelay   = 160 * time.Millisecond
-	timelineHoverCloseDelay    = 200 * time.Millisecond
-	timelineHoverMinSideRoom   = 300
-	timelineHoverArrowHalf     = 6
-	timelineHoverArrowDepth    = 6
+	timelineHoverDelay          = 400 * time.Millisecond
+	timelineHoverPrefetchDelay  = 120 * time.Millisecond
+	timelineHoverSwitchDelay    = 60 * time.Millisecond
+	timelineHoverFollowDelay    = 160 * time.Millisecond
+	timelineHoverCloseDelay     = 200 * time.Millisecond
+	timelineHoverMinSideRoom    = 300
+	timelineHoverArrowHalf      = 6
+	timelineHoverArrowDepth     = 6
+	timelineSplitMinWidth       = 600
+	timelineEditorSplitMinWidth = 540
+	timelineDetailDefaultWidth  = 340
 )
+
+func shouldUseTimelineSplitLayout(zone dockZone, width float32) bool {
+	if zone == dockEditor {
+		return width >= timelineEditorSplitMinWidth
+	}
+	return width >= timelineSplitMinWidth
+}
 
 // chooseTimelineHoverPlacement picks the hover card side from the timeline's
 // dock zone and available horizontal room so sidebars open toward the editor
@@ -251,7 +261,7 @@ func (t *gitTimeline) index(key string) int {
 				return true
 			}
 			i++
-			if t.expanded.PeekHas(n.key) && visit(ui.Untrack(n.children)) {
+			if !t.peekSplit() && t.expanded.PeekHas(n.key) && visit(ui.Untrack(n.children)) {
 				return true
 			}
 		}
@@ -264,85 +274,170 @@ func (t *gitTimeline) index(key string) int {
 }
 
 func (t *gitTimeline) list() {
-	t.watch()
-	ui.Text(func() string {
-		if message := t.message.Get(); message != nil {
-			return message()
-		}
-		return ""
-	}).Style(small, s.Padding(9, 12)).Hidden(func() bool { return t.message.Get() == nil })
-	// TreeBase omits Tree's scroll clipping. Keep overscan rows below the toolbar.
-	tree := ui.TreeBase(t.rows, func(n *timelineNode) string { return n.key }, (*timelineNode).children, t.row).
-		RowHeight(26).Select(t.selected).Expanded(t.expanded).RowLabel((*timelineNode).title).
-		RowStyle(s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(4), s.Padding(0, 11, 0, 5), s.Radius(0))).
-		Label(loc.GitHistoryGraph()).Style(fill, s.Padding(0), s.Overflow(s.Scroll))
-	tree.SelectionColor(s.Transparent).SelectionTextColor(ink)
-	t.tree = tree
-	winSize := ui.Current().Size()
-	t.hoverPlace = ui.NewMemo(func() ui.Placement {
-		winW := winSize.Get().Width
+	wrap := ui.Column().Style(fill, s.Height(0), s.Overflow(s.Clip))
+	wrapSize := wrap.Size()
+	splitMode := ui.NewMemo(func() bool {
+		w := wrapSize.Get().Width
 		zone := dockSource
-		var rightW float32
 		if t.app.dock != nil {
 			zone = t.app.dock.zoneOf(viewGitTimeline)
-			if t.app.dock.rightWidth != nil {
-				rightW = t.app.dock.rightWidth.Get()
+		}
+		return shouldUseTimelineSplitLayout(zone, w)
+	})
+	activeCommit := ui.NewMemo(func() *timelineNode {
+		rows := t.rows.Get()
+		sel := t.selected.Get()
+		if i := strings.IndexByte(sel, '/'); i >= 0 {
+			sel = sel[:i]
+		}
+		var first *timelineNode
+		for _, row := range rows {
+			if row.kind != commitRow {
+				continue
+			}
+			if first == nil {
+				first = row
+			}
+			if sel != "" && row.key == sel {
+				return row
 			}
 		}
-		return chooseTimelineHoverPlacement(zone, winW, tree.Bounds(), t.app.width.Get(), rightW)
+		return first
 	})
-	tree.NearEnd(historyNearEnd).EndReached(func(int) { t.loadMore() })
-	tree.OnActivate(t.activate)
-	ui.OnCleanup(t.closeHover)
-	ui.Watch(t.hoverPlace.Get, func(place, _ ui.Placement) {
-		cur := t.hovered.Peek()
-		if cur.node != nil && cur.el.Valid() && cur.place != place {
-			cur.place = place
-			t.hovered.Set(cur)
+	t.splitMode = splitMode
+	t.activeCommit = activeCommit
+	t.watch()
+	ui.Watch(splitMode.Get, func(split, _ bool) {
+		if split {
+			t.closeHover()
 		}
 	})
-	ui.DynamicOn(t.hovered.Get, func(hc timelineHoverTarget) {
-		if hc.node == nil || !hc.el.Valid() {
-			return
-		}
-		if hc.place.Side == ui.SideTop || hc.place.Side == ui.SideBottom {
-			rb := hc.el.Bounds()
-			if rb.W > 0 && rb.H > 0 {
-				anchorX := rb.X + rb.W/2
-				if hc.hasPointer {
-					anchorX = hc.pointerX
+
+	detailWidth := ui.NewSignal[float32](timelineDetailDefaultWidth)
+	if t.app.dock != nil && t.app.dock.timelineDetailWidth != nil {
+		detailWidth = t.app.dock.timelineDetailWidth
+	}
+
+	leftPane := func() {
+		col := ui.Column().Style(fill, s.Height(s.Fill), t.app.bg(tpPanelBG), s.Overflow(s.Clip))
+		t.listSize = col.Size()
+		col.Children(func() {
+			ui.Text(func() string {
+				if message := t.message.Get(); message != nil {
+					return message()
 				}
-				if rb.W > 40 {
-					anchorX = max(rb.X+20, min(rb.X+rb.W-20, anchorX))
+				return ""
+			}).Style(small, s.Padding(9, 12)).Hidden(func() bool { return t.message.Get() == nil })
+			children := func(n *timelineNode) []*timelineNode {
+				if n.kind == commitRow && splitMode.Get() {
+					return nil
 				}
-				var anchor ui.Element
-				ui.Overlay(func() {
-					anchor = ui.Box().Style(
-						s.Position(s.Absolute),
-						s.Left(anchorX), s.Top(rb.Y),
-						s.Width(1), s.Height(rb.H),
-					).PassThrough(true)
-				})
-				place := hc.place
-				place.Align = s.Center
-				ui.AttachTo(anchor, place, func(panel ui.Element) {
+				return n.children()
+			}
+			// TreeBase omits Tree's scroll clipping. Keep overscan rows below the toolbar.
+			tree := ui.TreeBase(t.rows, func(n *timelineNode) string { return n.key }, children, t.row).
+				RowHeight(26).Select(t.selected).Expanded(t.expanded).RowLabel((*timelineNode).title).
+				RowStyle(s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(4), s.Padding(0, 11, 0, 5), s.Radius(0))).
+				Label(loc.GitHistoryGraph()).Style(fill, s.Padding(0), s.Overflow(s.Scroll))
+			tree.SelectionColor(s.Transparent).SelectionTextColor(ink)
+			t.tree = tree
+			winSize := ui.Current().Size()
+			t.hoverPlace = ui.NewMemo(func() ui.Placement {
+				winW := winSize.Get().Width
+				zone := dockSource
+				var rightW float32
+				if t.app.dock != nil {
+					zone = t.app.dock.zoneOf(viewGitTimeline)
+					if t.app.dock.rightWidth != nil {
+						rightW = t.app.dock.rightWidth.Get()
+					}
+				}
+				return chooseTimelineHoverPlacement(zone, winW, tree.Bounds(), t.app.width.Get(), rightW)
+			})
+			tree.NearEnd(historyNearEnd).EndReached(func(int) { t.loadMore() })
+			tree.OnActivate(t.activate)
+			ui.OnCleanup(t.closeHover)
+			ui.Watch(t.hoverPlace.Get, func(place, _ ui.Placement) {
+				cur := t.hovered.Peek()
+				if cur.node != nil && cur.el.Valid() && cur.place != place {
+					cur.place = place
+					t.hovered.Set(cur)
+				}
+			})
+			ui.DynamicOn(t.hovered.Get, func(hc timelineHoverTarget) {
+				if hc.node == nil || !hc.el.Valid() {
+					return
+				}
+				if hc.place.Side == ui.SideTop || hc.place.Side == ui.SideBottom {
+					rb := hc.el.Bounds()
+					if rb.W > 0 && rb.H > 0 {
+						anchorX := rb.X + rb.W/2
+						if hc.hasPointer {
+							anchorX = hc.pointerX
+						}
+						if rb.W > 40 {
+							anchorX = max(rb.X+20, min(rb.X+rb.W-20, anchorX))
+						}
+						var anchor ui.Element
+						ui.Overlay(func() {
+							anchor = ui.Box().Style(
+								s.Position(s.Absolute),
+								s.Left(anchorX), s.Top(rb.Y),
+								s.Width(1), s.Height(rb.H),
+							).PassThrough(true)
+						})
+						place := hc.place
+						place.Align = s.Center
+						ui.AttachTo(anchor, place, func(panel ui.Element) {
+							panel.AccessHidden(true).OnHover(t.onHoverCard)
+							ui.Shortcut(0, ui.KeyEscape, t.closeHover)
+							t.renderCommitHoverCard(hc.node, anchor, panel)
+						})
+						return
+					}
+				}
+				ui.AttachTo(hc.el, hc.place, func(panel ui.Element) {
 					panel.AccessHidden(true).OnHover(t.onHoverCard)
 					ui.Shortcut(0, ui.KeyEscape, t.closeHover)
-					t.renderCommitHoverCard(hc.node, anchor, panel)
+					t.renderCommitHoverCard(hc.node, hc.el, panel)
 				})
-				return
-			}
-		}
-		ui.AttachTo(hc.el, hc.place, func(panel ui.Element) {
-			panel.AccessHidden(true).OnHover(t.onHoverCard)
-			ui.Shortcut(0, ui.KeyEscape, t.closeHover)
-			t.renderCommitHoverCard(hc.node, hc.el, panel)
+			})
+			ui.Watch(t.app.current, func(d, _ *document) {
+				if d != nil && d.commit != nil && d.path == filepath.Join(t.root, d.change.Path) {
+					if t.peekSplit() {
+						t.selected.Set(d.commit.Hash)
+						t.detailSelectedFile.Set(d.commit.Hash + "/" + d.change.Path)
+					} else {
+						t.selected.Set(d.commit.Hash + "/" + d.change.Path)
+					}
+				}
+			})
 		})
-	})
-	ui.Watch(t.app.current, func(d, _ *document) {
-		if d != nil && d.commit != nil && d.path == filepath.Join(t.root, d.change.Path) {
-			t.selected.Set(d.commit.Hash + "/" + d.change.Path)
-		}
+	}
+
+	rightPane := func() {
+		ui.Column().Style(fill, s.Height(s.Fill), t.app.bg(tpPanelBG), s.Overflow(s.Clip)).Children(func() {
+			ui.Show(splitMode.Get, func() {
+				t.renderDetailPane(wrapSize)
+			})
+		})
+	}
+
+	wrap.Children(func() {
+		ui.Split(detailWidth, leftPane, rightPane).Second().
+			Collapsed(func() bool { return !splitMode.Get() }).
+			Reset(timelineDetailDefaultWidth).Gap(1).
+			LimitsFunc(func(room float32) ui.SplitLimits {
+				if room <= 0 {
+					return ui.SplitLimits{FirstMin: 240, SecondMin: 220}
+				}
+				return ui.SplitLimits{
+					FirstMin:  min(280, room*0.48),
+					SecondMin: min(240, room*0.32),
+					SecondMax: max(220, room*0.58),
+				}
+			}).
+			Style(fill, s.Height(s.Fill), t.app.bg(tpLine))
 	})
 }
 
@@ -395,6 +490,9 @@ func (t *gitTimeline) onPointerCommitRow(n *timelineNode, el ui.Element, windowX
 }
 
 func (t *gitTimeline) onHoverCommitRow(n *timelineNode, el ui.Element, in bool) {
+	if in && t.peekSplit() {
+		return
+	}
 	c := ui.Current()
 	if in {
 		if t.hoverCloseStop != nil {
@@ -503,9 +601,13 @@ func (t *gitTimeline) activate(n *timelineNode) {
 		return
 	}
 	switch n.kind {
-	case commitRow, folderRow:
+	case commitRow:
+		if t.peekSplit() {
+			t.selected.Set(n.key)
+			return
+		}
 		t.expanded.Toggle(n.key)
-		if n.kind == commitRow && t.expanded.PeekHas(n.key) {
+		if t.expanded.PeekHas(n.key) {
 			// Keep the commit in view with space for the first files beneath it.
 			if i := t.index(n.key); i >= 0 {
 				_, last := t.tree.Visible()
@@ -514,13 +616,18 @@ func (t *gitTimeline) activate(n *timelineNode) {
 				}
 			}
 		}
+	case folderRow:
+		t.expanded.Toggle(n.key)
 	case fileRow:
 		t.app.openCommitDiff(n.commit, n.parent, n.change)
 	}
 }
 
 func (t *gitTimeline) row(n *timelineNode, r ui.TreeRow) {
-	el := r.Element().Style(t.app.treeRowStyle(r.Selected)).OnClick(func() { t.activate(n) })
+	selected := func() bool {
+		return r.Selected() || (t.isSplit() && n.kind == commitRow && t.selected.Get() == "" && t.activeCommit != nil && t.activeCommit.Get() == n)
+	}
+	el := r.Element().Style(t.app.treeRowStyle(selected)).OnClick(func() { t.activate(n) })
 	if n.notice != nil || n.kind == commitRow && n.label == "" {
 		// RowLabel runs at placement. Keep accessible text in sync in place.
 		el.Label(n.title)
@@ -642,7 +749,16 @@ func (t *gitTimeline) commitLine(n *timelineNode, el ui.Element) {
 		if c.Head {
 			icon(headIcon, 13)
 		}
-		ui.Text(ref).Style(single, s.MaxWidth(func() float32 { return min(110, t.app.width.Get()*0.28) }), s.FontSize(12))
+		ui.Text(ref).Style(single, s.MaxWidth(func() float32 {
+			w := float32(0)
+			if t.listSize != nil {
+				w = t.listSize.Get().Width
+			}
+			if w <= 0 {
+				w = t.app.width.Get()
+			}
+			return min(280, w*0.28)
+		}), s.FontSize(12))
 	})
 	if c.HasRemote {
 		ui.Row().Style(fixedRow, s.Height(18), s.PaddingX(3), s.Radius(10), t.app.bg(tpPurple),
@@ -1060,4 +1176,251 @@ func (t *gitTimeline) parentOptions(m *ui.Menu, n *timelineNode) {
 		m.Item(loc.GitParent(i+1, shortCommitHash(hash))).Checked(hash == n.parent).
 			OnClick(func() { t.compareParent(n, hash) })
 	}
+}
+
+func (t *gitTimeline) renderDetailPane(containerSize ui.Reader[ui.Size]) {
+	a := t.app
+	maxInfoHeight := func() float32 {
+		h := containerSize.Get().Height
+		if h > 0 {
+			return max(96, min(280, h*0.48))
+		}
+		return 240
+	}
+	ui.DynamicOn(t.activeCommit.Get, func(n *timelineNode) {
+		if n == nil {
+			ui.Box().Style(fill, s.Height(s.Fill))
+			return
+		}
+		c := n.commit
+		detailSig, remoteSig := a.loadCommitHoverData(t.root, c.Hash, n.parent, c.Refs)
+		now := time.Now()
+
+		// Top section: commit metadata, subject, optional body, refs, and quick actions.
+		ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(maxInfoHeight), s.NoShrink(true)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Padding(12, 14), s.Gap(8)).Children(func() {
+				author := strings.TrimSpace(c.Author)
+				when := formatCommitHoverTime(c.Date, now)
+				if author != "" || when != "" {
+					ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Wrap(true), s.Gap(5)).Children(func() {
+						if author != "" {
+							ui.Row().Style(fixedRow, s.Gap(5)).Children(func() {
+								icon(accountIcon, 14).Style(s.TextColor(ink))
+								ui.Row().Style(fixedRow, s.Gap(0)).Children(func() {
+									ui.Text(author).Style(single, s.FontSize(12.5), a.fg(tpLink))
+									if when != "" {
+										ui.Text(",").Style(single, s.FontSize(12.5), s.TextColor(ink))
+									}
+								})
+							})
+						}
+						if when != "" {
+							ui.Row().Style(fixedRow, s.Gap(4), s.When(author != "", s.MarginLeft(2))).Children(func() {
+								icon(searchHistoryIcon, 13.5).Style(s.TextColor(ink))
+								ui.Text(when).Style(single, s.FontSize(12.5), s.TextColor(ink))
+							})
+						}
+					})
+				}
+
+				ui.Text(n.title).Selectable().Style(s.Width(s.Fill), s.FontSize(13.5), s.FontWeight(s.Semibold), s.LineHeight(1.4), s.TextColor(ink))
+
+				ui.Show(func() bool {
+					d := detailSig.Get()
+					return d.ok && d.details.Body != ""
+				}, func() {
+					ui.Text(func() string { return detailSig.Get().details.Body }).Selectable().
+						Style(s.Width(s.Fill), s.FontSize(12), s.LineHeight(1.45), s.TextColor(muted))
+				})
+
+				refs := c.Refs
+				if len(refs) == 0 && c.Head {
+					refs = []string{"HEAD"}
+				}
+				if len(refs) > 0 {
+					ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(4)).Children(func() {
+						for _, ref := range refs {
+							ui.Row().Style(fixedRow, s.Height(18), s.PaddingX(6), s.Radius(9),
+								s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
+								ui.Text(ref).Style(single, s.FontSize(11), s.TextColor(ink))
+							})
+						}
+					})
+				}
+
+				ui.Row().Style(fixedRow, s.Width(s.Fill), s.Wrap(true), s.Gap(6)).Children(func() {
+					copied := ui.NewSignal(false)
+					var cancelCopied func()
+					ui.OnCleanup(func() {
+						if cancelCopied != nil {
+							cancelCopied()
+						}
+					})
+					ui.ButtonBase().KeepFocus().Label(loc.GitCopyCommitId()).
+						Style(fixedRow, s.Gap(5), s.Height(24), s.PaddingX(3), s.Radius(4),
+							a.fg(tpLink), s.Cursor(s.CursorPointer),
+							s.Hover(s.Background(s.Palette.SurfaceHover)),
+							s.Pressed(s.Background(s.Palette.SurfacePressed))).
+						OnClick(func() {
+							cur := ui.Current()
+							cur.WriteClipboard(c.Hash)
+							copied.Set(true)
+							if cancelCopied != nil {
+								cancelCopied()
+							}
+							cancelCopied = cur.After(1500*time.Millisecond, func() {
+								copied.Set(false)
+							})
+						}).Children(func() {
+						icon(gitCommitIcon, 14).Style(a.fg(tpLink))
+						ui.Text(shortCommitHash(c.Hash)).Style(single, s.FontSize(12.5), a.fg(tpLink))
+						ui.Show(copied, func() {
+							icon(hoverCheckIcon, 13).Style(s.TextColor(green))
+						}, func() {
+							icon(hoverCopyIcon, 13).Style(a.fg(tpLink))
+						})
+					})
+
+					ui.Show(func() bool { return remoteSig.Get().URL != "" }, func() {
+						ui.Box().Style(s.Width(1), s.Height(13), s.NoShrink(true), s.Background(s.Palette.Border))
+						ui.ButtonBase().KeepFocus().
+							Label(func() string { return loc.GitOpenOnRemote(remoteSig.Get().Provider) }).
+							Style(fixedRow, s.Gap(5), s.Height(24), s.PaddingX(4), s.Radius(4),
+								a.fg(tpLink), s.Cursor(s.CursorPointer),
+								s.Hover(s.Background(s.Palette.SurfaceHover)),
+								s.Pressed(s.Background(s.Palette.SurfacePressed))).
+							OnClick(func() {
+								if url := remoteSig.Peek().URL; url != "" && ui.SafeToOpen(url) {
+									ui.Current().OpenURL(url)
+								}
+							}).Children(func() {
+							ui.Show(func() bool { return remoteSig.Get().Provider == "GitHub" }, func() {
+								icon(githubIcon, 14).Style(a.fg(tpLink))
+							}, func() {
+								icon(remoteIcon, 14).Style(a.fg(tpLink))
+							})
+							ui.Text(func() string { return loc.GitOpenOnRemote(remoteSig.Get().Provider) }).
+								Style(single, s.FontSize(12.5), a.fg(tpLink))
+						})
+					})
+
+					if len(c.Parents) > 1 {
+						ui.Box().Style(s.Width(1), s.Height(13), s.NoShrink(true), s.Background(s.Palette.Border))
+						ui.ButtonBase().KeepFocus().Label(loc.GitChooseParent()).
+							Tooltip(loc.GitCompareParent(shortCommitHash(n.parent))).
+							Style(fixedRow, s.Gap(4), s.Height(24), s.PaddingX(4), s.Radius(4),
+								s.TextColor(muted), s.Cursor(s.CursorPointer),
+								s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(ink)),
+								s.Pressed(s.Background(s.Palette.SurfacePressed))).
+							Menu(func(m *ui.Menu) {
+								a.stylePopupMenu(m)
+								t.parentOptions(m, n)
+							}).Children(func() {
+							icon(diffIcon, 14)
+							ui.Text(loc.GitCompareParent(shortCommitHash(n.parent))).Style(single, s.FontSize(12))
+						})
+					}
+				})
+			})
+		})
+
+		// Divider and changed-files section header with diff stats summary.
+		ui.Box().Style(s.Width(s.Fill), s.Height(1), s.NoShrink(true), a.bg(tpLine))
+		ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(28), s.PaddingX(14), s.Gap(6)).Children(func() {
+			ui.DynamicOn(detailSig.Get, func(d timelineCommitDetail) {
+				if d.ok && d.details.Files > 0 {
+					ui.RichText(func() {
+						ui.Text(loc.GitCommitChangedFiles(d.details.Files)).Style(s.TextColor(ink))
+						if d.details.Insertions > 0 {
+							ui.Text(", ").Style(s.TextColor(ink))
+							ui.Text(loc.GitCommitInsertions(d.details.Insertions)).Style(s.TextColor(green))
+						}
+						if d.details.Deletions > 0 {
+							ui.Text(", ").Style(s.TextColor(ink))
+							ui.Text(loc.GitCommitDeletions(d.details.Deletions)).Style(s.TextColor(red))
+						}
+					}).Style(single, flex, s.FontSize(12))
+					return
+				}
+				ui.Text(loc.GitChanges()).Style(small, single, s.FontWeight(s.Semibold))
+			})
+		})
+
+		// Bottom section: changed files tree for the selected commit.
+		fileTree := ui.TreeBase(n.files.Get, func(item *timelineNode) string { return item.key }, (*timelineNode).children, t.detailFileRow).
+			RowHeight(24).Select(t.detailSelectedFile).Expanded(t.detailExpanded).RowLabel((*timelineNode).title).
+			RowStyle(s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(4), s.Padding(0, 12, 0, 10), s.Radius(0))).
+			Label(loc.GitChangesTree()).Style(fill, s.Height(0), s.Padding(0), s.Overflow(s.Scroll))
+		fileTree.SelectionColor(s.Transparent).SelectionTextColor(ink)
+		fileTree.OnActivate(t.activateDetailFile)
+	})
+}
+
+func (t *gitTimeline) activateDetailFile(item *timelineNode) {
+	if t.root != t.app.gitRoot() {
+		return
+	}
+	switch item.kind {
+	case folderRow:
+		t.detailExpanded.Toggle(item.key)
+	case fileRow:
+		t.app.openCommitDiff(item.commit, item.parent, item.change)
+	}
+}
+
+func (t *gitTimeline) detailFileRow(item *timelineNode, r ui.TreeRow) {
+	el := r.Element().Style(t.app.treeRowStyle(r.Selected)).OnClick(func() { t.activateDetailFile(item) })
+	if item.notice != nil {
+		el.Label(item.title)
+	}
+	if item.kind == noteRow {
+		ui.Text(item.title).Style(small, single, s.PaddingX(4)).Tooltip(item.title)
+		return
+	}
+	ch := item.change
+	tip := filepath.FromSlash(ch.Path)
+	if ch.OldPath != "" {
+		tip = filepath.FromSlash(ch.OldPath) + " → " + tip
+	}
+	el.Tooltip(tip)
+	indent := float32(min(6, r.Depth()) * 12)
+	if indent > 0 {
+		guide := ui.Box().Style(s.Width(indent), s.Height(24), s.NoShrink(true)).Draw(func(p *ui.Painter, b ui.Rect) {
+			col := t.app.palette().line
+			for x := b.X + 7; x < b.X+indent; x += 12 {
+				p.Line(x, b.Y, x, b.Y+b.H, 1, col)
+			}
+		})
+		ui.Watch(t.app.theme.sig.Get, func(_, prev *themePalette) {
+			if prev != nil {
+				guide.Repaint()
+			}
+		})
+	}
+	if item.kind == folderRow {
+		r.Arrow().Style(s.Width(14), s.Height(24), s.Justify(s.Center), s.NoShrink(true)).Children(func() {
+			icon(downIcon, 14).Style(s.When(func() bool { return !r.Expanded() }, s.Rotate(-90)))
+		})
+		folderMark(ch.Path, r.Expanded)
+		ui.Text(item.label).Style(single, flex)
+		return
+	}
+	ui.Box().Style(s.Width(14), s.NoShrink(true))
+	fileMark(ch.Path)
+	ui.Text(item.label).Style(single, flex, s.Strikethrough(ch.Status == "D"))
+	color := tpAmber
+	switch ch.Status {
+	case "A":
+		color = tpGreen
+	case "D":
+		color = tpRed
+	case "R", "C":
+		color = tpLink
+	}
+	ui.Text(ch.Status).Style(s.NoShrink(true), t.app.fg(color), s.FontWeight(s.Semibold))
+	el.ContextMenu(func(m *ui.Menu) {
+		t.app.stylePopupMenu(m)
+		m.Item(loc.GitOpenChanges()).OnClick(func() { t.activateDetailFile(item) })
+		m.Item(loc.CopyRelativePath()).OnClick(func() { ui.Current().WriteClipboard(filepath.FromSlash(ch.Path)) })
+	})
 }

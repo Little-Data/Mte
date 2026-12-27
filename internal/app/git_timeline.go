@@ -208,35 +208,59 @@ type timelineHoverTarget struct {
 }
 
 type gitTimeline struct {
-	app               *app
-	status            func() *gitview.Status
-	statusPeek        func() *gitview.Status
-	root              string
-	limit             *ui.Signal[int]
-	rows              *ui.Signal[[]*timelineNode]
-	selected          *ui.Signal[string]
-	message           *ui.Signal[func() string]
-	expanded          *ui.Set[string]
-	tree              *ui.TreeElement[*timelineNode, string]
-	hoverPlace        *ui.Memo[ui.Placement]
-	hovered           *ui.Signal[timelineHoverTarget]
-	hoverRowNode      *timelineNode
-	hoverRowEl        ui.Element
-	hoverPointerX     float32
-	hoverPointerValid bool
-	hoverInCard       bool
-	hoverPrefetchStop func()
-	hoverOpenStop     func()
-	hoverCloseStop    func()
-	hoverFollowStop   func()
-	more              bool
-	loadedLimit       int
+	app                *app
+	status             func() *gitview.Status
+	statusPeek         func() *gitview.Status
+	root               string
+	limit              *ui.Signal[int]
+	rows               *ui.Signal[[]*timelineNode]
+	selected           *ui.Signal[string]
+	message            *ui.Signal[func() string]
+	expanded           *ui.Set[string]
+	detailExpanded     *ui.Set[string]
+	detailSelectedFile *ui.Signal[string]
+	splitMode          *ui.Memo[bool]
+	activeCommit       *ui.Memo[*timelineNode]
+	listSize           ui.Reader[ui.Size]
+	tree               *ui.TreeElement[*timelineNode, string]
+	hoverPlace         *ui.Memo[ui.Placement]
+	hovered            *ui.Signal[timelineHoverTarget]
+	hoverRowNode       *timelineNode
+	hoverRowEl         ui.Element
+	hoverPointerX      float32
+	hoverPointerValid  bool
+	hoverInCard        bool
+	hoverPrefetchStop  func()
+	hoverOpenStop      func()
+	hoverCloseStop     func()
+	hoverFollowStop    func()
+	more               bool
+	loadedLimit        int
 }
 
 func (a *app) newTimeline() *gitTimeline {
-	return &gitTimeline{app: a, status: a.git.Get, statusPeek: a.git.Peek, root: a.gitRoot(), limit: ui.NewSignal(historyPage),
-		rows: ui.NewSignalFunc([]*timelineNode{}, nil), selected: ui.NewSignal(""), message: ui.NewSignalFunc[func() string](nil, nil),
-		expanded: ui.NewSet[string](), hovered: ui.NewSignal(timelineHoverTarget{})}
+	return &gitTimeline{
+		app:                a,
+		status:             a.git.Get,
+		statusPeek:         a.git.Peek,
+		root:               a.gitRoot(),
+		limit:              ui.NewSignal(historyPage),
+		rows:               ui.NewSignalFunc([]*timelineNode{}, nil),
+		selected:           ui.NewSignal(""),
+		message:            ui.NewSignalFunc[func() string](nil, nil),
+		expanded:           ui.NewSet[string](),
+		detailExpanded:     ui.NewSet[string](),
+		detailSelectedFile: ui.NewSignal(""),
+		hovered:            ui.NewSignal(timelineHoverTarget{}),
+	}
+}
+
+func (t *gitTimeline) isSplit() bool {
+	return t.splitMode != nil && t.splitMode.Get()
+}
+
+func (t *gitTimeline) peekSplit() bool {
+	return t.splitMode != nil && t.splitMode.Peek()
 }
 
 func (t *gitTimeline) cancelHoverTimers() {
@@ -297,7 +321,9 @@ func (t *gitTimeline) watch() {
 		if q.all != prev.all && prev.status != nil && q.root == t.root {
 			t.rows.Set(nil)
 			t.expanded.Clear()
+			t.detailExpanded.Clear()
 			t.selected.Set("")
+			t.detailSelectedFile.Set("")
 			t.more = false
 			t.loadedLimit = 0
 		}
@@ -326,7 +352,9 @@ func (t *gitTimeline) watch() {
 				t.loadedLimit = q.limit
 				if switched {
 					t.expanded.Clear()
+					t.detailExpanded.Clear()
 					t.selected.Set("")
+					t.detailSelectedFile.Set("")
 					t.closeHover()
 					clear(t.app.commitCards.details)
 					t.app.commitCards.invalidateRemotes(q.root)
@@ -347,12 +375,17 @@ func (t *gitTimeline) watch() {
 		}()
 	})
 
-	// Observe expansion rather than clicks, so keyboard navigation, disclosure
-	// actions and mouse clicks all fetch the same set of commits.
+	// Observe expansion (and the selected commit in split layout) rather than
+	// clicks, so keyboard navigation, disclosure actions, and mouse clicks all
+	// fetch the same set of commits.
 	ui.WatchFunc(func() []*timelineNode {
 		var open []*timelineNode
+		var active *timelineNode
+		if t.isSplit() && t.activeCommit != nil {
+			active = t.activeCommit.Get()
+		}
 		for _, row := range t.rows.Get() {
-			if row.kind == commitRow && t.expanded.Has(row.key) {
+			if row.kind == commitRow && (t.expanded.Has(row.key) || row == active) {
 				open = append(open, row)
 			}
 		}
@@ -371,7 +404,8 @@ func (t *gitTimeline) watch() {
 		ui.OnCleanup(cancel)
 		var pending []*timelineNode
 		for _, row := range open {
-			if row.files.Peek()[0].kind == noteRow {
+			files := row.files.Peek()
+			if len(files) > 0 && files[0].kind == noteRow && files[0].key == row.key+":loading" {
 				pending = append(pending, row)
 			}
 		}
@@ -398,6 +432,7 @@ func (t *gitTimeline) watch() {
 					}
 					for _, key := range expand {
 						t.expanded.Add(key)
+						t.detailExpanded.Add(key)
 					}
 					row.files.Set(nodes)
 				})
@@ -456,7 +491,9 @@ func (t *gitTimeline) compareParent(n *timelineNode, parent string) {
 				t.rows.Set(rows)
 			}
 			t.selected.Set(n.key)
-			t.expanded.Add(n.key)
+			if !t.peekSplit() {
+				t.expanded.Add(n.key)
+			}
 			return
 		}
 	}
