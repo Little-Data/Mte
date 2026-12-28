@@ -171,7 +171,11 @@ func TestMarkdownEditorLinkClickOnlyOnRealLinks(t *testing.T) {
 }
 
 func TestPrepareDroppedMarkdownFiles(t *testing.T) {
-	docDir := t.TempDir()
+	root := t.TempDir()
+	docDir := filepath.Join(root, "docs")
+	if err := os.MkdirAll(docDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	extDir := t.TempDir()
 
 	extImg := filepath.Join(extDir, "demo.gif")
@@ -184,9 +188,43 @@ func TestPrepareDroppedMarkdownFiles(t *testing.T) {
 	}
 	localImg := filepath.Join(docDir, "assets", "my photo (1).png")
 	writeTestPNG(t, localImg)
+	workspaceImg := filepath.Join(root, "website", "assets", "screenshots", "mte-en.png")
+	writeTestPNG(t, workspaceImg)
+	workspaceJSON := filepath.Join(root, "website", "assets", "benchmarks.json")
+	if err := os.WriteFile(workspaceJSON, []byte(`{"ok":true}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
-	// First drop copies external files into docDir and keeps in-dir file relative.
-	snippets, copied, err := prepareDroppedMarkdownFiles(docDir, []string{extImg, localImg, extDoc})
+	// Workspace files in sibling folders use relative ../ paths without copying.
+	wsSnippets, wsCopied, err := prepareDroppedMarkdownFiles(root, docDir, []string{workspaceImg, workspaceJSON})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if wsCopied {
+		t.Fatal("expected workspace files not to be copied")
+	}
+	wantWS := []string{
+		"![alt text](../website/assets/screenshots/mte-en.png)",
+		"[benchmarks.json](../website/assets/benchmarks.json)",
+	}
+	if strings.Join(wsSnippets, "\n") != strings.Join(wantWS, "\n") {
+		t.Fatalf("workspace snippets = %v, want %v", wsSnippets, wantWS)
+	}
+	if _, err := os.Stat(filepath.Join(docDir, "mte-en.png")); !os.IsNotExist(err) {
+		t.Fatalf("expected no copy in docDir for workspace image, stat err = %v", err)
+	}
+
+	// Untitled Markdown uses workspace-relative path for workspace files without copying.
+	untitledSnippets, untitledCopied, err := prepareDroppedMarkdownFiles(root, "", []string{workspaceImg})
+	if err != nil || untitledCopied {
+		t.Fatalf("untitled drop failed: copied=%v err=%v", untitledCopied, err)
+	}
+	if len(untitledSnippets) != 1 || untitledSnippets[0] != "![alt text](website/assets/screenshots/mte-en.png)" {
+		t.Fatalf("untitled snippets = %v", untitledSnippets)
+	}
+
+	// External files are copied into docDir while in-dir files stay relative.
+	snippets, copied, err := prepareDroppedMarkdownFiles(root, docDir, []string{extImg, localImg, extDoc})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,7 +244,7 @@ func TestPrepareDroppedMarkdownFiles(t *testing.T) {
 	}
 
 	// Second drop of the same external filename allocates a unique suffix without overwriting.
-	snippets2, copied2, err := prepareDroppedMarkdownFiles(docDir, []string{extImg})
+	snippets2, copied2, err := prepareDroppedMarkdownFiles(root, docDir, []string{extImg})
 	if err != nil || !copied2 {
 		t.Fatalf("second copy failed: copied=%v err=%v", copied2, err)
 	}
@@ -216,6 +254,116 @@ func TestPrepareDroppedMarkdownFiles(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(docDir, "demo-1.gif")); err != nil {
 		t.Fatalf("demo-1.gif not created: %v", err)
 	}
+}
+
+func TestExplorerDragInsertIntoMarkdownAndOpen(t *testing.T) {
+	root := t.TempDir()
+	writeTestPNG(t, filepath.Join(root, "website", "assets", "screenshots", "mte-en.png"))
+	write(t, root, filepath.Join("website", "assets", "benchmarks.json"), `{"ok":true}`)
+	write(t, root, "README.md", "# Title\n\nBody\n")
+	write(t, root, filepath.Join("docs", "guide.md"), "# Guide\n\nEnd\n")
+
+	a, tt := testApp(t, root)
+	until(t, tt, func() bool { return tt.HasExactText("README.md") })
+	click(t, tt, "README.md")
+	until(t, tt, func() bool { return a.current() != nil && a.current().title() == "README.md" })
+	readme := a.current()
+	readme.preview.Set(false)
+	tt.Frame()
+
+	// Expand website -> assets -> screenshots so files are visible in the Explorer tree.
+	for _, folder := range []string{"website", "assets", "screenshots"} {
+		until(t, tt, func() bool { return tt.HasExactText(folder) })
+		click(t, tt, folder)
+		tt.Frame()
+	}
+	until(t, tt, func() bool { return tt.HasExactText("mte-en.png") && tt.HasExactText("benchmarks.json") })
+
+	editorLinePoint := func(d *document, line int) ui.Point {
+		t.Helper()
+		off := d.buffer.Offset(editor.Pos{Line: line})
+		r, ok := d.edit.Rect(off)
+		if !ok {
+			t.Fatalf("missing rect for line %d", line)
+		}
+		box := a.activeEditor().Bounds()
+		return ui.Point{X: box.X + r.X + 4, Y: box.Y + r.Y + r.H/2}
+	}
+
+	treeRowCenter := func(name string) ui.Point {
+		t.Helper()
+		item, ok := tt.AccessByRole(ui.RoleTreeItem, name)
+		if !ok {
+			t.Fatalf("missing tree item %q", name)
+		}
+		return item.Bounds.Center()
+	}
+
+	dragWithShift := func(from, to ui.Point) {
+		tt.Press(from, 0)
+		tt.MoveTo(ui.Point{X: from.X + 12, Y: from.Y})
+		tt.HoldModifiers(ui.Shift)
+		tt.MoveTo(to)
+		tt.Release(to)
+		tt.HoldModifiers(0)
+		tt.Frame()
+	}
+
+	// 1. Shift+drag mte-en.png from Explorer into line 1 of README.md inserts
+	// a relative Markdown image link without copying the file.
+	dragWithShift(treeRowCenter("mte-en.png"), editorLinePoint(readme, 1))
+	until(t, tt, func() bool {
+		return strings.Contains(readme.buffer.String(), "![alt text](website/assets/screenshots/mte-en.png)")
+	})
+	if a.current() != readme {
+		t.Fatalf("expected README.md to remain active after Shift+drop, got %q", a.current().title())
+	}
+	if _, err := os.Stat(filepath.Join(root, "mte-en.png")); !os.IsNotExist(err) {
+		t.Fatalf("workspace image should not be duplicated at root, stat err = %v", err)
+	}
+	readme.edit.Run(editor.Undo)
+	tt.Frame()
+	if got := readme.buffer.String(); got != "# Title\n\nBody\n" {
+		t.Fatalf("undo after Explorer Shift+drop left %q", got)
+	}
+
+	// 2. Multi-select mte-en.png + benchmarks.json and Shift+drag into docs/guide.md
+	// inserts both relative ../ links without copying.
+	until(t, tt, func() bool { return tt.HasExactText("docs") })
+	click(t, tt, "docs")
+	until(t, tt, func() bool { return tt.HasExactText("guide.md") })
+	click(t, tt, "guide.md")
+	until(t, tt, func() bool { return a.current() != nil && a.current().title() == "guide.md" })
+	guide := a.current()
+	guide.preview.Set(false)
+	tt.Frame()
+
+	// Select mte-en.png, Cmd+click benchmarks.json to multi-select both without opening them.
+	ptImg := treeRowCenter("mte-en.png")
+	ptJSON := treeRowCenter("benchmarks.json")
+	tt.HoldModifiers(ui.Cmd)
+	tt.Press(ptImg, ui.Cmd)
+	tt.Release(ptImg)
+	tt.Press(ptJSON, ui.Cmd)
+	tt.Release(ptJSON)
+	tt.HoldModifiers(0)
+	tt.Frame()
+	if a.current() != guide {
+		t.Fatalf("expected guide.md to remain active during Cmd multi-select, got %q", a.current().title())
+	}
+
+	dragWithShift(ptImg, editorLinePoint(guide, 1))
+	wantMulti := "![alt text](../website/assets/screenshots/mte-en.png)\n[benchmarks.json](../website/assets/benchmarks.json)"
+	until(t, tt, func() bool {
+		return strings.Contains(guide.buffer.String(), wantMulti)
+	})
+	if _, err := os.Stat(filepath.Join(root, "docs", "mte-en.png")); !os.IsNotExist(err) {
+		t.Fatalf("workspace image should not be copied into docs/, stat err = %v", err)
+	}
+
+	// 3. Dragging benchmarks.json WITHOUT Shift opens it in the editor.
+	tt.Drag(treeRowCenter("benchmarks.json"), a.activeEditor().Bounds().Center())
+	until(t, tt, func() bool { return a.current() != nil && a.current().title() == "benchmarks.json" })
 }
 
 func TestMarkdownInsertDroppedFilesUndoable(t *testing.T) {

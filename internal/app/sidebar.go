@@ -388,6 +388,50 @@ func (a *app) fileTreeIn(root string, showHeader bool, els map[workbenchViewID]u
 		}).Expanded(a.expanded).Select(selected).SelectMany(chosen).Indent(14).RowHeight(24).
 		RowStyle(s.Of(s.Radius(0), s.Padding(0, 8), s.Gap(5))).
 		Label(loc.FilesTree()).Style(fill, s.Padding(0))
+	draggedFilePaths := func(indices []int) []string {
+		if len(indices) == 0 {
+			return nil
+		}
+		var visible []workspace.Entry
+		var walk func(items []workspace.Entry)
+		walk = func(items []workspace.Entry) {
+			for _, it := range items {
+				visible = append(visible, it)
+				if kids := children(it); kids != nil && a.expanded.PeekHas(it.Path) {
+					walk(kids)
+				}
+			}
+		}
+		ui.Untrack(func() int {
+			walk(rows(""))
+			return 0
+		})
+		paths := make([]string, 0, len(indices))
+		for _, idx := range indices {
+			if idx < 0 || idx >= len(visible) {
+				continue
+			}
+			e := visible[idx]
+			if e.Path == "" || e.Dir {
+				continue
+			}
+			paths = append(paths, filepath.Join(root, e.Path))
+		}
+		return paths
+	}
+	tree.DragRows(func(indices []int) any {
+		paths := draggedFilePaths(indices)
+		if len(paths) == 0 {
+			return nil
+		}
+		return explorerFileDrag{paths: paths}
+	}).DragLabel(func(indices []int) string {
+		paths := draggedFilePaths(indices)
+		if len(paths) == 0 {
+			return ""
+		}
+		return filepath.Base(paths[0])
+	})
 	tree.SelectionColor(s.Transparent).SelectionTextColor(ink)
 	// Scrollbars(false) would cancel a thumb drag that crosses the divider.
 	setScrollbar := func(inside bool) {

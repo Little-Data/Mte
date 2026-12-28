@@ -501,19 +501,60 @@ func formatMarkdownFileSnippet(relPath string) string {
 	return fmt.Sprintf("[%s](%s)", filepath.Base(relPath), dest)
 }
 
-func (a *app) bindEditorFileDrop(el ui.Element, d *document) {
+// explorerFileDrag carries workspace file paths dragged from the Explorer tree.
+type explorerFileDrag struct {
+	paths []string
+}
+
+func (a *app) bindEditorFileDrop(el ui.Element, g *editorGroup, d *document) {
 	if d == nil || d.edit == nil {
 		return
 	}
 	c := ui.Current()
 	var (
-		dropActive bool
-		dropOffset int
-		hasOffset  bool
+		dropActive       bool
+		dropOffset       int
+		hasOffset        bool
+		explorerDragging bool
+		explorerAt       ui.Point
+		explorerSide     editorDrop
 	)
 	clearDrop := func() {
 		if dropActive || hasOffset {
 			dropActive, hasOffset = false, false
+			el.Repaint()
+		}
+	}
+	updateCaretAt := func(at ui.Point) bool {
+		b := el.Bounds()
+		local := ui.Point{X: at.X - b.X, Y: at.Y - b.Y}
+		if off, ok := d.edit.OffsetAt(local); ok {
+			if !dropActive || !hasOffset || dropOffset != off {
+				dropActive, hasOffset, dropOffset = true, true, off
+				el.Repaint()
+			}
+			return true
+		}
+		clearDrop()
+		return false
+	}
+	canInsertMarkdown := func() bool {
+		return c.Modifiers()&ui.Shift != 0 && isMarkdownDocument(d) && !d.edit.ReadOnly
+	}
+	updateExplorerHover := func(at ui.Point) {
+		explorerAt = at
+		if canInsertMarkdown() {
+			if explorerSide != dropNone {
+				explorerSide = dropNone
+				el.Repaint()
+			}
+			updateCaretAt(at)
+			return
+		}
+		clearDrop()
+		side := explorerDropAt(el.Bounds(), at)
+		if explorerSide != side {
+			explorerSide = side
 			el.Repaint()
 		}
 	}
@@ -523,33 +564,69 @@ func (a *app) bindEditorFileDrop(el ui.Element, d *document) {
 		}
 	})
 	el.OnDataDragMove(func(_ transfer.Offer, at ui.Point) {
-		if c.Modifiers()&ui.Shift == 0 || !isMarkdownDocument(d) || d.edit.ReadOnly {
+		if !canInsertMarkdown() {
 			clearDrop()
 			return
 		}
-		b := el.Bounds()
-		local := ui.Point{X: at.X - b.X, Y: at.Y - b.Y}
-		if off, ok := d.edit.OffsetAt(local); ok {
-			if !dropActive || !hasOffset || dropOffset != off {
-				dropActive, hasOffset, dropOffset = true, true, off
+		updateCaretAt(at)
+	})
+	el.OnDropOperation(func(_ explorerFileDrag, _ transfer.Offer) transfer.Operation {
+		if explorerDragging {
+			updateExplorerHover(explorerAt)
+		}
+		if canInsertMarkdown() {
+			return transfer.Copy
+		}
+		return transfer.Move
+	})
+	el.OnDragOver(func(_ explorerFileDrag, over bool) {
+		if !over {
+			if explorerDragging || explorerSide != dropNone {
+				explorerDragging = false
+				explorerSide = dropNone
 				el.Repaint()
 			}
+			clearDrop()
 			return
 		}
-		clearDrop()
+		explorerDragging = true
+	})
+	el.OnDragMove(func(_ explorerFileDrag, at ui.Point) {
+		explorerDragging = true
+		updateExplorerHover(at)
 	})
 	el.DrawOver(func(p *ui.Painter, r ui.Rect) {
-		if !dropActive || !hasOffset {
+		if dropActive && hasOffset {
+			cr, ok := d.edit.Rect(dropOffset)
+			if !ok {
+				return
+			}
+			x := r.X + cr.X
+			y := r.Y + cr.Y
+			h := max(float32(14), cr.H)
+			p.Fill(ui.Rect{X: x - 1, Y: y, W: 2, H: h}, blue, 1)
 			return
 		}
-		cr, ok := d.edit.Rect(dropOffset)
-		if !ok {
+		if explorerDragging && explorerSide != dropNone {
+			p.Fill(explorerSide.preview(r), blue.Alpha(0.2), 0)
+		}
+	})
+	el.OnDrop(func(drag explorerFileDrag, at ui.Point) {
+		explorerDragging = false
+		explorerSide = dropNone
+		clearDrop()
+		el.Repaint()
+		if len(drag.paths) == 0 {
 			return
 		}
-		x := r.X + cr.X
-		y := r.Y + cr.Y
-		h := max(float32(14), cr.H)
-		p.Fill(ui.Rect{X: x - 1, Y: y, W: 2, H: h}, blue, 1)
+		if canInsertMarkdown() {
+			b := el.Bounds()
+			local := ui.Point{X: at.X - b.X, Y: at.Y - b.Y}
+			off, ok := d.edit.OffsetAt(local)
+			a.insertDroppedMarkdownFiles(d, drag.paths, off, ok)
+			return
+		}
+		a.openFilesInGroup(g, explorerDropAt(el.Bounds(), at), drag.paths)
 	})
 	el.OnDataDrop(transfer.DropOptions{
 		Formats:    []transfer.Format{transfer.FileList},
@@ -562,13 +639,72 @@ func (a *app) bindEditorFileDrop(el ui.Element, d *document) {
 		if err != nil || len(files) == 0 {
 			return
 		}
-		shiftHeld := c.Modifiers()&ui.Shift != 0
-		if shiftHeld && isMarkdownDocument(d) && !d.edit.ReadOnly {
+		if canInsertMarkdown() {
 			a.insertDroppedMarkdownFiles(d, files, insertAt, useOffset)
 			return
 		}
 		a.openPath(files[0])
 	})
+}
+
+func (a *app) openFilesInGroup(g *editorGroup, side editorDrop, paths []string) {
+	if len(paths) == 0 {
+		return
+	}
+	root := a.root.Peek()
+	dest := g
+	if dest == nil || !slices.Contains(a.tabs.layout.Peek().groups(), dest) {
+		dest = a.tabs.active.Peek()
+	}
+	if side != dropNone && side != dropCenter && dest != nil && dest.current() != nil {
+		dest = a.addEditorGroup(dest, side)
+	}
+	if dest == nil {
+		for _, p := range paths {
+			a.openPath(p)
+		}
+		return
+	}
+	var step func(int)
+	step = func(i int) {
+		if i >= len(paths) || a.root.Peek() != root {
+			return
+		}
+		path := filepath.Clean(paths[i])
+		place := func(d *document) {
+			if a.root.Peek() != root {
+				return
+			}
+			if d != nil {
+				if !slices.Contains(a.tabs.layout.Peek().groups(), dest) {
+					dest = a.tabs.active.Peek()
+				}
+				if dest != nil {
+					a.selectGroup(dest)
+					if existing := dest.viewOf(d); existing != nil {
+						existing.preview.Set(false)
+						a.activate(dest, slices.Index(dest.tabs.Peek(), existing), 0, 0)
+					} else {
+						a.addTab(d, 0, 0, false, nil)
+					}
+				}
+			}
+			step(i + 1)
+		}
+		for _, d := range a.tabs.Peek() {
+			if d.diff == nil && !d.isGitPreview() && !d.isUntitled() && pathutil.Same(d.path, path) {
+				if dest.viewOf(d) != nil {
+					place(d)
+				} else {
+					place(a.copyView(d))
+				}
+				return
+			}
+		}
+		targetID := a.resolveEditorForPath(path)
+		a.readDocument(path, fileOpen{editorID: targetID, loaded: place}, "", nil)
+	}
+	step(0)
 }
 
 func (a *app) insertDroppedMarkdownFiles(d *document, paths []string, dropOffset int, useOffset bool) {
@@ -589,7 +725,7 @@ func (a *app) insertDroppedMarkdownFiles(d *document, paths []string, dropOffset
 	root := a.root.Peek()
 
 	go func() {
-		snippets, copied, err := prepareDroppedMarkdownFiles(docDir, paths)
+		snippets, copied, err := prepareDroppedMarkdownFiles(root, docDir, paths)
 		c.Post(func() {
 			if err != nil {
 				c.Toast(err.Error())
@@ -610,10 +746,11 @@ func (a *app) insertDroppedMarkdownFiles(d *document, paths []string, dropOffset
 	}()
 }
 
-// prepareDroppedMarkdownFiles copies any dropped files outside docDir into
-// docDir (avoiding overwrites with numeric suffixes) and returns formatted
-// Markdown image/link snippets.
-func prepareDroppedMarkdownFiles(docDir string, paths []string) (snippets []string, copied bool, err error) {
+// prepareDroppedMarkdownFiles formats dropped files as Markdown image/link
+// snippets. Files already inside docDir or within the same workspace root as
+// docDir use relative paths without copying; external files are copied into
+// docDir using unique filenames to avoid overwriting existing files.
+func prepareDroppedMarkdownFiles(root, docDir string, paths []string) (snippets []string, copied bool, err error) {
 	for _, src := range paths {
 		src = strings.TrimSpace(src)
 		if src == "" {
@@ -624,12 +761,20 @@ func prepareDroppedMarkdownFiles(docDir string, paths []string) (snippets []stri
 			continue
 		}
 		if docDir == "" {
+			if root != "" && pathInside(src, root) {
+				if rel, relErr := filepath.Rel(root, src); relErr == nil {
+					snippets = append(snippets, formatMarkdownFileSnippet(rel))
+					continue
+				}
+			}
 			snippets = append(snippets, formatMarkdownFileSnippet(src))
 			continue
 		}
-		if rel, relErr := filepath.Rel(docDir, src); relErr == nil && filepath.IsLocal(rel) {
-			snippets = append(snippets, formatMarkdownFileSnippet(rel))
-			continue
+		if rel, relErr := filepath.Rel(docDir, src); relErr == nil {
+			if filepath.IsLocal(rel) || (root != "" && pathInside(docDir, root) && pathInside(src, root)) {
+				snippets = append(snippets, formatMarkdownFileSnippet(rel))
+				continue
+			}
 		}
 		dst, copyErr := copyFileUnique(src, docDir)
 		if copyErr != nil {
