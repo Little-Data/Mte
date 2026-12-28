@@ -253,10 +253,9 @@ func (g *gitEditor) watchBase(prev *gitEditor) {
 		}
 	}
 	if g.change.Status == "?" {
-		if prevBase != nil && prev.change.Status == "?" {
-			set(prevBase)
-		} else {
-			set(&gitBase{sum: sha256.Sum256(nil), buf: editor.NewBuffer("")})
+		if st.DiffBase != nil {
+			st.DiffBase = nil
+			st.Refresh()
 		}
 		return
 	}
