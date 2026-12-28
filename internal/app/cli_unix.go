@@ -75,18 +75,7 @@ func attachCLIStreams() func() {
 }
 
 func isInteractiveTerminal() bool {
-	return isCharDevice(os.Stdin) || isCharDevice(os.Stdout)
-}
-
-func isCharDevice(f *os.File) bool {
-	if f == nil {
-		return false
-	}
-	info, err := f.Stat()
-	if err != nil {
-		return false
-	}
-	return info.Mode()&os.ModeCharDevice != 0
+	return isTerminalFile(os.Stdin) || isTerminalFile(os.Stdout)
 }
 
 func processAlive(pid int) bool {

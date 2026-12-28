@@ -105,18 +105,15 @@ func validStdHandle(which uint32) bool {
 }
 
 func isInteractiveTerminal() bool {
-	return isCharDevice(os.Stdin) || isCharDevice(os.Stdout)
+	return isTerminalFile(os.Stdin) || isTerminalFile(os.Stdout)
 }
 
-func isCharDevice(f *os.File) bool {
+func isTerminalFile(f *os.File) bool {
 	if f == nil {
 		return false
 	}
-	info, err := f.Stat()
-	if err != nil {
-		return false
-	}
-	return info.Mode()&os.ModeCharDevice != 0
+	var mode uint32
+	return windows.GetConsoleMode(windows.Handle(f.Fd()), &mode) == nil
 }
 
 func processAlive(pid int) bool {

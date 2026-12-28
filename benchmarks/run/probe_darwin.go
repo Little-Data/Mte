@@ -145,7 +145,9 @@ func launchProbed(bin, dylib string, args []string, readback, noFocus bool, roi 
 		return nil, err
 	}
 
-	fullArgs := slices.Clone(args)
+	fullArgs := make([]string, 0, len(args)+1)
+	fullArgs = append(fullArgs, "--mte-launched")
+	fullArgs = append(fullArgs, args...)
 	cmd := exec.Command(bin, fullArgs...)
 	env := make([]string, 0, len(os.Environ())+8)
 	for _, kv := range os.Environ() {

@@ -271,6 +271,40 @@ func TestRunCLILauncherDetachStdinAndWait(t *testing.T) {
 	}
 }
 
+func TestCLIIsTerminalFileRejectsNonTTY(t *testing.T) {
+	if isTerminalFile(nil) {
+		t.Fatal("nil file must not be treated as a terminal")
+	}
+
+	devNull, err := os.Open(os.DevNull)
+	if err != nil {
+		t.Fatalf("open %s: %v", os.DevNull, err)
+	}
+	defer devNull.Close()
+	if isTerminalFile(devNull) {
+		t.Fatalf("%s must not be treated as an interactive terminal", os.DevNull)
+	}
+
+	reg, err := os.CreateTemp(t.TempDir(), "not-tty-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reg.Close()
+	if isTerminalFile(reg) {
+		t.Fatal("regular file must not be treated as a terminal")
+	}
+
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	defer w.Close()
+	if isTerminalFile(r) || isTerminalFile(w) {
+		t.Fatal("pipe must not be treated as a terminal")
+	}
+}
+
 func TestCLISecondInstanceGotoDiffStdinReuseNewAndWait(t *testing.T) {
 	isolateCLITempDir(t)
 	store := settings.Store{Dir: t.TempDir()}
