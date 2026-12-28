@@ -60,8 +60,13 @@ func limnKindToEditor(k limn.TokenKind) editor.TokenKind {
 }
 
 func newLazyLimnTokenizer(spec *limnBuiltinSpec) editor.Tokenizer {
+	kind := foldKindForLimn(spec.name)
 	return editor.HighlighterFunc(func(snap editor.Snapshot, _ func()) editor.Highlighter {
-		return newLimnHighlighter(spec.registry(), spec.load(), spec.dynamicEmbeds, snap)
+		base := newLimnHighlighter(spec.registry(), spec.load(), spec.dynamicEmbeds, snap)
+		if kind != foldNone {
+			return &foldingLimnHighlighter{limnHighlighter: base, kind: kind}
+		}
+		return base
 	})
 }
 
