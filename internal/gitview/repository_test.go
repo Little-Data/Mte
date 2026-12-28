@@ -1,11 +1,13 @@
 package gitview
 
 import (
+	"errors"
 	"net/http/cgi"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -461,8 +463,8 @@ func TestValidateRemoteRejectsLocalSSHAndAskpassConfigs(t *testing.T) {
 			git("remote", "add", "origin", tc.url)
 			git("config", tc.key, tc.value)
 
-			if err := Fetch(WithoutIntegratedAskpass(ctx), dir); err == nil {
-				t.Fatalf("Fetch unexpectedly accepted %s", tc.key)
+			if err := Fetch(WithoutIntegratedAskpass(ctx), dir); !errors.Is(err, ErrCustomCommands) {
+				t.Fatalf("Fetch unexpectedly returned %v for %s, want ErrCustomCommands", err, tc.key)
 			}
 			for _, marker := range []string{"pwned-ssh", "pwned-askpass"} {
 				if _, err := os.Stat(filepath.Join(dir, marker)); !os.IsNotExist(err) {
@@ -481,11 +483,65 @@ func TestValidateRemoteRejectsLocalSSHAndAskpassConfigs(t *testing.T) {
 		git("commit", "-m", "one")
 		git("remote", "add", "origin", "git@example.invalid:org/repo.git")
 		git("config", "include.path", filepath.Join(dir, "evil.cfg"))
-		if err := Fetch(WithoutIntegratedAskpass(ctx), dir); err == nil {
-			t.Fatal("Fetch unexpectedly accepted included local core.sshCommand")
+		if err := Fetch(WithoutIntegratedAskpass(ctx), dir); !errors.Is(err, ErrCustomCommands) {
+			t.Fatalf("Fetch unexpectedly returned %v for included local core.sshCommand, want ErrCustomCommands", err)
 		}
 		if _, err := os.Stat(filepath.Join(dir, "pwned-include")); !os.IsNotExist(err) {
 			t.Fatal("included core.sshCommand executed configured command")
 		}
 	})
+}
+
+func TestValidateRemoteAllowsLocalSSHCommandWhenTrusted(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell stubs use unix executable bits")
+	}
+
+	dir, git, write := repository(t)
+	base := t.TempDir()
+	bare := filepath.Join(base, "origin.git")
+	git("init", "--bare", "-b", "main", bare)
+	write("file", "one\n")
+	git("add", ".")
+	git("commit", "-m", "one")
+	git("push", bare, "HEAD:refs/heads/main")
+
+	marker := filepath.Join(base, "ssh-ran")
+	script := filepath.Join(base, "fake-ssh.sh")
+	body := "#!/bin/sh\nset -eu\nprintf ok > \"$MARKER_FILE\"\nshift\nexec git-upload-pack \"$BARE_REPO\"\n"
+	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("MARKER_FILE", marker)
+	t.Setenv("BARE_REPO", bare)
+	if old, ok := os.LookupEnv("GIT_SSH_COMMAND"); ok {
+		t.Cleanup(func() { _ = os.Setenv("GIT_SSH_COMMAND", old) })
+		_ = os.Unsetenv("GIT_SSH_COMMAND")
+	}
+
+	git("remote", "add", "origin", "git@example.invalid:org/repo.git")
+	git("config", "core.sshCommand", script)
+
+	ctx := WithoutIntegratedAskpass(t.Context())
+	// 1. Untrusted context rejects local core.sshCommand and never runs it.
+	if err := Fetch(ctx, dir); !errors.Is(err, ErrCustomCommands) {
+		t.Fatalf("untrusted Fetch err = %v, want ErrCustomCommands", err)
+	}
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatal("untrusted Fetch executed local core.sshCommand")
+	}
+
+	// 2. Trusted context allows repository-local core.sshCommand to run.
+	if err := Fetch(WithTrusted(ctx), dir); err != nil {
+		t.Fatalf("trusted Fetch failed: %v", err)
+	}
+	if _, err := os.Stat(marker); err != nil {
+		t.Fatalf("trusted Fetch did not execute local core.sshCommand: %v", err)
+	}
+
+	// 3. Even when trusted, unsupported remote URL protocols remain blocked.
+	git("remote", "set-url", "origin", "ext::touch pwned-ext")
+	if err := Fetch(WithTrusted(ctx), dir); err == nil || !strings.Contains(err.Error(), "HTTPS") {
+		t.Fatalf("trusted Fetch accepted unsafe ext:: URL: %v", err)
+	}
 }

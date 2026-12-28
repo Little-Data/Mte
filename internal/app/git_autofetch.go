@@ -81,6 +81,9 @@ func (a *app) watchGitAutofetch() {
 			if root != workspaceRoot {
 				ctx = gitview.AtRoot(ctx)
 			}
+			if a.isWorkspaceTrusted(root) {
+				ctx = gitview.WithTrusted(ctx)
+			}
 			cancelFetch = cancel
 			fetchFn := a.scm.autoFetchRun
 			mode := scope.mode

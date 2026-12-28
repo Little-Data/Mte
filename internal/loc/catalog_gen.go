@@ -7126,13 +7126,13 @@ func (msgs Messages) GitUnsupportedProtocol() string {
 	return Catalog.Format(msgs.locale, "gitUnsupportedProtocol", nil)
 }
 
-// GitCustomCommands says "仓库配置了自定义 Git 命令，请在终端操作"
+// GitCustomCommands says "当前工作区未受信任，已阻止仓库本地的自定义 Git …"
 // in the language the app shows.
 func GitCustomCommands() string {
 	return Catalog.Say("gitCustomCommands", nil)
 }
 
-// GitCustomCommands says "仓库配置了自定义 Git 命令，请在终端操作"
+// GitCustomCommands says "当前工作区未受信任，已阻止仓库本地的自定义 Git …"
 // in the language of msgs.
 func (msgs Messages) GitCustomCommands() string {
 	return Catalog.Format(msgs.locale, "gitCustomCommands", nil)
@@ -16066,13 +16066,13 @@ func (msgs Messages) WorkspaceTrustRestricted() string {
 	return Catalog.Format(msgs.locale, "workspaceTrustRestricted", nil)
 }
 
-// WorkspaceTrustRestrictedTooltip says "当前工作区尚未受信任，已暂停自动启动语言服务器、项目级格式化配置与 Markdown …"
+// WorkspaceTrustRestrictedTooltip says "…"
 // in the language the app shows.
 func WorkspaceTrustRestrictedTooltip() string {
 	return Catalog.Say("workspaceTrustRestrictedTooltip", nil)
 }
 
-// WorkspaceTrustRestrictedTooltip says "当前工作区尚未受信任，已暂停自动启动语言服务器、项目级格式化配置与 Markdown …"
+// WorkspaceTrustRestrictedTooltip says "…"
 // in the language of msgs.
 func (msgs Messages) WorkspaceTrustRestrictedTooltip() string {
 	return Catalog.Format(msgs.locale, "workspaceTrustRestrictedTooltip", nil)
@@ -16090,13 +16090,13 @@ func (msgs Messages) WorkspaceTrustTitle(folder string) string {
 	return Catalog.Format(msgs.locale, "workspaceTrustTitle", map[string]any{"folder": folder})
 }
 
-// WorkspaceTrustDetail says "信任此目录后，MTE 将允许自动启动语言服务器、加载项目级格式化配置，并在 Markdown …"
+// WorkspaceTrustDetail says "信任此目录后，MTE …"
 // in the language the app shows.
 func WorkspaceTrustDetail(path string) string {
 	return Catalog.Say("workspaceTrustDetail", map[string]any{"path": path})
 }
 
-// WorkspaceTrustDetail says "信任此目录后，MTE 将允许自动启动语言服务器、加载项目级格式化配置，并在 Markdown …"
+// WorkspaceTrustDetail says "信任此目录后，MTE …"
 // in the language of msgs.
 func (msgs Messages) WorkspaceTrustDetail(path string) string {
 	return Catalog.Format(msgs.locale, "workspaceTrustDetail", map[string]any{"path": path})

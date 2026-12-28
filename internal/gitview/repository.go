@@ -215,17 +215,20 @@ func (b remoteBranch) validateRemote(ctx context.Context, root, op string) error
 	if !scp && !strings.HasPrefix(url, "https://") && !strings.HasPrefix(url, "http://") && !strings.HasPrefix(url, "ssh://") {
 		return errors.New(loc.GitUnsupportedProtocol())
 	}
-	// Keep system and user credential/SSH helpers (e.g. macOS Keychain,
-	// global core.sshCommand), but reject repository-local or worktree-local
-	// transport, SSH, askpass, and protocol override commands.
-	keys, err := outputCommand(ctx, root, "config", "--null", "--show-scope", "--name-only", "--get-regexp",
-		`^(credential(\..*)?\.helper|remote\..*\.(vcs|uploadpack|receivepack)|core\.(alternaterefscommand|sshcommand|askpass)|ssh\.variant|protocol(\..*)?\.allow|branch\..*\.mergeoptions)$`)
-	var exit *exec.ExitError
-	if err != nil && !(errors.As(err, &exit) && exit.ExitCode() == 1) {
-		return err
-	}
-	if bytes.Contains(keys, []byte("local\x00")) || bytes.Contains(keys, []byte("worktree\x00")) {
-		return errors.New(loc.GitCustomCommands())
+	if !isTrusted(ctx) {
+		// Keep system and user credential/SSH helpers (e.g. macOS Keychain,
+		// global core.sshCommand), but reject repository-local or worktree-local
+		// transport, SSH, askpass, and protocol override commands while the
+		// workspace is not trusted.
+		keys, err := outputCommand(ctx, root, "config", "--null", "--show-scope", "--name-only", "--get-regexp",
+			`^(credential(\..*)?\.helper|remote\..*\.(vcs|uploadpack|receivepack)|core\.(alternaterefscommand|sshcommand|askpass)|ssh\.variant|protocol(\..*)?\.allow|branch\..*\.mergeoptions)$`)
+		var exit *exec.ExitError
+		if err != nil && !(errors.As(err, &exit) && exit.ExitCode() == 1) {
+			return err
+		}
+		if bytes.Contains(keys, []byte("local\x00")) || bytes.Contains(keys, []byte("worktree\x00")) {
+			return ErrCustomCommands
+		}
 	}
 	return nil
 }

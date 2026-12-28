@@ -595,3 +595,91 @@ func TestSecurityFormatterConfigReadersRejectOversizedFiles(t *testing.T) {
 		t.Fatal("fileContainsText must reject files larger than 512 KiB")
 	}
 }
+
+func TestSecurityGitLocalCustomCommandsFollowWorkspaceTrust(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell stubs use unix executable bits")
+	}
+
+	root, git := gitWorkspace(t)
+	base := t.TempDir()
+	bare := filepath.Join(base, "origin.git")
+	git("-C", base, "init", "--bare", "-b", "main", bare)
+	git("push", bare, "HEAD:refs/heads/main")
+
+	marker := filepath.Join(base, "ssh-ran")
+	script := filepath.Join(base, "fake-ssh.sh")
+	body := "#!/bin/sh\nset -eu\nprintf ok > \"$MARKER_FILE\"\nshift\nexec git-upload-pack \"$BARE_REPO\"\n"
+	writeExecutableStub(t, script, body)
+	t.Setenv("MARKER_FILE", marker)
+	t.Setenv("BARE_REPO", bare)
+	if old, ok := os.LookupEnv("GIT_SSH_COMMAND"); ok {
+		t.Cleanup(func() { _ = os.Setenv("GIT_SSH_COMMAND", old) })
+		_ = os.Unsetenv("GIT_SSH_COMMAND")
+	}
+
+	git("remote", "add", "origin", "git@example.invalid:org/repo.git")
+	git("config", "core.sshCommand", script)
+
+	store := settings.Store{Dir: t.TempDir()}
+	a, tt, c := preferenceApp(t, root, store)
+	tt.Resize(1000, 620)
+	tt.Key(ui.Cmd|ui.Shift, ui.KeyG)
+	until(t, tt, func() bool { return a.git.Peek() != nil && !a.scm.refreshing.Peek() })
+
+	runFetch := func() {
+		t.Helper()
+		c.Post(a.fetchGit)
+		tt.Frame()
+		gitIdle(t, a, tt)
+	}
+
+	// 1. Untrusted workspace blocks local core.sshCommand and offers Trust Workspace action.
+	runFetch()
+	until(t, tt, func() bool {
+		return tt.HasExactText(loc.GitActionFailed(loc.GitFetch())) &&
+			tt.HasExactText(loc.GitCustomCommands()) &&
+			tt.HasExactText(loc.WorkspaceTrustEnableAction())
+	})
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatal("untrusted workspace executed local core.sshCommand")
+	}
+
+	// 2. Clicking Trust Workspace in the toast opens the confirmation dialog; accepting enables Fetch.
+	click(t, tt, loc.WorkspaceTrustEnableAction())
+	until(t, tt, func() bool { return tt.HasExactText(loc.WorkspaceTrustAllow()) })
+	click(t, tt, loc.WorkspaceTrustAllow())
+	a.trust.wait()
+	if !a.isWorkspaceTrusted(root) {
+		t.Fatal("workspace should be trusted after confirming trust dialog")
+	}
+
+	runFetch()
+	until(t, tt, func() bool { return tt.HasExactText(loc.GitFetched()) })
+	if _, err := os.Stat(marker); err != nil {
+		t.Fatalf("trusted workspace did not execute local core.sshCommand: %v", err)
+	}
+
+	// 3. Revoking workspace trust blocks local core.sshCommand again immediately.
+	_ = os.Remove(marker)
+	c.Post(func() { a.untrustWorkspace(root) })
+	tt.Frame()
+	a.trust.wait()
+	runFetch()
+	until(t, tt, func() bool {
+		return tt.HasExactText(loc.GitCustomCommands()) && tt.HasExactText(loc.WorkspaceTrustEnableAction())
+	})
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatal("revoked workspace executed local core.sshCommand")
+	}
+
+	// 4. Disabling Workspace Trust globally also allows local core.sshCommand.
+	c.Post(func() { a.changePreference(userScope, workspaceTrustEnabled, "false") })
+	tt.Frame()
+	a.prefs.wait()
+	runFetch()
+	until(t, tt, func() bool { return tt.HasExactText(loc.GitFetched()) })
+	if _, err := os.Stat(marker); err != nil {
+		t.Fatalf("fetch with workspace trust disabled did not execute local core.sshCommand: %v", err)
+	}
+}

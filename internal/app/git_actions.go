@@ -156,6 +156,9 @@ func (a *app) runGitAt(root, label string, writesFiles bool, run gitCommand, suc
 	if root != workspaceRoot {
 		ctx = gitview.AtRoot(ctx)
 	}
+	if a.isWorkspaceTrusted(root) {
+		ctx = gitview.WithTrusted(ctx)
+	}
 	ctx = a.gitAskpassContext(c, ctx)
 	if root == a.gitRoot() {
 		a.cancelGit = cancel
@@ -207,7 +210,7 @@ func (a *app) runGitAt(root, label string, writesFiles bool, run gitCommand, suc
 					}
 				}
 				if err != nil {
-					c.AddToast(ui.Toast{Title: loc.GitActionFailed(label), Description: err.Error(), Type: "error"})
+					a.showGitErrorToast(c, workspaceRoot, root, label, err, sameWorkspace())
 				} else if sameWorkspace() && success != nil {
 					success()
 				}
@@ -239,6 +242,9 @@ func (a *app) readGitOp(root, label string, run gitCommand, done func()) {
 	if root != workspaceRoot {
 		ctx = gitview.AtRoot(ctx)
 	}
+	if a.isWorkspaceTrusted(root) {
+		ctx = gitview.WithTrusted(ctx)
+	}
 	a.scm.cancelRead = cancel
 	go func() {
 		defer cancel()
@@ -257,7 +263,7 @@ func (a *app) readGitOp(root, label string, run gitCommand, done func()) {
 				return
 			}
 			if err != nil {
-				c.AddToast(ui.Toast{Title: loc.GitActionFailed(label), Description: err.Error(), Type: "error"})
+				a.showGitErrorToast(c, workspaceRoot, root, label, err, true)
 				return
 			}
 			if done != nil {
@@ -265,6 +271,27 @@ func (a *app) readGitOp(root, label string, run gitCommand, done func()) {
 			}
 		})
 	}()
+}
+
+func (a *app) showGitErrorToast(c *ui.Context, workspaceRoot, root, label string, err error, sameWorkspace bool) {
+	if sameWorkspace && errors.Is(err, gitview.ErrCustomCommands) && a.workspaceTrustEnabled() && !a.isWorkspaceTrusted(root) {
+		trustRoot := workspaceRoot
+		if trustRoot == "" || a.isWorkspaceTrusted(workspaceRoot) {
+			trustRoot = root
+		}
+		c.AddToast(ui.Toast{
+			Title:       loc.GitActionFailed(label),
+			Description: err.Error(),
+			Type:        "error",
+			Action:      loc.WorkspaceTrustEnableAction(),
+			Timeout:     12 * time.Second,
+			OnAction: func() {
+				a.promptWorkspaceTrust(trustRoot)
+			},
+		})
+		return
+	}
+	c.AddToast(ui.Toast{Title: loc.GitActionFailed(label), Description: err.Error(), Type: "error"})
 }
 
 func (a *app) hasGitChanges() bool {

@@ -21,6 +21,7 @@ import (
 )
 
 var ErrNotRepository = loc.Error(loc.GitNotRepository)
+var ErrCustomCommands = loc.Error(loc.GitCustomCommands)
 var errTooLarge = loc.Error(loc.GitDiffTooLarge)
 
 const (
@@ -48,6 +49,19 @@ type rootOnly struct{}
 // checkout disappears. Ordinary workspace folders may still be subdirectories.
 func AtRoot(ctx context.Context) context.Context {
 	return context.WithValue(ctx, rootOnly{}, true)
+}
+
+type trustedWorkspace struct{}
+
+// WithTrusted marks the repository as trusted under Workspace Trust, allowing
+// repository-local and worktree-local Git transport/SSH commands (such as
+// core.sshCommand) while keeping remote URL protocol guards intact.
+func WithTrusted(ctx context.Context) context.Context {
+	return context.WithValue(ctx, trustedWorkspace{}, true)
+}
+
+func isTrusted(ctx context.Context) bool {
+	return ctx != nil && ctx.Value(trustedWorkspace{}) == true
 }
 
 func command(ctx context.Context, root string, args ...string) *exec.Cmd {
