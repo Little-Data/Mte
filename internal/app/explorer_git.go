@@ -12,6 +12,7 @@ import (
 
 	"mte/internal/gitview"
 	"mte/internal/loc"
+	"mte/internal/pathutil"
 	"mte/internal/workspace"
 )
 
@@ -66,6 +67,36 @@ func explorerIgnored(ctx context.Context, root string, files, checked map[string
 
 // Show one badge even for a partially staged file. The tooltip retains both.
 func (g explorerGitStatus) primary() *gitMark { return cmp.Or(g.work, g.staged) }
+
+func (a *app) tabGitMark(d *document) *gitMark {
+	if d == nil || d.panelView != "" || d.diff != nil || d.isGitPreview() || d.isUntitled() || d.path == "" {
+		return nil
+	}
+	status := a.git.Get()
+	root := a.activeGitRoot()
+	if status == nil || root == "" || len(status.Changes) == 0 {
+		return nil
+	}
+	rel, err := filepath.Rel(root, d.path)
+	if err != nil || !filepath.IsLocal(rel) {
+		return nil
+	}
+	rel = filepath.ToSlash(rel)
+	folded := pathutil.Fold(rel)
+	var g explorerGitStatus
+	for _, ch := range status.Changes {
+		if ch.Path == rel || (pathutil.Fold(ch.Path) == folded && pathutil.Same(filepath.Join(root, ch.Path), d.path)) {
+			if mark := explorerMarks[ch.Status]; mark != nil {
+				if ch.Staged {
+					g.staged = mark
+				} else {
+					g.work = mark
+				}
+			}
+		}
+	}
+	return g.primary()
+}
 
 func (g explorerGitStatus) tooltip(e workspace.Entry) string {
 	if e.Dir && g.work != nil {

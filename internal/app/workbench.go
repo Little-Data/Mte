@@ -470,7 +470,22 @@ func (a *app) tabbar(g *editorGroup) {
 					} else {
 						fileMark(d.path)
 					}
-					ui.Text(d.title()).Style(single, s.MaxWidth(205), s.Italic(d.preview))
+					mark := ui.NewMemo(func() *gitMark { return a.tabGitMark(d) })
+					titleColor := s.Dynamic(func() s.Attr {
+						if m := mark.Get(); m != nil {
+							return s.TextColor(m.color(a.currentPalette()))
+						}
+						return s.Attr{}
+					})
+					ui.Text(d.title()).Style(single, s.MaxWidth(205), s.Italic(d.preview), titleColor)
+					ui.Show(func() bool { return mark.Get() != nil && !compact() }, func() {
+						ui.Text(func() string {
+							if m := mark.Get(); m != nil {
+								return m.badge
+							}
+							return ""
+						}).Style(single, s.NoShrink(true), s.FontSize(11), s.FontWeight(s.Semibold), titleColor)
+					})
 					a.tabAction(d, activeTab)
 				})
 			})
