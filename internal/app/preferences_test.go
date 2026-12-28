@@ -2,6 +2,8 @@ package app
 
 import (
 	"maps"
+	"os"
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -149,5 +151,40 @@ func TestPreferencesInvalidValuesFallBack(t *testing.T) {
 	}
 	if got, err := store.Load(root); err != nil || !maps.Equal(got, work) {
 		t.Fatalf("startup rewrote invalid values: %v, %v", got, err)
+	}
+}
+
+func TestPreferencesMalformedEntryIgnoredAndOverwritten(t *testing.T) {
+	root := t.TempDir()
+	store := settings.Store{Dir: t.TempDir()}
+	raw := `{"format": {"onSave": true}, "editor.fontSize": "16"}`
+	if err := os.WriteFile(store.Path(""), []byte(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a, tt, _ := preferenceApp(t, root, store)
+	if a.prefs.loadErr[userScope] != nil {
+		t.Fatalf("expected malformed entry to be ignored without loadErr, got %v", a.prefs.loadErr[userScope])
+	}
+	if got := a.pref(fontSize); got != "16" {
+		t.Fatalf("valid sibling setting lost: fontSize = %q", got)
+	}
+	click(t, tt, "管理")
+	click(t, tt, "应用设置")
+	if tt.HasText("设置文件读取失败") {
+		t.Fatalf("unexpected settings load error banner: %q", tt.Texts())
+	}
+	box, ok := tt.AccessByRole(ui.RoleCheckBox, "自动换行")
+	if !ok {
+		t.Fatalf("word wrap checkbox not found in settings UI: %q", tt.Texts())
+	}
+	tt.ClickAt(box.Bounds.Center())
+	tt.Frame()
+	a.prefs.wait()
+	saved, err := os.ReadFile(store.Path(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(saved), `"format"`) || !strings.Contains(string(saved), `"editor.wordWrap": "true"`) {
+		t.Fatalf("expected save to overwrite invalid key and keep valid settings: %s", saved)
 	}
 }
