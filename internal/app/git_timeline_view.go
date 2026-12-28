@@ -127,16 +127,20 @@ func (a *app) gitSectionsIn(shown *ui.Memo[*gitview.Status], els map[workbenchVi
 		})
 		gitProgressBar(a.scm.animating)
 	})
-	height := ui.NewSignal[float32](235)
 	ui.Show(a.scm.hideTimeline, func() {
 		ui.Show(func() bool { return !fold.Get() }, func() { a.gitChanges(shown) }, func() { ui.Box().Style(flex) })
 		t.headerIn(els)
 	}, func() {
-		split := ui.SplitVertical(height, func() { a.gitChanges(shown) }, func() {
+		ui.Show(fold, func() {
 			t.headerIn(els)
 			t.list()
-		}).Collapsed(fold).Reset(235).Limits(ui.SplitLimits{FirstMin: 86, SecondMin: 86})
-		split.Style(fill)
+		}, func() {
+			split := ui.SplitVertical(a.dock.gitTimelineHeight, func() { a.gitChanges(shown) }, func() {
+				t.headerIn(els)
+				t.list()
+			}).Second().Reset(defaultGitTimelineHeight).Limits(ui.SplitLimits{FirstMin: 86, SecondMin: 86})
+			split.Style(fill)
+		})
 	})
 }
 

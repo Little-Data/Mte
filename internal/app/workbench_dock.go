@@ -59,7 +59,10 @@ var dockContainers = []dockZone{
 	dockRight,
 }
 
-const defaultRightSidebarWidth = 320
+const (
+	defaultRightSidebarWidth = 320
+	defaultGitTimelineHeight = 240
+)
 
 func isValidWorkbenchView(id workbenchViewID) bool {
 	return slices.Contains(allWorkbenchViews, id)
@@ -238,9 +241,10 @@ type workbenchDock struct {
 	bottomActive      *ui.Signal[workbenchViewID]
 	rightActive       *ui.Signal[workbenchViewID]
 	sidebarActive     *ui.Signal[map[dockZone]workbenchViewID]
-	rightVisible      *ui.Signal[bool]
-	rightWidth        *ui.Signal[float32]
-	dragging          *ui.Signal[workbenchViewID]
+	rightVisible        *ui.Signal[bool]
+	rightWidth          *ui.Signal[float32]
+	gitTimelineHeight   *ui.Signal[float32]
+	dragging            *ui.Signal[workbenchViewID]
 	folded            map[workbenchViewID]*ui.Signal[bool]
 	outlineCollapse   *ui.Signal[int]
 	fileTimelineLocal   *ui.Signal[bool]
@@ -259,51 +263,57 @@ func newWorkbenchDock(store settings.Store, timelineFolded *ui.Signal[bool], scm
 	rightActive := workbenchViewID("")
 	rightVisible := false
 	rightWidth := float32(defaultRightSidebarWidth)
+	gitTimelineHeight := float32(defaultGitTimelineHeight)
 
-	if saved, err := store.LoadWorkbenchLayout(); err == nil && saved != nil && len(saved.Zones) > 0 {
-		loaded := make(map[dockZone][]workbenchViewID, len(dockContainers))
-		for _, z := range dockContainers {
-			loaded[z] = nil
+	if saved, err := store.LoadWorkbenchLayout(); err == nil && saved != nil {
+		if saved.GitTimelineHeight >= 86 && saved.GitTimelineHeight <= 2400 {
+			gitTimelineHeight = saved.GitTimelineHeight
 		}
-		seen := make(map[workbenchViewID]bool, len(allWorkbenchViews))
-		for _, z := range dockContainers {
-			for _, raw := range saved.Zones[string(z)] {
-				id := workbenchViewID(raw)
-				if !isValidWorkbenchView(id) || seen[id] {
-					continue
+		if len(saved.Zones) > 0 {
+			loaded := make(map[dockZone][]workbenchViewID, len(dockContainers))
+			for _, z := range dockContainers {
+				loaded[z] = nil
+			}
+			seen := make(map[workbenchViewID]bool, len(allWorkbenchViews))
+			for _, z := range dockContainers {
+				for _, raw := range saved.Zones[string(z)] {
+					id := workbenchViewID(raw)
+					if !isValidWorkbenchView(id) || seen[id] {
+						continue
+					}
+					seen[id] = true
+					loaded[z] = append(loaded[z], id)
 				}
-				seen[id] = true
-				loaded[z] = append(loaded[z], id)
 			}
-		}
-		for _, id := range allWorkbenchViews {
-			if !seen[id] {
-				def := defaultDockZone(id)
-				loaded[def] = append(loaded[def], id)
+			for _, id := range allWorkbenchViews {
+				if !seen[id] {
+					def := defaultDockZone(id)
+					loaded[def] = append(loaded[def], id)
+				}
 			}
-		}
-		zones = loaded
-		for _, z := range dockContainers {
-			if m := dockLayoutMode(saved.ZoneModes[string(z)]); m == dockLayoutTabs || m == dockLayoutStack {
-				modes[z] = m
+			zones = loaded
+			for _, z := range dockContainers {
+				if m := dockLayoutMode(saved.ZoneModes[string(z)]); m == dockLayoutTabs || m == dockLayoutStack {
+					modes[z] = m
+				}
 			}
+			if id := workbenchViewID(saved.BottomActive); slices.Contains(zones[dockBottom], id) {
+				bottomActive = id
+			} else if len(zones[dockBottom]) > 0 {
+				bottomActive = zones[dockBottom][0]
+			} else {
+				bottomActive = ""
+			}
+			if id := workbenchViewID(saved.RightActive); slices.Contains(zones[dockRight], id) {
+				rightActive = id
+			} else if len(zones[dockRight]) > 0 {
+				rightActive = zones[dockRight][0]
+			}
+			if saved.RightWidth >= 180 && saved.RightWidth <= 720 {
+				rightWidth = saved.RightWidth
+			}
+			rightVisible = saved.RightVisible && len(zones[dockRight]) > 0
 		}
-		if id := workbenchViewID(saved.BottomActive); slices.Contains(zones[dockBottom], id) {
-			bottomActive = id
-		} else if len(zones[dockBottom]) > 0 {
-			bottomActive = zones[dockBottom][0]
-		} else {
-			bottomActive = ""
-		}
-		if id := workbenchViewID(saved.RightActive); slices.Contains(zones[dockRight], id) {
-			rightActive = id
-		} else if len(zones[dockRight]) > 0 {
-			rightActive = zones[dockRight][0]
-		}
-		if saved.RightWidth >= 180 && saved.RightWidth <= 720 {
-			rightWidth = saved.RightWidth
-		}
-		rightVisible = saved.RightVisible && len(zones[dockRight]) > 0
 	}
 
 	sidebarActive := map[dockZone]workbenchViewID{}
@@ -332,9 +342,10 @@ func newWorkbenchDock(store settings.Store, timelineFolded *ui.Signal[bool], scm
 		bottomActive:      ui.NewSignal(bottomActive),
 		rightActive:       ui.NewSignal(rightActive),
 		sidebarActive:     ui.NewSignalFunc(sidebarActive, maps.Equal),
-		rightVisible:      ui.NewSignal(rightVisible),
-		rightWidth:        ui.NewSignal(rightWidth),
-		dragging:          ui.NewSignal(workbenchViewID("")),
+		rightVisible:        ui.NewSignal(rightVisible),
+		rightWidth:          ui.NewSignal(rightWidth),
+		gitTimelineHeight:   ui.NewSignal(gitTimelineHeight),
+		dragging:            ui.NewSignal(workbenchViewID("")),
 		folded:            folded,
 		outlineCollapse:   ui.NewSignal(0),
 		fileTimelineLocal:   ui.NewSignal(true),
@@ -836,13 +847,14 @@ func (a *app) saveWorkbenchLayout() {
 		}
 	}
 	layout := settings.WorkbenchLayout{
-		Version:      1,
-		Zones:        zones,
-		ZoneModes:    zoneModes,
-		BottomActive: string(a.dock.bottomActive.Peek()),
-		RightActive:  string(a.dock.rightActive.Peek()),
-		RightVisible: a.dock.rightVisible.Peek(),
-		RightWidth:   a.dock.rightWidth.Peek(),
+		Version:           1,
+		Zones:             zones,
+		ZoneModes:         zoneModes,
+		BottomActive:      string(a.dock.bottomActive.Peek()),
+		RightActive:       string(a.dock.rightActive.Peek()),
+		RightVisible:      a.dock.rightVisible.Peek(),
+		RightWidth:        a.dock.rightWidth.Peek(),
+		GitTimelineHeight: a.dock.gitTimelineHeight.Peek(),
 	}
 	store := a.history.store
 	prev, done := a.dock.savePending, make(chan struct{})
@@ -864,6 +876,10 @@ func (a *app) watchDockPersistence() {
 	}
 	c := ui.Current()
 	ui.Watch(a.dock.rightWidth.Get, func(_, _ float32) {
+		cancel := c.After(400*time.Millisecond, a.saveWorkbenchLayout)
+		ui.OnCleanup(cancel)
+	})
+	ui.Watch(a.dock.gitTimelineHeight.Get, func(_, _ float32) {
 		cancel := c.After(400*time.Millisecond, a.saveWorkbenchLayout)
 		ui.OnCleanup(cancel)
 	})

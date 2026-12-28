@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"mte/internal/gitview"
+	"mte/internal/settings"
 )
 
 func TestTimelineExpandAndCompare(t *testing.T) {
@@ -725,5 +726,65 @@ func TestTimelineRefBadgeScalesWithListWidth(t *testing.T) {
 	}
 	if wideRef.W <= narrowRef.W+40 || wideRef.W <= 120 {
 		t.Fatalf("expected ref badge to expand with timeline list width: narrow=%v wide=%v", narrowRef, wideRef)
+	}
+}
+
+func TestGitTimelineHeightDefaultAndPersistence(t *testing.T) {
+	root, _ := gitWorkspace(t)
+	store := settings.Store{Dir: t.TempDir()}
+
+	a := newConfiguredApp(root, store)
+	a.panel.Set(source)
+	tt := ui.NewTester(a.view, 1050, 1200)
+	t.Cleanup(func() {
+		tt.Close()
+		if done := a.dock.savePending; done != nil {
+			<-done
+		}
+		a.prefs.wait()
+	})
+	until(t, tt, func() bool { return a.git.Peek() != nil && tt.HasExactText("时间线") })
+
+	// On a tall window, timeline defaults to a bounded height instead of consuming
+	// almost the entire sidebar height.
+	hdr, ok := tt.Find("时间线")
+	if !ok {
+		t.Fatal("timeline header not found")
+	}
+	if timelineH := 1200 - hdr.Y; timelineH > 400 {
+		t.Fatalf("default timeline height too tall on 1200px window: got %.1f (header Y=%.1f)", timelineH, hdr.Y)
+	}
+
+	// Dragging the changes/timeline divider updates height, survives switching
+	// sidebar views, and persists across restart.
+	divider, ok := tt.Find("分隔条")
+	if !ok {
+		t.Fatal("changes/timeline divider not found")
+	}
+	before := a.dock.gitTimelineHeight.Peek()
+	tt.Drag(divider.Center(), ui.Point{X: divider.Center().X, Y: divider.Center().Y - 80})
+	after := a.dock.gitTimelineHeight.Peek()
+	if after <= before+40 {
+		t.Fatalf("dragging divider up did not increase timeline height: before=%.1f after=%.1f", before, after)
+	}
+
+	// Switch away to Explorer and back: height must be preserved.
+	a.panel.Set(explorer)
+	tt.Frame()
+	a.panel.Set(source)
+	tt.Frame()
+	if got := a.dock.gitTimelineHeight.Peek(); got != after {
+		t.Fatalf("timeline height reset after panel switch: got %.1f want %.1f", got, after)
+	}
+
+	// Debounced persistence writes the resized height to workbench_layout.json.
+	tt.Advance(500 * time.Millisecond)
+	tt.Frame()
+	if done := a.dock.savePending; done != nil {
+		<-done
+	}
+	restarted := newConfiguredApp(root, store)
+	if got := restarted.dock.gitTimelineHeight.Peek(); got != after {
+		t.Fatalf("timeline height did not persist across restart: got %.1f want %.1f", got, after)
 	}
 }

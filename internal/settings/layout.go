@@ -8,13 +8,14 @@ import (
 
 // WorkbenchLayout stores the user's docked view placement across containers.
 type WorkbenchLayout struct {
-	Version      int                 `json:"version"`
-	Zones        map[string][]string `json:"zones,omitempty"`
-	ZoneModes    map[string]string   `json:"zoneModes,omitempty"`
-	BottomActive string              `json:"bottomActive,omitempty"`
-	RightActive  string              `json:"rightActive,omitempty"`
-	RightVisible bool                `json:"rightVisible,omitempty"`
-	RightWidth   float32             `json:"rightWidth,omitempty"`
+	Version           int                 `json:"version"`
+	Zones             map[string][]string `json:"zones,omitempty"`
+	ZoneModes         map[string]string   `json:"zoneModes,omitempty"`
+	BottomActive      string              `json:"bottomActive,omitempty"`
+	RightActive       string              `json:"rightActive,omitempty"`
+	RightVisible      bool                `json:"rightVisible,omitempty"`
+	RightWidth        float32             `json:"rightWidth,omitempty"`
+	GitTimelineHeight float32             `json:"gitTimelineHeight,omitempty"`
 }
 
 func (s Store) layoutPath() string {
