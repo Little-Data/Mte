@@ -62,6 +62,52 @@ func TestEditorScrollbarCaretVisibleWhenHoveringMinimap(t *testing.T) {
 	}
 }
 
+func TestMinimapSelectionHighlight(t *testing.T) {
+	a, tt, d := openStatusFile(t, "main.go", strings.Repeat("func example(arg int) { return arg + 1 }\n", 200))
+	tt.Resize(1050, 680)
+	tt.SetDark(true)
+	d.edit.SetScrollY(0)
+	d.edit.Select(0, 0)
+	tt.Frame()
+
+	view := a.activeEditor().Bounds()
+	minimapX := int(view.X + view.W + 24)
+	if minimapX >= 1050 {
+		t.Fatalf("no minimap area to the right of %v", view)
+	}
+	before := tt.Image()
+
+	// Select lines 20..40 and verify minimap rows in that band repaint with selection highlight.
+	snap := d.buffer.Snapshot()
+	d.edit.Select(snap.LineStart(20), snap.LineStart(40))
+	tt.Frame()
+	after := tt.Image()
+
+	changed := 0
+	for y := int(view.Y) + 60; y < int(view.Y)+130; y++ {
+		if before.RGBAAt(minimapX, y) != after.RGBAAt(minimapX, y) {
+			changed++
+		}
+	}
+	if changed < 20 {
+		t.Fatalf("expected minimap to highlight selected lines, only %d pixels changed", changed)
+	}
+
+	// Clearing the selection removes the minimap highlight.
+	d.edit.Select(0, 0)
+	tt.Frame()
+	cleared := tt.Image()
+	diffAfterClear := 0
+	for y := int(view.Y) + 60; y < int(view.Y)+130; y++ {
+		if before.RGBAAt(minimapX, y) != cleared.RGBAAt(minimapX, y) {
+			diffAfterClear++
+		}
+	}
+	if diffAfterClear != 0 {
+		t.Fatalf("expected clearing selection to restore minimap pixels, %d differed", diffAfterClear)
+	}
+}
+
 func TestEditorMinimap(t *testing.T) {
 	a, tt, d := openStatusFile(t, "main.go", strings.Repeat("func example() {}\n", 500))
 	for _, size := range []ui.Size{{Width: 1050, Height: 680}, {Width: 740, Height: 430}} {
