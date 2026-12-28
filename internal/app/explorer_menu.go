@@ -49,6 +49,7 @@ type treeActions struct {
 	chosen             *ui.Set[string]
 	files              func() map[string][]workspace.Entry
 	creating           *ui.Signal[*createDraft]
+	dropTarget         *ui.Signal[explorerDropHighlight]
 	created            string
 	pendingReveal      string
 	deleting           []workspace.Entry

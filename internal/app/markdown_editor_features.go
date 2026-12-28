@@ -501,9 +501,13 @@ func formatMarkdownFileSnippet(relPath string) string {
 	return fmt.Sprintf("[%s](%s)", filepath.Base(relPath), dest)
 }
 
-// explorerFileDrag carries workspace file paths dragged from the Explorer tree.
+// explorerFileDrag carries workspace entries dragged from the Explorer tree.
+// entries holds top-level dragged files and folders for Explorer moves/copies;
+// paths holds non-directory full paths for editor and Markdown drops.
 type explorerFileDrag struct {
-	paths []string
+	root    string
+	entries []workspace.Entry
+	paths   []string
 }
 
 func (a *app) bindEditorFileDrop(el ui.Element, g *editorGroup, d *document) {
@@ -570,7 +574,10 @@ func (a *app) bindEditorFileDrop(el ui.Element, g *editorGroup, d *document) {
 		}
 		updateCaretAt(at)
 	})
-	el.OnDropOperation(func(_ explorerFileDrag, _ transfer.Offer) transfer.Operation {
+	el.OnDropOperation(func(drag explorerFileDrag, _ transfer.Offer) transfer.Operation {
+		if len(drag.paths) == 0 {
+			return transfer.None
+		}
 		if explorerDragging {
 			updateExplorerHover(explorerAt)
 		}

@@ -166,7 +166,10 @@ type explorerFileDragState struct {
 
 func trackExplorerFileDrag(el ui.Element) *explorerFileDragState {
 	drag := &explorerFileDragState{}
-	el.OnDropOperation(func(_ explorerFileDrag, _ transfer.Offer) transfer.Operation {
+	el.OnDropOperation(func(v explorerFileDrag, _ transfer.Offer) transfer.Operation {
+		if len(v.paths) == 0 {
+			return transfer.None
+		}
 		return transfer.Move
 	})
 	el.OnDragMove(func(_ explorerFileDrag, at ui.Point) {

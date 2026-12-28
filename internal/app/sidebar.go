@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 
 	"mte/internal/loc"
@@ -85,6 +86,84 @@ func allParentsLoaded(expanded *ui.Set[string], reqDirs []string, path string) b
 	return true
 }
 
+func (t *treeActions) bindDropTarget(el ui.Element, target workspace.Entry, autoExpand bool) {
+	c := ui.Current()
+	dir := explorerDropTargetDir(target)
+	var (
+		hovering    bool
+		copying     bool
+		expandTimer *time.Timer
+	)
+	stopExpand := func() {
+		if expandTimer != nil {
+			expandTimer.Stop()
+			expandTimer = nil
+		}
+	}
+	clearHighlight := func() {
+		if t.dropTarget != nil && t.dropTarget.Peek().active && t.dropTarget.Peek().dir == dir {
+			t.dropTarget.Set(explorerDropHighlight{})
+		}
+	}
+	ui.OnCleanup(func() {
+		stopExpand()
+		if hovering {
+			hovering = false
+			clearHighlight()
+		}
+	})
+	el.OnDropOperation(func(drag explorerFileDrag, offer transfer.Offer) transfer.Operation {
+		nextCopy := offer.Suggested == transfer.Copy
+		if !canDropExplorerEntries(t.root, drag, dir, nextCopy) {
+			if hovering {
+				clearHighlight()
+			}
+			return transfer.None
+		}
+		copying = nextCopy
+		if hovering && t.dropTarget != nil {
+			t.dropTarget.Set(explorerDropHighlight{active: true, dir: dir, copying: copying})
+		}
+		if copying {
+			return transfer.Copy
+		}
+		return transfer.Move
+	})
+	el.OnDragOver(func(_ explorerFileDrag, over bool) {
+		hovering = over
+		if !over {
+			stopExpand()
+			clearHighlight()
+			return
+		}
+		if t.dropTarget != nil {
+			t.dropTarget.Set(explorerDropHighlight{active: true, dir: dir, copying: copying})
+		}
+		if autoExpand && target.Dir && target.Path != "" && !t.app.expanded.PeekHas(target.Path) {
+			stopExpand()
+			path := target.Path
+			root := t.root
+			expandTimer = time.AfterFunc(500*time.Millisecond, func() {
+				c.Post(func() {
+					if t.app.root.Peek() == root && t.dropTarget != nil &&
+						t.dropTarget.Peek().active && t.dropTarget.Peek().dir == path {
+						t.app.expanded.Add(path)
+					}
+				})
+			})
+		}
+	})
+	el.OnDrop(func(drag explorerFileDrag, _ ui.Point) {
+		hovering = false
+		stopExpand()
+		clearHighlight()
+		if !canDropExplorerEntries(t.root, drag, dir, copying) {
+			return
+		}
+		t.dropEntries(drag.entries, dir, copying)
+	})
+}
+
 func (t *treeActions) rootHeader(collapsed *ui.Signal[bool], menu func(*ui.Menu), els map[workbenchViewID]ui.Element) {
 	hovered := ui.NewSignal(false)
 	fullMenu := func(m *ui.Menu) {
@@ -92,9 +171,14 @@ func (t *treeActions) rootHeader(collapsed *ui.Signal[bool], menu func(*ui.Menu)
 		m.Separator()
 		t.app.viewMoveMenu(m, viewExplorer)
 	}
-	row := ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(26), t.app.themeStyle(tpHoverBG)).
+	isRootDrop := func() bool {
+		return t.dropTarget != nil && t.dropTarget.Get().active && t.dropTarget.Get().dir == ""
+	}
+	row := ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(26), t.app.themeStyle(tpHoverBG),
+		s.When(isRootDrop, s.Background(blue.Alpha(0.24)))).
 		OnHover(hovered.Set).ContextMenu(fullMenu)
 	t.app.attachViewDrag(row, viewExplorer)
+	t.bindDropTarget(row, workspace.Entry{Dir: true}, false)
 	if els != nil {
 		els[viewExplorer] = row
 		ui.OnCleanup(func() { delete(els, viewExplorer) })
@@ -132,7 +216,8 @@ func (a *app) fileTreeIn(root string, showHeader bool, els map[workbenchViewID]u
 	chosen := ui.NewSet[string]()
 	actions := &treeActions{
 		app: a, root: root, selected: selected, chosen: chosen, renaming: ui.NewSignal(""),
-		creating: ui.NewSignal[*createDraft](nil),
+		creating:   ui.NewSignal[*createDraft](nil),
+		dropTarget: ui.NewSignal(explorerDropHighlight{}),
 	}
 	rootMenu := actions.menu(workspace.Entry{Dir: true})
 	if showHeader {
@@ -334,6 +419,10 @@ func (a *app) fileTreeIn(root string, showHeader bool, els map[workbenchViewID]u
 		return explorerGitIndex(root, a.scm.repo.Get(), a.git.Get(), a.prefs.exclusions.Get())
 	}, nil)
 	rowMenu := false
+	isRootDrop := func() bool {
+		h := actions.dropTarget.Get()
+		return h.active && h.dir == ""
+	}
 	tree := ui.Tree(func() []workspace.Entry { return rows("") }, func(e workspace.Entry) string { return e.Path }, children,
 		func(e workspace.Entry, r ui.TreeRow) {
 			rowLabel := filepath.Base(e.Path)
@@ -342,10 +431,20 @@ func (a *app) fileTreeIn(root string, showHeader bool, els map[workbenchViewID]u
 				rowLabel = createLabel(e.Dir)
 				rowStyle = a.bg(tpHover)
 			}
+			isDropDir := func() bool {
+				h := actions.dropTarget.Get()
+				return e.Path != "" && h.active && h.dir == e.Path
+			}
+			isInDropDir := func() bool {
+				h := actions.dropTarget.Get()
+				return e.Path != "" && h.active && h.dir != "" && entryParentDir(e.Path) == h.dir
+			}
 			// Label each row directly instead of using Tree.RowLabel, whose
 			// built-in type-ahead intercepts typing keys from inline inputs.
 			// The input's own text menu must not focus the tree and submit the draft.
-			r.Element().Label(rowLabel).Style(rowStyle).OnMenuPress(func(ui.Point) {
+			r.Element().Label(rowLabel).Style(rowStyle,
+				s.When(isInDropDir, s.Background(blue.Alpha(0.12))),
+				s.When(isDropDir, s.Background(blue.Alpha(0.26)))).OnMenuPress(func(ui.Point) {
 				rowMenu = true
 				if !chosen.PeekHas(e.Path) {
 					actions.selectOnly(e.Path)
@@ -357,6 +456,7 @@ func (a *app) fileTreeIn(root string, showHeader bool, els map[workbenchViewID]u
 				actions.createInput(lookup)
 				return
 			}
+			actions.bindDropTarget(r.Element(), e, e.Dir)
 			status := func() explorerGitStatus {
 				g := gitMarks.Get()[e]
 				g.ignored = ignored.Get()[e.Path]
@@ -387,8 +487,9 @@ func (a *app) fileTreeIn(root string, showHeader bool, els map[workbenchViewID]u
 			actions.name(e, r, status)
 		}).Expanded(a.expanded).Select(selected).SelectMany(chosen).Indent(14).RowHeight(24).
 		RowStyle(s.Of(s.Radius(0), s.Padding(0, 8), s.Gap(5))).
-		Label(loc.FilesTree()).Style(fill, s.Padding(0))
-	draggedFilePaths := func(indices []int) []string {
+		Label(loc.FilesTree()).Style(fill, s.Padding(0), s.When(isRootDrop, s.Background(blue.Alpha(0.08))))
+	actions.bindDropTarget(tree.Element, workspace.Entry{Dir: true}, false)
+	draggedEntries := func(indices []int) []workspace.Entry {
 		if len(indices) == 0 {
 			return nil
 		}
@@ -406,31 +507,37 @@ func (a *app) fileTreeIn(root string, showHeader bool, els map[workbenchViewID]u
 			walk(rows(""))
 			return 0
 		})
-		paths := make([]string, 0, len(indices))
+		entries := make([]workspace.Entry, 0, len(indices))
 		for _, idx := range indices {
 			if idx < 0 || idx >= len(visible) {
 				continue
 			}
 			e := visible[idx]
-			if e.Path == "" || e.Dir {
+			if e.Path == "" {
 				continue
 			}
-			paths = append(paths, filepath.Join(root, e.Path))
+			entries = append(entries, e)
 		}
-		return paths
+		return topLevelEntries(entries)
 	}
 	tree.DragRows(func(indices []int) any {
-		paths := draggedFilePaths(indices)
-		if len(paths) == 0 {
+		entries := draggedEntries(indices)
+		if len(entries) == 0 {
 			return nil
 		}
-		return explorerFileDrag{paths: paths}
+		paths := make([]string, 0, len(entries))
+		for _, e := range entries {
+			if !e.Dir {
+				paths = append(paths, filepath.Join(root, e.Path))
+			}
+		}
+		return explorerFileDrag{root: root, entries: entries, paths: paths}
 	}).DragLabel(func(indices []int) string {
-		paths := draggedFilePaths(indices)
-		if len(paths) == 0 {
+		entries := draggedEntries(indices)
+		if len(entries) == 0 {
 			return ""
 		}
-		return filepath.Base(paths[0])
+		return filepath.Base(entries[0].Path)
 	})
 	tree.SelectionColor(s.Transparent).SelectionTextColor(ink)
 	// Scrollbars(false) would cancel a thumb drag that crosses the divider.

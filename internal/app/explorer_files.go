@@ -47,6 +47,83 @@ func (t *treeActions) rename(e workspace.Entry, name string) {
 	})
 }
 
+type explorerDropHighlight struct {
+	active  bool
+	dir     string
+	copying bool
+}
+
+func entryParentDir(relPath string) string {
+	if relPath == "" {
+		return ""
+	}
+	dir := filepath.Dir(relPath)
+	if dir == "." {
+		return ""
+	}
+	return dir
+}
+
+func explorerDropTargetDir(e workspace.Entry) string {
+	if e.Dir {
+		return e.Path
+	}
+	return entryParentDir(e.Path)
+}
+
+// canDropExplorerEntries reports whether drag can be moved (or copied when
+// copying is true) into targetDir ("" for the workspace root).
+func canDropExplorerEntries(root string, drag explorerFileDrag, targetDir string, copying bool) bool {
+	if root == "" || drag.root != root || len(drag.entries) == 0 {
+		return false
+	}
+	hasMovable := false
+	for _, e := range drag.entries {
+		if e.Path == "" {
+			continue
+		}
+		if e.Dir && targetDir != "" && pathInside(targetDir, e.Path) {
+			return false
+		}
+		if copying || entryParentDir(e.Path) != targetDir {
+			hasMovable = true
+		}
+	}
+	return hasMovable
+}
+
+func (t *treeActions) dropEntries(entries []workspace.Entry, dir string, copying bool) {
+	items := topLevelEntries(entries)
+	if len(items) == 0 {
+		return
+	}
+	move := !copying
+	if move {
+		filtered := make([]workspace.Entry, 0, len(items))
+		for _, e := range items {
+			if e.Dir && dir != "" && pathInside(dir, e.Path) {
+				return
+			}
+			if entryParentDir(e.Path) != dir {
+				filtered = append(filtered, e)
+			}
+		}
+		items = filtered
+		if len(items) == 0 {
+			return
+		}
+	} else {
+		for _, e := range items {
+			if e.Dir && dir != "" && pathInside(dir, e.Path) {
+				return
+			}
+		}
+	}
+	t.changeBatch(items, move, func(e workspace.Entry) (string, error) {
+		return workspace.Paste(t.root, e, dir, move)
+	})
+}
+
 func (t *treeActions) paste(target workspace.Entry) {
 	clip := t.clipboard()
 	if len(clip.entries) == 0 {
