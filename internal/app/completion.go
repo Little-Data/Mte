@@ -86,7 +86,7 @@ func (a *app) bindEditingAssist(d *document) {
 			user:     p.layers[userScope].Get()[snippetTemplates], workspace: p.layers[workspaceScope].Get()[snippetTemplates],
 		}
 	}, func(o, _ options) {
-		st.OnDefinition, st.OnCompletion, st.OnHover = nil, nil, nil
+		st.OnDefinition, st.LinkAt, st.OnCompletion, st.OnHover = nil, nil, nil, nil
 		st.NoPointerHover = !o.hover
 		if d.gitEdit == nil || !d.gitEdit.lineMarkers {
 			if o.lspMenu {
@@ -112,7 +112,21 @@ func (a *app) bindEditingAssist(d *document) {
 				}
 			}
 		}
-		if o.lspDef || o.symbols {
+		if isMarkdownLanguage(o.language) {
+			st.LinkAt = func(offset int) (int, int, bool) {
+				start, end, _, ok := markdownLinkAt(d.buffer.Snapshot(), offset)
+				return start, end, ok
+			}
+			st.OnDefinition = func(offset int) {
+				if _, _, dest, ok := markdownLinkAt(d.buffer.Snapshot(), offset); ok {
+					a.openMarkdownEditorLink(d, dest)
+					return
+				}
+				if o.lspDef || o.symbols {
+					a.goToLSPDefinition(d, offset, o.symbols)
+				}
+			}
+		} else if o.lspDef || o.symbols {
 			st.OnDefinition = func(offset int) { a.goToLSPDefinition(d, offset, o.symbols) }
 		}
 		if o.lspComp || o.words || o.keywords || o.snippets {
