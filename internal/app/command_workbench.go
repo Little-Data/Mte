@@ -121,7 +121,7 @@ func (a *app) fileAndNavigationCommands(cmds *commandList, d *document) {
 type desktopActionState struct {
 	merging bool
 	navActions
-	auto, hasTab, pinned, save, saveAs, saveAll, others, right bool
+	auto, hasTab, hasFolder, pinned, save, saveAs, saveAll, others, right bool
 }
 
 func (a *app) desktopActions() desktopActionState {
@@ -129,7 +129,7 @@ func (a *app) desktopActions() desktopActionState {
 	return desktopActionState{
 		merging:    a.currentView().merge != nil,
 		navActions: a.nav.actions(), auto: a.prefs.get(autoSave, workspaceScope) != "off",
-		hasTab: d != nil, pinned: d.isPinned(),
+		hasTab: d != nil, hasFolder: a.root.Get() != "", pinned: d.isPinned(),
 		save: d.canSave(), saveAs: d.canSaveAs(), saveAll: a.canSaveAll(),
 		others: d != nil && a.canCloseOthers(d), right: d != nil && a.canCloseRight(d),
 	}
@@ -145,6 +145,8 @@ func (s desktopActionState) disabled(id string) bool {
 		return !s.saveAll
 	case "workbench.pin":
 		return !s.hasTab
+	case "workbench.closeFolder":
+		return !s.hasFolder
 	case "workbench.closeOthers":
 		return !s.others
 	case "workbench.closeRight":

@@ -247,6 +247,8 @@ func preferenceSearchIndex(def preference) string {
 		terms = append(terms, "diff editor hide unchanged regions collapse fold git 差异 折叠 未更改 未修改 隐藏")
 	case filesExclude:
 		terms = append(terms, "忽略目录 排除 文件 文件夹 ignore glob")
+	case editorAssociations:
+		terms = append(terms, "open with default editor associations 打开方式 默认编辑器 关联")
 	case explorerAutoReveal:
 		terms = append(terms, "explorer auto reveal scroll active file follow 资源管理器 自动滚动 自动定位 自动显示 定位 跟随 展开 选中文件")
 	case gitIntegratedAskPass:
@@ -455,7 +457,7 @@ func (a *app) preferenceRow(scope int, def preference, showBreadcrumb bool) {
 			ui.Box().Style(flex)
 			if scope == userScope && !isUserOnlyPreference(def.key) {
 				note := loc.WorkspaceOverride()
-				if def.key == filesExclude || def.key == localHistoryExclude || def.key == lspServers || def.key == formatPrefCommands || def.key == formatPrefOnSaveExclude {
+				if def.key == filesExclude || def.key == localHistoryExclude || def.key == lspServers || def.key == formatPrefCommands || def.key == formatPrefOnSaveExclude || def.key == editorAssociations {
 					note = loc.ExcludeWorkspaceOverrides()
 				}
 				ui.Text(note).Style(single, s.FontSize(11), s.TextColor(pickMuted)).Hidden(func() bool { return p.layers[workspaceScope].Get()[def.key] == "" })
@@ -492,6 +494,11 @@ func (a *app) preferenceRow(scope int, def preference, showBreadcrumb bool) {
 		if def.key == formatPrefCommands {
 			ui.Text(def.description()).Style(s.LineHeight(1.45), s.TextColor(settingsDescription))
 			a.formatToolsEditor(scope)
+			return
+		}
+		if def.key == editorAssociations {
+			ui.Text(def.description()).Style(s.LineHeight(1.45), s.TextColor(settingsDescription))
+			a.editorAssociationsEditor(scope)
 			return
 		}
 		// A change or reset remounts only the affected control.

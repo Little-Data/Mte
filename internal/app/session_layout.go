@@ -1,6 +1,8 @@
 package app
 
 import (
+	"context"
+
 	"github.com/egoist/mygo/ui"
 
 	"mte/internal/textfile"
@@ -15,7 +17,11 @@ func (a *app) captureSession(discard bool) *workspaceSession {
 		}
 	}
 	s := &workspaceSession{Version: 1, Root: a.root.Peek()}
-	ids := map[string]int{}
+	type fileKey struct {
+		path     string
+		editorID string
+	}
+	ids := map[fileKey]int{}
 	var capture func(*editorLayout) *sessionLayout
 	capture = func(l *editorLayout) *sessionLayout {
 		g := l.group
@@ -38,16 +44,22 @@ func (a *app) captureSession(discard bool) *workspaceSession {
 				out.Tabs = append(out.Tabs, sessionTab{File: -1, PanelView: string(d.panelView), Pinned: d.isPinned()})
 				continue
 			}
-			// Git diffs represent temporary revisions, not editable files.
-			if d.diff != nil || d.isGitPreview() || discard && d.isUntitled() {
+			// Git diffs and transient binary notices are not persisted as editable files.
+			if d.diff != nil || d.isGitPreview() || d.binaryNotice != nil || d.forcedBinary || discard && d.isUntitled() {
 				continue
 			}
-			id, ok := ids[d.path]
+			key := fileKey{path: d.path}
+			if d.edit == nil {
+				key.editorID = string(d.peekKind())
+			}
+			id, ok := ids[key]
 			if !ok {
 				id = len(s.Files)
-				ids[d.path] = id
+				ids[key] = id
 				f := sessionFile{Path: d.path, Image: d.image != nil, Untitled: d.isUntitled()}
-				if d.edit != nil {
+				if d.edit == nil {
+					f.EditorID = string(d.peekKind())
+				} else {
 					f.Encoding = d.encoding.Peek()
 					f.Ending = d.ending.Peek()
 					if lang := d.language.Peek(); lang != nil {
@@ -61,9 +73,10 @@ func (a *app) captureSession(discard bool) *workspaceSession {
 				}
 				s.Files = append(s.Files, f)
 			}
-			tab := sessionTab{File: id, Pinned: d.isPinned(), Preview: d.preview.Peek()}
+			kind := d.peekKind()
+			tab := sessionTab{File: id, EditorID: string(kind), Pinned: d.isPinned(), Preview: d.preview.Peek()}
 			if d.edit != nil {
-				tab.Rendered = d.rendered.Peek()
+				tab.Rendered = isPreviewEditorKind(kind)
 				tab.Selections = d.edit.Selections()
 				tab.ScrollX, tab.ScrollY = d.edit.ScrollX(), d.edit.ScrollY()
 			}
@@ -88,9 +101,13 @@ func (a *app) loadSessionFiles(s *workspaceSession) ([]*document, int) {
 	missing := 0
 	for i, f := range s.Files {
 		switch {
+		case f.EditorID != "":
+			if doc, err := a.editorRegistry().loadFile(context.Background(), a, editorID(f.EditorID), fileLoadRequest{path: f.Path}); err == nil && doc != nil {
+				docs[i] = doc
+			}
 		case f.Image:
-			if img, err := readImage(f.Path); err == nil {
-				docs[i] = &document{path: f.Path, image: img}
+			if doc, err := a.editorRegistry().loadFile(context.Background(), a, editorImagePreview, fileLoadRequest{path: f.Path}); err == nil && doc != nil {
+				docs[i] = doc
 			}
 		case f.Untitled:
 			text := ""
@@ -174,7 +191,18 @@ func (a *app) restoreTabs(s *workspaceSession, docs []*document) {
 			d.pinned = ui.NewSignal(tab.Pinned)
 			d.preview = ui.NewSignal(tab.Preview && !tab.Pinned && f.Draft == nil)
 			if d.edit != nil {
-				d.rendered.Set(tab.Rendered)
+				kind := editorID(tab.EditorID)
+				if kind == "" {
+					if tab.Rendered {
+						kind = a.editorRegistry().defaultPreviewKind(d.path)
+					} else {
+						kind = editorText
+					}
+				}
+				if !a.editorRegistry().isTextBacked(kind, d.path) {
+					kind = editorText
+				}
+				d.setEditorKind(kind)
 				d.edit.SetSelections(tab.Selections...)
 				d.edit.SetScrollY(tab.ScrollY)
 				d.edit.SetScrollX(tab.ScrollX)
@@ -188,6 +216,7 @@ func (a *app) restoreTabs(s *workspaceSession, docs []*document) {
 			return nil
 		}
 		g := newEditorGroup(tabs)
+		g.editors = a.editorRegistry()
 		g.index.Set(at)
 		if l.Active {
 			active = g

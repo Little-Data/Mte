@@ -150,8 +150,8 @@ func detectLegacyEncoding(raw []byte) (string, Encoding, error) {
 		if err == nil {
 			return text, true, nil
 		}
-		if errors.Is(err, errNotText) {
-			return "", false, errNotText
+		if errors.Is(err, ErrBinary) {
+			return "", false, ErrBinary
 		}
 		return "", false, nil
 	}

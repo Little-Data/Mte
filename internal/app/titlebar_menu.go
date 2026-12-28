@@ -238,6 +238,7 @@ func (a *app) buildFileMenu(m *ui.Menu) {
 	item(loc.CloseOthers(), "workbench.closeOthers")
 	item(loc.CloseRight(), "workbench.closeRight")
 	item(loc.ReopenClosed(), "workbench.reopenClosed")
+	item(loc.CloseFolder(), "workbench.closeFolder")
 	item(loc.CmdCloseWindow(), "workbench.closeWindow")
 	m.Separator()
 	exit := m.Item(loc.Exit()).OnClick(a.quit)

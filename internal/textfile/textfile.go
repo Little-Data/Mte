@@ -30,7 +30,7 @@ const (
 var (
 	ErrChanged  = loc.Error(loc.FilesChangedOnDisk)
 	errTooLarge = loc.Error(loc.FilesTooLarge)
-	errNotText  = loc.Error(loc.FilesBinary)
+	ErrBinary   = loc.Error(loc.FilesBinary)
 )
 
 type File struct {
@@ -249,6 +249,63 @@ func hasAlignedUTF16NUL(chunk []byte, odd *bool, prev *byte) bool {
 	return false
 }
 
+// OpenForced reads a regular file as lossy UTF-8 text (up to 16 MiB),
+// replacing NUL bytes and invalid UTF-8 sequences with U+FFFD so binary files
+// can be inspected in the text editor when the user explicitly opts in.
+func OpenForced(path string, enc Encoding) (string, *File, error) {
+	const maxForcedBytes = 16 << 20
+	raw, err := ReadBoundedBytes(path, maxForcedBytes)
+	if err != nil {
+		return "", nil, err
+	}
+	if enc == "" {
+		enc = detect(raw)
+	}
+	if _, ok := formats[enc]; !ok {
+		enc = UTF8
+	}
+	sum := sha256.Sum256(raw)
+	f := &File{path: path, sum: sum, size: int64(len(raw))}
+	f.enc.Store(&enc)
+
+	data := raw
+	if format := formats[enc]; format.prefix != "" {
+		data = bytes.TrimPrefix(data, []byte(format.prefix))
+	}
+	var decoded string
+	if format := formats[enc]; format.codec != nil {
+		if out, decErr := format.codec.NewDecoder().Bytes(data); decErr == nil {
+			decoded = sanitizeForcedText(out)
+		} else {
+			decoded = sanitizeForcedText(data)
+		}
+	} else {
+		decoded = sanitizeForcedText(data)
+	}
+	return decoded, f, nil
+}
+
+func sanitizeForcedText(data []byte) string {
+	var b strings.Builder
+	b.Grow(len(data))
+	for len(data) > 0 {
+		if data[0] == 0 {
+			b.WriteRune(utf8.RuneError)
+			data = data[1:]
+			continue
+		}
+		r, w := utf8.DecodeRune(data)
+		if r == utf8.RuneError && w == 1 {
+			b.WriteRune(utf8.RuneError)
+			data = data[1:]
+			continue
+		}
+		b.WriteRune(r)
+		data = data[w:]
+	}
+	return b.String()
+}
+
 func Open(path string) (string, *File, error) {
 	return OpenAs(path, "")
 }
@@ -405,7 +462,7 @@ func OpenPreferred(path string, enc, preferred Encoding) (string, *File, error) 
 					}
 				}
 				if bytes.IndexByte(data, 0) >= 0 {
-					return "", nil, errNotText
+					return "", nil, ErrBinary
 				}
 				if pendLen > 0 {
 					take := min(len(data), utf8.UTFMax-pendLen)
@@ -503,7 +560,7 @@ func OpenPreferred(path string, enc, preferred Encoding) (string, *File, error) 
 						chunk := chunkBuf[:n]
 						if len(chunk) > 0 {
 							if bytes.IndexByte(chunk, 0) >= 0 {
-								return "", nil, errNotText
+								return "", nil, ErrBinary
 							}
 							if hasher != nil {
 								hasher.Write(chunk)
@@ -534,7 +591,7 @@ func OpenPreferred(path string, enc, preferred Encoding) (string, *File, error) 
 					chunk := chunkBuf[:n]
 					if len(chunk) > 0 {
 						if bytes.IndexByte(chunk, 0) >= 0 {
-							return "", nil, errNotText
+							return "", nil, ErrBinary
 						}
 						freshHash.Write(chunk)
 						freshTotal += int64(len(chunk))
@@ -610,10 +667,10 @@ func OpenPreferred(path string, enc, preferred Encoding) (string, *File, error) 
 			}
 			if isUTF16 {
 				if hasAlignedUTF16NUL(check, &utf16Odd, &utf16Prev) {
-					return "", nil, errNotText
+					return "", nil, ErrBinary
 				}
 			} else if bytes.IndexByte(check, 0) >= 0 {
-				return "", nil, errNotText
+				return "", nil, ErrBinary
 			}
 			if !grown {
 				grown = true

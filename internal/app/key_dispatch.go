@@ -28,6 +28,8 @@ func workbenchKeySpecs() []keySpec {
 	add(loc.File(), "workbench.openFile", loc.OpenFileMenu(), "open file", keyOf(ui.Cmd, ui.KeyO))
 	add(loc.File(), "workbench.openFolder", loc.OpenFolderMenu(), "open folder workspace", keyOf(ui.Cmd|ui.Shift, ui.KeyO))
 	add(loc.File(), "workbench.openFolderNewWindow", loc.OpenFolderNewWindow(), "open folder in new window 新窗口打开文件夹")
+	add(loc.File(), "workbench.closeFolder", loc.CloseFolder(), "close folder workspace 关闭文件夹 关闭工作区", hotkey{
+		first: ui.KeyShortcut{Mods: ui.Cmd, Key: ui.KeyK}, second: ui.KeyShortcut{Key: ui.KeyF}})
 	add(loc.File(), "workbench.openRecent", loc.OpenRecentMenu(), "open recent 打开最近")
 	add(loc.File(), "workbench.openRecentNewWindow", loc.OpenRecentNewWindow(), "open recent in new window 在新窗口中打开最近")
 	add(loc.Window(), "workbench.newWindow", loc.NewWindow(), "new window 新建窗口", keyOf(ui.Cmd|ui.Shift, ui.KeyN))
@@ -93,6 +95,8 @@ func (a *app) runWorkbench(id string) {
 		a.choosePath(true)
 	case "workbench.openFolderNewWindow":
 		a.chooseFolderNewWindow()
+	case "workbench.closeFolder":
+		a.closeFolder()
 	case "workbench.openRecent":
 		a.openRecentPicker(false)
 	case "workbench.openRecentNewWindow":

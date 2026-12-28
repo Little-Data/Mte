@@ -110,7 +110,7 @@ func (s Store) Load(root string) (Values, error) {
 		if key == ColorCustomizations || key == TokenColorCustomizations {
 			var obj map[string]any
 			if err := json.Unmarshal(data, &obj); err != nil || obj == nil {
-				return nil, errors.New(loc.SettingsObject())
+				continue
 			}
 			canonical, _ := json.Marshal(obj)
 			values[key] = string(canonical)
@@ -119,7 +119,7 @@ func (s Store) Load(root string) (Values, error) {
 		if key == LSPServers {
 			servers, err := ParseLSPServers(string(data))
 			if err != nil {
-				return nil, err
+				continue
 			}
 			if encoded := FormatLSPServers(servers); encoded != "" {
 				values[key] = encoded
@@ -129,7 +129,7 @@ func (s Store) Load(root string) (Values, error) {
 		if key == FormatOnSaveExclude {
 			excludes, err := ParseFormatOnSaveExclude(string(data))
 			if err != nil {
-				return nil, err
+				continue
 			}
 			if encoded := FormatFormatOnSaveExclude(excludes); encoded != "" {
 				values[key] = encoded
@@ -139,7 +139,7 @@ func (s Store) Load(root string) (Values, error) {
 		if key == FormatCommands {
 			cmds, err := ParseFormatCommands(string(data))
 			if err != nil {
-				return nil, err
+				continue
 			}
 			if encoded := FormatFormatCommands(cmds); encoded != "" {
 				values[key] = encoded
@@ -156,16 +156,28 @@ func (s Store) Load(root string) (Values, error) {
 		if key == FilesExclude || key == HistoryExclude {
 			rules, err := ParseExclusions(string(data))
 			if err != nil {
-				return nil, err
+				continue
 			}
 			canonical, _ := json.Marshal(rules)
 			values[key] = string(canonical)
 			continue
 		}
-		// Decoding into string directly would silently treat JSON null as "".
+		if key == EditorAssociations {
+			rules, err := ParseEditorAssociations(string(data))
+			if err != nil {
+				continue
+			}
+			if encoded := FormatEditorAssociations(rules); encoded != "" {
+				values[key] = encoded
+			}
+			continue
+		}
+		// Ignore entries whose JSON value is not a string (e.g. null, numbers,
+		// or legacy nested objects) so they fall back to defaults and get
+		// overwritten cleanly on the next save.
 		var value *string
 		if err := json.Unmarshal(data, &value); err != nil || value == nil {
-			return nil, errors.New(loc.SettingsString(strconv.Quote(key)))
+			continue
 		}
 		values[key] = *value
 	}
@@ -219,6 +231,14 @@ func (s Store) Save(root string, values Values) error {
 				return err
 			}
 			object[k] = rules
+		case EditorAssociations:
+			rules, err := ParseEditorAssociations(v)
+			if err != nil {
+				return err
+			}
+			if len(rules) > 0 {
+				object[k] = rules
+			}
 		case Snippets, ColorCustomizations, TokenColorCustomizations:
 			object[k] = json.RawMessage(v)
 		case LSPServers:

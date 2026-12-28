@@ -159,9 +159,55 @@ func viewEditorDropAt(r ui.Rect, at ui.Point, docs []*document, id workbenchView
 	}
 }
 
+type explorerFileDragState struct {
+	active bool
+	at     ui.Point
+}
+
+func trackExplorerFileDrag(el ui.Element) *explorerFileDragState {
+	drag := &explorerFileDragState{}
+	el.OnDropOperation(func(v explorerFileDrag, _ transfer.Offer) transfer.Operation {
+		if len(v.paths) == 0 {
+			return transfer.None
+		}
+		return transfer.Move
+	})
+	el.OnDragMove(func(_ explorerFileDrag, at ui.Point) {
+		drag.active, drag.at = true, at
+		el.Repaint()
+	})
+	el.OnDragOver(func(_ explorerFileDrag, over bool) {
+		if !over {
+			drag.active = false
+			el.Repaint()
+		}
+	})
+	return drag
+}
+
+func explorerDropAt(r ui.Rect, at ui.Point) editorDrop {
+	if !r.Contains(at) {
+		return dropNone
+	}
+	x, y := at.X-r.X, at.Y-r.Y
+	switch {
+	case x > r.W/10 && x < r.W*9/10 && y > r.H/10 && y < r.H*9/10:
+		return dropCenter
+	case x < r.W/3:
+		return dropLeft
+	case x > r.W*2/3:
+		return dropRight
+	case y < r.H/2:
+		return dropTop
+	default:
+		return dropBottom
+	}
+}
+
 func (a *app) editorDropTarget(body ui.Element, g *editorGroup) {
 	drag := trackTabDrag(body, nil)
 	vdrag := trackViewDrag(body)
+	fdrag := trackExplorerFileDrag(body)
 	hit := func(d *document, at ui.Point) editorDrop {
 		return editorDropAt(body.Bounds(), at, g.tabs.Peek(), d, drag.copying)
 	}
@@ -186,6 +232,12 @@ func (a *app) editorDropTarget(body ui.Element, g *editorGroup) {
 				area := side.preview(r)
 				p.Fill(area, blue.Alpha(0.2), 0)
 			}
+			return
+		}
+		if fdrag.active {
+			if side := explorerDropAt(r, fdrag.at); side != dropNone {
+				p.Fill(side.preview(r), blue.Alpha(0.2), 0)
+			}
 		}
 	})
 	body.OnDrop(func(d *document, at ui.Point) {
@@ -202,16 +254,29 @@ func (a *app) editorDropTarget(body ui.Element, g *editorGroup) {
 			a.moveViewToEditor(id, g, side, -1)
 		}
 	})
+	body.OnDrop(func(drag explorerFileDrag, at ui.Point) {
+		if len(drag.paths) == 0 {
+			return
+		}
+		if side := explorerDropAt(body.Bounds(), at); side != dropNone {
+			a.openFilesInGroup(g, side, drag.paths)
+		}
+	})
 }
 
 func (a *app) welcomeDropTarget(page ui.Element) {
 	vdrag := trackViewDrag(page)
+	fdrag := trackExplorerFileDrag(page)
 	page.DrawOver(func(p *ui.Painter, r ui.Rect) {
 		if vdrag.view != "" {
 			if zone, area := a.outerDockEdgeAt(vdrag.at); zone != "" {
 				p.Fill(area, blue.Alpha(0.22), 0)
 				return
 			}
+			p.Fill(r, blue.Alpha(0.16), 0)
+			return
+		}
+		if fdrag.active {
 			p.Fill(r, blue.Alpha(0.16), 0)
 		}
 	})
@@ -221,6 +286,12 @@ func (a *app) welcomeDropTarget(page ui.Element) {
 			return
 		}
 		a.moveViewToEditor(id, a.tabs.active.Peek(), dropCenter, -1)
+	})
+	page.OnDrop(func(drag explorerFileDrag, _ ui.Point) {
+		if len(drag.paths) == 0 {
+			return
+		}
+		a.openFilesInGroup(a.tabs.active.Peek(), dropCenter, drag.paths)
 	})
 }
 

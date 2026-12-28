@@ -15,6 +15,10 @@ import (
 )
 
 func formatSize(n int) string {
+	return formatSize64(int64(n))
+}
+
+func formatSize64(n int64) string {
 	switch {
 	case n < 1<<10:
 		return fmt.Sprintf("%d B", n)

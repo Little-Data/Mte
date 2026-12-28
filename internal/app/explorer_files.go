@@ -47,6 +47,83 @@ func (t *treeActions) rename(e workspace.Entry, name string) {
 	})
 }
 
+type explorerDropHighlight struct {
+	active  bool
+	dir     string
+	copying bool
+}
+
+func entryParentDir(relPath string) string {
+	if relPath == "" {
+		return ""
+	}
+	dir := filepath.Dir(relPath)
+	if dir == "." {
+		return ""
+	}
+	return dir
+}
+
+func explorerDropTargetDir(e workspace.Entry) string {
+	if e.Dir {
+		return e.Path
+	}
+	return entryParentDir(e.Path)
+}
+
+// canDropExplorerEntries reports whether drag can be moved (or copied when
+// copying is true) into targetDir ("" for the workspace root).
+func canDropExplorerEntries(root string, drag explorerFileDrag, targetDir string, copying bool) bool {
+	if root == "" || drag.root != root || len(drag.entries) == 0 {
+		return false
+	}
+	hasMovable := false
+	for _, e := range drag.entries {
+		if e.Path == "" {
+			continue
+		}
+		if e.Dir && targetDir != "" && pathInside(targetDir, e.Path) {
+			return false
+		}
+		if copying || entryParentDir(e.Path) != targetDir {
+			hasMovable = true
+		}
+	}
+	return hasMovable
+}
+
+func (t *treeActions) dropEntries(entries []workspace.Entry, dir string, copying bool) {
+	items := topLevelEntries(entries)
+	if len(items) == 0 {
+		return
+	}
+	move := !copying
+	if move {
+		filtered := make([]workspace.Entry, 0, len(items))
+		for _, e := range items {
+			if e.Dir && dir != "" && pathInside(dir, e.Path) {
+				return
+			}
+			if entryParentDir(e.Path) != dir {
+				filtered = append(filtered, e)
+			}
+		}
+		items = filtered
+		if len(items) == 0 {
+			return
+		}
+	} else {
+		for _, e := range items {
+			if e.Dir && dir != "" && pathInside(dir, e.Path) {
+				return
+			}
+		}
+	}
+	t.changeBatch(items, move, func(e workspace.Entry) (string, error) {
+		return workspace.Paste(t.root, e, dir, move)
+	})
+}
+
 func (t *treeActions) paste(target workspace.Entry) {
 	clip := t.clipboard()
 	if len(clip.entries) == 0 {
@@ -353,9 +430,10 @@ func (t *treeActions) relocate(from, to string, dirty map[*textModel]fileRevisio
 				if i < current {
 					index--
 				}
+				d.releaseResources()
 				continue
 			}
-			tabs = append(tabs, d.moved(to+strings.TrimPrefix(d.path, from), a.registry()))
+			tabs = append(tabs, d.moved(to+strings.TrimPrefix(d.path, from), a.registry(), a.editorRegistry()))
 		}
 		g.tabs.Set(tabs)
 		g.index.Set(max(0, min(index, len(tabs)-1)))
@@ -373,17 +451,25 @@ func (t *treeActions) relocate(from, to string, dirty map[*textModel]fileRevisio
 	}
 }
 
-func (d *document) moved(path string, langs *languages.Registry) *document {
+func (d *document) moved(path string, langs *languages.Registry, editors *editorRegistry) *document {
 	moved := *d
 	moved.gitEdit = nil
 	moved.blame = ui.NewSignal[*gitBlameData](nil)
 	moved.blameOwner = nil
 	moved.merge = ui.NewSignal[*mergeEditor](nil)
 	moved.path = path
-	if moved.image != nil {
+	if moved.video != nil {
+		moved.video.close()
+		v := newVideoPreview(path, moved.video.size)
+		moved.video = v
+		moved.custom = v
+	}
+	if moved.edit == nil {
 		return &moved
 	}
-	if !isMarkdown(path) && !isSVG(path) {
+	kind := d.peekKind()
+	if isPreviewEditorKind(kind) && !editors.matchesPath(kind, path) {
+		moved.editorKind = ui.NewSignal(editorText)
 		moved.rendered = ui.NewSignal(false)
 	}
 	moved.file.Relocate(path)

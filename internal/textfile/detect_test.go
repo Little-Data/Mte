@@ -224,8 +224,8 @@ func TestAutoDetectLargeFilesAndLateNonASCII(t *testing.T) {
 		t.Fatal(err)
 	}
 	big5Chunk = append(big5Chunk, 0)
-	if _, _, err := Open(sample(t, string(big5Chunk))); !errors.Is(err, errNotText) {
-		t.Fatalf("legacy file with later NUL: got %v, want errNotText", err)
+	if _, _, err := Open(sample(t, string(big5Chunk))); !errors.Is(err, ErrBinary) {
+		t.Fatalf("legacy file with later NUL: got %v, want ErrBinary", err)
 	}
 }
 

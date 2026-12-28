@@ -63,6 +63,9 @@ func (a *app) tabMenu(d *document) func(*ui.Menu) {
 			label = loc.UnpinTab()
 		}
 		a.scopedMenuItem(m, label, "workbench.pin").OnClick(func() { a.togglePin(d) })
+		if a.canReopenEditorWith(d) {
+			m.Item(loc.ReopenEditorWith()).OnClick(func() { a.pickEditorForTab(d) })
+		}
 		if d.panelView != "" {
 			m.Separator()
 			a.viewMoveMenu(m, d.panelView)
@@ -151,6 +154,7 @@ func (a *app) closeViews(docs []*document) {
 				}
 				a.rememberClosed(g, i, d)
 				g.remove(i)
+				d.releaseResources()
 				a.tabs.closeEmpty(g)
 				if a.manager != nil {
 					a.manager.wait.onDocClosed(a, d)

@@ -182,3 +182,86 @@ func TestExplorerGitIndex(t *testing.T) {
 		t.Fatal("an external worktree decorated this workspace")
 	}
 }
+
+func TestEditorTabGitDecorations(t *testing.T) {
+	root, git := gitWorkspace(t)
+	write(t, root, "edited.go", "package main\n")
+	git("add", "edited.go")
+	git("commit", "-m", "add edited")
+	write(t, root, "edited.go", "package main\n// changed\n")
+	write(t, root, "added.go", "package main\n")
+
+	a, tt := testApp(t, root)
+	until(t, tt, func() bool {
+		return a.git.Peek() != nil && tt.HasExactText("edited.go") && tt.HasExactText("added.go")
+	})
+
+	// Open both files so both remain open in the tab bar.
+	click(t, tt, "edited.go")
+	until(t, tt, func() bool { return a.current() != nil && a.current().title() == "edited.go" })
+	a.current().preview.Set(false)
+
+	click(t, tt, "added.go")
+	until(t, tt, func() bool { return a.current() != nil && a.current().title() == "added.go" })
+	tt.Frame()
+
+	// Verify tabGitMark resolves the matching badges for both open tabs.
+	var editedDoc, addedDoc *document
+	for _, d := range a.tabs.Peek() {
+		switch d.title() {
+		case "edited.go":
+			editedDoc = d
+		case "added.go":
+			addedDoc = d
+		}
+	}
+	if editedDoc == nil || addedDoc == nil {
+		t.Fatalf("expected both edited.go and added.go open, got %d tabs", len(a.tabs.Peek()))
+	}
+	if m := a.tabGitMark(editedDoc); m == nil || m.badge != "M" {
+		t.Fatalf("edited.go tab mark = %+v, want M", m)
+	}
+	if m := a.tabGitMark(addedDoc); m == nil || m.badge != "U" {
+		t.Fatalf("added.go tab mark = %+v, want U", m)
+	}
+
+	// Verify the tab bar renders the Git color (green tint on added.go tab text).
+	addedTab, ok := tt.AccessByRole(ui.RoleTab, "added.go")
+	if !ok {
+		t.Fatal("missing added.go tab")
+	}
+	tt.SetDark(true)
+	tt.Frame()
+	img := tt.Image()
+	r := addedTab.Bounds
+	foundGreen := false
+	for y := int(r.Y) + 4; y < int(r.Y+r.H)-4 && !foundGreen; y++ {
+		for x := int(r.X) + 32; x < int(r.X+r.W)-22; x++ {
+			c := img.RGBAAt(x, y)
+			if int(c.G) > int(c.R)+20 && int(c.G) > int(c.B)+20 {
+				foundGreen = true
+				break
+			}
+		}
+	}
+	if !foundGreen {
+		t.Fatal("expected untracked added.go tab to render green Git tint")
+	}
+
+	// Committing both files clears the tab Git marks.
+	git("add", "edited.go", "added.go")
+	git("commit", "-m", "commit all")
+	tt.SetWindowActive(false)
+	tt.Frame()
+	tt.SetWindowActive(true)
+	until(t, tt, func() bool { return a.git.Peek() != nil && len(a.git.Peek().Changes) == 0 })
+	if m := a.tabGitMark(editedDoc); m != nil {
+		t.Fatalf("expected clean edited.go tab mark nil, got %+v", m)
+	}
+	if m := a.tabGitMark(addedDoc); m != nil {
+		t.Fatalf("expected clean added.go tab mark nil, got %+v", m)
+	}
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatal(tt.Untracked(), tt.StaticEffects())
+	}
+}

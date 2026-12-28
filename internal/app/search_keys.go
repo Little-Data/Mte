@@ -239,13 +239,13 @@ func (v *searchView) openToSide(m workspace.ContentMatch) {
 		if existing := dest.viewOf(d); existing != nil {
 			existing.preview.Set(false)
 			if existing.edit != nil {
-				existing.rendered.Set(false)
+				existing.setEditorKind(editorText)
 			}
 			a.activate(dest, slices.Index(dest.tabs.Peek(), existing), m.Line, m.Column)
 			return
 		}
 		if d.edit != nil {
-			d.rendered.Set(false)
+			d.setEditorKind(editorText)
 		}
 		a.addTab(d, m.Line, m.Column, false, nil)
 	}

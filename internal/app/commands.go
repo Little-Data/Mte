@@ -62,6 +62,9 @@ func (a *app) availableCommands() commandList {
 		if d.canSave() && !pathInside(d.path, a.files.moving) {
 			cmds.add(loc.File(), loc.Save(), "save", a.keys.text("workbench.save"), a.saveCurrent)
 		}
+		if a.canReopenEditorWith(d) {
+			cmds.add(loc.View(), loc.ReopenEditorWith(), "reopen editor with open with 选择编辑器 打开方式", "", func() { a.pickEditorForTab(d) })
+		}
 		cmds.add(loc.File(), loc.CloseTab(), "close editor 关闭当前文件", a.keys.text("workbench.close"), a.closeCurrent)
 	}
 	cmds.add(loc.View(), loc.ToggleSidebar(), "toggle sidebar 显示侧边栏 隐藏侧边栏", a.keys.text("workbench.sidebar"), a.toggleSidebar)
@@ -83,6 +86,7 @@ func (a *app) availableCommands() commandList {
 	cmds.add(loc.View(), loc.ShowExplorer(), "show explorer", a.keys.text("workbench.explorer"), func() { a.showPanel(explorer) })
 	cmds.add(loc.View(), loc.CmdShowSource(), "source control git", a.keys.text("workbench.git"), func() { a.showPanel(source) })
 	if a.root.Get() != "" {
+		cmds.add(loc.File(), loc.CloseFolder(), "close folder workspace 关闭文件夹 关闭工作区", a.keys.text("workbench.closeFolder"), a.closeFolder)
 		cmds.add(loc.CmdNavigation(), loc.QuickWorkspaceSymbol(), "go to symbol in workspace # 搜索工作区的符号", "", func() { a.quickMode("#") })
 		cmds.add(loc.Search(), loc.QuickText(), "quick text search % 快速搜索工作区内容", "", func() { a.quickMode("%") })
 		cmds.add(loc.Search(), loc.FindInFiles(), "find in files 全局搜索 工作区搜索", a.keys.text("workbench.find"), func() { a.find(1) })
@@ -98,6 +102,21 @@ func (a *app) availableCommands() commandList {
 	}
 	if a.win != nil {
 		cmds.add(loc.View(), loc.CmdFullScreen(), "toggle full screen", "", a.win.ToggleFullScreen)
+	}
+	if d != nil && d.kind() == editorImagePreview {
+		if nat := d.imageNaturalSize(); nat.Width > 0 && nat.Height > 0 {
+			z := d.ensureImageZoom()
+			cmds.add(loc.View(), loc.ImageZoomSelect(), "zoom level scale percentage image 缩放比例 缩放级别", "", func() { a.pickImageZoom(d) })
+			cmds.add(loc.View(), loc.ImageZoomIn(), "zoom in image enlarge 放大图片 缩放", "", func() { z.zoomIn(d.peekImageNaturalSize()); z.focus() })
+			cmds.add(loc.View(), loc.ImageZoomOut(), "zoom out image shrink 缩小图片 缩放", "", func() { z.zoomOut(d.peekImageNaturalSize()); z.focus() })
+			cmds.add(loc.View(), loc.ImageZoomReset(), "reset zoom whole image fit 整张图片 重置缩放", "", func() { z.setFit(); z.focus() })
+		}
+	}
+	if d != nil && d.kind() == editorVideoPreview && d.video != nil {
+		v := d.video
+		cmds.add(loc.View(), loc.VideoTogglePlay(), "video play pause 播放 暂停 视频", "", func() { v.togglePlay(); v.focus() })
+		cmds.add(loc.View(), loc.VideoToggleMute(), "video mute unmute sound audio 静音 取消静音 视频", "", func() { v.toggleMute(); v.focus() })
+		cmds.add(loc.View(), loc.VideoToggleLoop(), "video loop repeat 循环播放 视频", "", func() { v.toggleLoop(); v.focus() })
 	}
 	if d != nil && !d.showingPreview() {
 		if d.edit != nil {

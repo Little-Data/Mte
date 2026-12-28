@@ -463,3 +463,26 @@ func TestGitEditorPeekInlineBelowLineAndScrolls(t *testing.T) {
 	tt.Key(ui.Cmd, ui.KeyZ)
 	until(t, tt, func() bool { return strings.Contains(d.buffer.String(), "new line 10\n") })
 }
+
+func TestGitEditorUntrackedFileHasNoGreenBar(t *testing.T) {
+	root, git := gitWorkspace(t)
+	write(t, root, "new.md", "# Draft\nline 2\nline 3\n")
+	a, tt := testApp(t, root)
+	until(t, tt, func() bool { return a.git.Peek() != nil && tt.HasExactText("new.md") })
+	click(t, tt, "new.md")
+	until(t, tt, func() bool { return a.current() != nil && a.current().title() == "new.md" })
+	tt.Frame()
+
+	d := a.current()
+	if d.edit.DiffBase != nil {
+		t.Fatalf("untracked file should not set DiffBase, got %q", d.edit.DiffBase.String())
+	}
+
+	// Staging the new file and then modifying it should compare against the staged index.
+	git("add", "new.md")
+	write(t, root, "new.md", "# Draft\nline 2 edited\nline 3\n")
+	tt.SetWindowActive(false)
+	tt.Frame()
+	tt.SetWindowActive(true)
+	until(t, tt, func() bool { return d.edit.DiffBase != nil && d.edit.DiffBase.String() == "# Draft\nline 2\nline 3\n" })
+}

@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"mte/internal/gitview"
+	"mte/internal/settings"
 )
 
 func TestTimelineExpandAndCompare(t *testing.T) {
@@ -501,6 +502,9 @@ func TestTimelineBottomPanelFollowsPointerX(t *testing.T) {
 	short := shortCommitHash(hash)
 
 	a, tt := sourceApp(t, root)
+	// Keep bottom panel below timelineSplitMinWidth (560 < 600) so it stays in
+	// single-column mode where wide rows use pointer-following SideTop hover cards.
+	tt.Resize(860, 680)
 	a.moveViewToDock(viewGitTimeline, dockBottom, 0)
 	tt.Frame()
 	until(t, tt, func() bool { return tt.HasExactText("bottom panel commit") })
@@ -534,5 +538,253 @@ func TestTimelineBottomPanelFollowsPointerX(t *testing.T) {
 
 	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
 		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
+	}
+}
+
+func TestTimelineEditorSplitLayout(t *testing.T) {
+	root, git := gitWorkspace(t)
+	git("remote", "add", "origin", "https://github.com/Open-Mte/Mte.git")
+	write(t, root, "src/a.go", "package a\n")
+	git("add", ".")
+	git("commit", "-m", "commit alpha", "-m", "alpha detailed body")
+	alphaHash := git("rev-parse", "HEAD")
+	alphaShort := shortCommitHash(alphaHash)
+
+	write(t, root, "src/ui/b.go", "package ui\n")
+	write(t, root, "docs/c.md", "# docs\n")
+	git("add", ".")
+	git("commit", "-m", "commit beta", "-m", "beta detailed body")
+	betaHash := git("rev-parse", "HEAD")
+	betaShort := shortCommitHash(betaHash)
+
+	a, tt := sourceApp(t, root)
+	a.moveViewToEditor(viewGitTimeline, nil, dropCenter, -1)
+	tt.Frame()
+
+	// Left pane shows commits; right pane auto-displays the top commit's info (top) and files (bottom).
+	until(t, tt, func() bool {
+		return tt.HasExactText("commit beta") &&
+			tt.HasExactText("beta detailed body") &&
+			tt.HasExactText(betaShort) &&
+			tt.HasExactText("在 GitHub 上打开") &&
+			tt.HasExactText("b.go") &&
+			tt.HasExactText("c.md")
+	})
+
+	graphBounds := a.dock.gitTimeline.tree.Bounds()
+	betaBodyRect, ok := tt.Find("beta detailed body")
+	if !ok {
+		t.Fatal("missing commit body in right detail pane")
+	}
+	bFileRect, ok := tt.Find("b.go")
+	if !ok {
+		t.Fatal("missing changed file in right detail pane")
+	}
+	if betaBodyRect.X < graphBounds.X+graphBounds.W {
+		t.Fatalf("expected commit info to the right of graph: graph=%v info=%v", graphBounds, betaBodyRect)
+	}
+	if bFileRect.X < graphBounds.X+graphBounds.W {
+		t.Fatalf("expected changed files to the right of graph: graph=%v file=%v", graphBounds, bFileRect)
+	}
+	if bFileRect.Y <= betaBodyRect.Y+betaBodyRect.H {
+		t.Fatalf("expected changed files below commit info: info=%v file=%v", betaBodyRect, bFileRect)
+	}
+
+	// Clicking short hash in detail pane copies the full commit SHA.
+	click(t, tt, betaShort)
+	if got := tt.Clipboard(); got != betaHash {
+		t.Fatalf("copied hash = %q, want %q", got, betaHash)
+	}
+
+	// Selecting another commit on the left switches the right detail pane without inline expansion.
+	click(t, tt, "commit alpha")
+	until(t, tt, func() bool {
+		return tt.HasExactText("alpha detailed body") &&
+			tt.HasExactText(alphaShort) &&
+			tt.HasExactText("a.go") &&
+			!tt.HasExactText("b.go")
+	})
+	aFileRect, ok := tt.Find("a.go")
+	if !ok || aFileRect.X < graphBounds.X+graphBounds.W {
+		t.Fatalf("expected a.go in right detail pane, not inline in graph: graph=%v file=%v", graphBounds, aFileRect)
+	}
+
+	// Clicking a file in the bottom-right tree opens its commit diff in the editor.
+	click(t, tt, "a.go")
+	gitIdle(t, a, tt)
+	d := a.current()
+	if d == nil || d.commit == nil || d.commit.Hash != alphaHash || d.change.Path != "src/a.go" || d.diff.New.String() != "package a\n" {
+		t.Fatalf("unexpected diff opened from detail file tree: %+v", d)
+	}
+}
+
+func TestTimelineWideWidthSwitchesToSplitAndBack(t *testing.T) {
+	root, git := gitWorkspace(t)
+	write(t, root, "pkg/item.go", "package pkg\n")
+	git("add", ".")
+	git("commit", "-m", "wide toggle commit", "-m", "wide toggle body")
+
+	a := newApp(root)
+	g, err := gitview.Read(t.Context(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.git.Set(&g)
+	history := a.newTimeline()
+	tt := ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(defaultPaletteFor(mygo.ThemeSystem).panelBG)).Children(func() {
+			history.header()
+			history.list()
+		})
+	}, 460, 420)
+	defer tt.Close()
+
+	// Narrow width (< 600): single-column mode without detail pane.
+	until(t, tt, func() bool { return tt.HasExactText("wide toggle commit") })
+	if tt.HasExactText("wide toggle body") || tt.HasExactText("item.go") {
+		t.Fatalf("detail pane should not show in narrow mode: %q", tt.Texts())
+	}
+
+	// Widening (>= 600) switches to left-right split layout automatically.
+	tt.Resize(760, 420)
+	tt.Frame()
+	until(t, tt, func() bool { return tt.HasExactText("wide toggle body") && tt.HasExactText("item.go") })
+	graphBounds := history.tree.Bounds()
+	fileRect, ok := tt.Find("item.go")
+	if !ok || fileRect.X < graphBounds.X+graphBounds.W {
+		t.Fatalf("expected file tree on right when widened: graph=%v file=%v", graphBounds, fileRect)
+	}
+
+	// Narrowing back collapses the right detail pane cleanly.
+	tt.Resize(460, 420)
+	tt.Frame()
+	if tt.HasExactText("wide toggle body") {
+		t.Fatalf("detail pane should hide after narrowing: %q", tt.Texts())
+	}
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
+	}
+}
+
+func TestTimelineSplitMergeParents(t *testing.T) {
+	root, git := gitWorkspace(t)
+	git("switch", "-c", "topic")
+	write(t, root, "other.txt", "feature")
+	git("add", ".")
+	git("commit", "-m", "feature change")
+	second := git("rev-parse", "HEAD")
+	git("switch", "main")
+	write(t, root, "main.txt", "primary")
+	git("add", ".")
+	git("commit", "-m", "primary change")
+	git("merge", "--no-ff", "topic", "-m", "merge topic")
+
+	a, tt := sourceApp(t, root)
+	a.moveViewToEditor(viewGitTimeline, nil, dropCenter, -1)
+	tt.Frame()
+
+	until(t, tt, func() bool { return tt.HasExactText("merge topic") && tt.HasExactText("other.txt") })
+	if tt.HasExactText("main.txt") {
+		t.Fatal("unexpected file compared to first parent")
+	}
+
+	// Switch merge parent using the detail pane's parent switcher.
+	click(t, tt, "对比父提交 "+shortCommitHash(git("rev-parse", "HEAD^1")))
+	chooseMenuItem(t, tt, "父提交 2 · "+shortCommitHash(second))
+	until(t, tt, func() bool { return tt.HasExactText("main.txt") && !tt.HasExactText("other.txt") })
+}
+
+func TestTimelineRefBadgeScalesWithListWidth(t *testing.T) {
+	root, git := gitWorkspace(t)
+	const branch = "perf-editor-pane-long-branch"
+	git("switch", "-c", branch)
+	write(t, root, "x.go", "package x\n")
+	git("add", ".")
+	git("commit", "-m", "branch badge width check")
+	git("switch", "main")
+
+	a, tt := sourceApp(t, root)
+	tt.Resize(1400, 720)
+	until(t, tt, func() bool { return tt.HasExactText(branch) })
+	narrowRef, ok := tt.Find(branch)
+	if !ok {
+		t.Fatalf("branch %q not found in narrow sidebar", branch)
+	}
+
+	// Moving to the wide editor area widens the list pane so the branch badge
+	// expands well beyond the narrow sidebar cap (and past the old 110px limit).
+	a.moveViewToEditor(viewGitTimeline, nil, dropCenter, -1)
+	tt.Frame()
+	until(t, tt, func() bool { return tt.HasExactText("branch badge width check") })
+	graphBounds := a.dock.gitTimeline.tree.Bounds()
+	wideRef, ok := tt.Find(branch)
+	if !ok {
+		t.Fatalf("branch %q not found in editor timeline", branch)
+	}
+	if wideRef.X < graphBounds.X || wideRef.X >= graphBounds.X+graphBounds.W {
+		t.Fatalf("expected ref badge inside left graph pane: graph=%v ref=%v", graphBounds, wideRef)
+	}
+	if wideRef.W <= narrowRef.W+40 || wideRef.W <= 120 {
+		t.Fatalf("expected ref badge to expand with timeline list width: narrow=%v wide=%v", narrowRef, wideRef)
+	}
+}
+
+func TestGitTimelineHeightDefaultAndPersistence(t *testing.T) {
+	root, _ := gitWorkspace(t)
+	store := settings.Store{Dir: t.TempDir()}
+
+	a := newConfiguredApp(root, store)
+	a.panel.Set(source)
+	tt := ui.NewTester(a.view, 1050, 1200)
+	t.Cleanup(func() {
+		tt.Close()
+		if done := a.dock.savePending; done != nil {
+			<-done
+		}
+		a.prefs.wait()
+	})
+	until(t, tt, func() bool { return a.git.Peek() != nil && tt.HasExactText("时间线") })
+
+	// On a tall window, timeline defaults to a bounded height instead of consuming
+	// almost the entire sidebar height.
+	hdr, ok := tt.Find("时间线")
+	if !ok {
+		t.Fatal("timeline header not found")
+	}
+	if timelineH := 1200 - hdr.Y; timelineH > 400 {
+		t.Fatalf("default timeline height too tall on 1200px window: got %.1f (header Y=%.1f)", timelineH, hdr.Y)
+	}
+
+	// Dragging the changes/timeline divider updates height, survives switching
+	// sidebar views, and persists across restart.
+	divider, ok := tt.Find("分隔条")
+	if !ok {
+		t.Fatal("changes/timeline divider not found")
+	}
+	before := a.dock.gitTimelineHeight.Peek()
+	tt.Drag(divider.Center(), ui.Point{X: divider.Center().X, Y: divider.Center().Y - 80})
+	after := a.dock.gitTimelineHeight.Peek()
+	if after <= before+40 {
+		t.Fatalf("dragging divider up did not increase timeline height: before=%.1f after=%.1f", before, after)
+	}
+
+	// Switch away to Explorer and back: height must be preserved.
+	a.panel.Set(explorer)
+	tt.Frame()
+	a.panel.Set(source)
+	tt.Frame()
+	if got := a.dock.gitTimelineHeight.Peek(); got != after {
+		t.Fatalf("timeline height reset after panel switch: got %.1f want %.1f", got, after)
+	}
+
+	// Debounced persistence writes the resized height to workbench_layout.json.
+	tt.Advance(500 * time.Millisecond)
+	tt.Frame()
+	if done := a.dock.savePending; done != nil {
+		<-done
+	}
+	restarted := newConfiguredApp(root, store)
+	if got := restarted.dock.gitTimelineHeight.Peek(); got != after {
+		t.Fatalf("timeline height did not persist across restart: got %.1f want %.1f", got, after)
 	}
 }

@@ -129,7 +129,7 @@ func TestWorkspaceSpellingAndLegacySettings(t *testing.T) {
 
 func TestCorruptAndOversizedSettings(t *testing.T) {
 	s := Store{Dir: t.TempDir()}
-	for _, contents := range []string{"", "{", "null", "[]", `{"k":null}`, `{"k":1}`, "{\"k\":\"\xff\"}", strings.Repeat(" ", maxBytes) + "{}"} {
+	for _, contents := range []string{"", "{", "null", "[]", "{\"k\":\"\xff\"}", strings.Repeat(" ", maxBytes) + "{}"} {
 		if err := os.WriteFile(s.Path(""), []byte(contents), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -145,6 +145,46 @@ func TestCorruptAndOversizedSettings(t *testing.T) {
 	}
 	if got, err := s.Load(""); err != nil || got["k"] != "saved" {
 		t.Fatalf("failed save overwrote file: %v, %v", got, err)
+	}
+}
+
+func TestInvalidSettingEntriesIgnoredAndOverwrittenOnSave(t *testing.T) {
+	s := Store{Dir: t.TempDir()}
+	raw := `{
+		"format": {"onSave": true},
+		"k": null,
+		"num": 123,
+		"files.exclude": "not-an-object",
+		"workbench.colorCustomizations": null,
+		"lsp.servers": 42,
+		"format.commands": [],
+		"format.onSaveExclude": {},
+		"workbench.editorAssociations": "bad",
+		"editor.fontSize": "15"
+	}`
+	if err := os.WriteFile(s.Path(""), []byte(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Load("")
+	if err != nil {
+		t.Fatalf("Load failed on invalid per-key entries: %v", err)
+	}
+	want := Values{"editor.fontSize": "15"}
+	if !maps.Equal(got, want) {
+		t.Fatalf("Load = %#v, want %#v", got, want)
+	}
+	// Saving updated settings overwrites the file and drops the invalid entries.
+	got["editor.wordWrap"] = "true"
+	if err := s.Save("", got); err != nil {
+		t.Fatal(err)
+	}
+	reloaded, err := s.Load("")
+	if err != nil || !maps.Equal(reloaded, got) {
+		t.Fatalf("reloaded = %#v, %v", reloaded, err)
+	}
+	savedRaw, err := os.ReadFile(s.Path(""))
+	if err != nil || strings.Contains(string(savedRaw), `"format"`) {
+		t.Fatalf("expected invalid key to be overwritten on save: %s (%v)", savedRaw, err)
 	}
 }
 
@@ -181,8 +221,8 @@ func TestExcludeObjectRoundTrip(t *testing.T) {
 		if err := os.WriteFile(s.Path(""), []byte(`{"files.exclude":`+bad+`}`), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.Load(""); err == nil {
-			t.Errorf("loaded invalid rules %s", bad)
+		if got, err := s.Load(""); err != nil || len(got) != 0 {
+			t.Errorf("expected invalid rules %s to be ignored, got %#v, %v", bad, got, err)
 		}
 	}
 }
@@ -215,8 +255,8 @@ func TestThemeCustomizationRoundTrip(t *testing.T) {
 		if err := os.WriteFile(s.Path(""), []byte(`{"workbench.colorCustomizations":`+bad+`}`), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.Load(""); err == nil {
-			t.Errorf("loaded invalid colorCustomizations %s", bad)
+		if got, err := s.Load(""); err != nil || len(got) != 0 {
+			t.Errorf("expected invalid colorCustomizations %s to be ignored, got %#v, %v", bad, got, err)
 		}
 	}
 }

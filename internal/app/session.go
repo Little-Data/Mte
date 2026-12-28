@@ -57,17 +57,20 @@ func (a *app) sessionView() {
 		if s.busy.Get() || s.blocked {
 			return
 		}
-		for _, d := range a.tabs.Get() {
-			if d.diff == nil {
-				d.isPinned()
-				d.preview.Get()
-			}
-			if d.edit != nil {
-				// The tab publishes text changes to its shared model.
-				// Reading the editor directly also tracks caret movement.
-				d.version.Get()
-				d.ending.Get()
-				d.saving.Get()
+		for _, g := range a.tabs.layout.Get().groups() {
+			for _, d := range g.tabs.Get() {
+				if d.diff == nil {
+					d.isPinned()
+					d.preview.Get()
+					d.kind()
+				}
+				if d.edit != nil {
+					// The tab publishes text changes to its shared model.
+					// Reading the editor directly also tracks caret movement.
+					d.version.Get()
+					d.ending.Get()
+					d.saving.Get()
+				}
 			}
 		}
 		cancel := c.After(1250*time.Millisecond, func() {

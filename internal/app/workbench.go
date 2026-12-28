@@ -8,7 +8,6 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
 
 	"mte/internal/loc"
 	"mte/internal/pathutil"
@@ -44,7 +43,7 @@ func (a *app) view() {
 		b.WriteString(a.root.Get())
 		for _, g := range a.tabs.layout.Get().groups() {
 			for _, d := range g.tabs.Get() {
-				if d.diff != nil || d.edit == nil || d.isUntitled() {
+				if d.diff != nil || d.edit == nil || d.forcedBinary || d.isUntitled() {
 					continue
 				}
 				b.WriteByte('\n')
@@ -73,6 +72,7 @@ func (a *app) view() {
 		if c.Locale() != language {
 			return
 		}
+		a.releaseAllTabResources()
 		a.terminals.closeAll()
 		a.lsp.reset(nil)
 		a.lsp.bind(nil)
@@ -369,58 +369,7 @@ func (a *app) editorPane(g *editorGroup) {
 				if d == nil {
 					return
 				}
-				if d.panelView != "" {
-					a.editorDockedView(d.panelView, g)
-					return
-				}
-				if d.diff != nil {
-					a.diffPage(d)
-					return
-				}
-				if view.merge != nil {
-					view.merge.mount(a, g, d)
-					return
-				}
-				if d.isGitPreview() {
-					if d.commit == nil {
-						a.watchLiveDiff(d)
-					}
-					a.previewPage(d)
-					if a.tabs.active.Peek() == g {
-						body.Focus()
-					}
-					return
-				}
-				a.breadcrumbs(g, view)
-				if view.rendered {
-					a.previewPage(d)
-					if a.tabs.active.Peek() == g {
-						body.Focus()
-					}
-					return
-				}
-				a.bindGitEditor(d)
-				a.bindGitBlame(d)
-				onLeft := func() bool { return a.prefs.get(minimapSide, workspaceScope) == "left" }
-				showMinimap := func() bool {
-					return !isLargeBuffer(d.buffer) && a.prefs.get(minimapEnabled, workspaceScope) == "true"
-				}
-				ui.Row().Style(fill, s.Reverse(onLeft)).Children(func() {
-					a.bindEditingAssist(d)
-					c := ui.Current()
-					hc := d.ensureHoverController()
-					ui.OnCleanup(func() { hc.reset() })
-					g.editor = editor.View(d.edit).OnKey(a.editorChord).OnPointerMove(func(x, y float32) {
-						d.onEditorPointerMove(c, x, y)
-					}).Style(flex, s.Height(s.Fill))
-					a.watchEditorBlur(g.editor, d)
-					if a.tabs.active.Peek() == g {
-						g.editor.Focus()
-					}
-					ui.Show(showMinimap, func() {
-						editor.Minimap(d.edit).Style(s.Width(86), s.MaxWidth(s.Percent(15)), s.Height(s.Fill))
-					})
-				})
+				a.editorRegistry().paneFor(view.kind).Mount(a, g, d)
 			})
 		})
 	})
@@ -521,7 +470,22 @@ func (a *app) tabbar(g *editorGroup) {
 					} else {
 						fileMark(d.path)
 					}
-					ui.Text(d.title()).Style(single, s.MaxWidth(205), s.Italic(d.preview))
+					mark := ui.NewMemo(func() *gitMark { return a.tabGitMark(d) })
+					titleColor := s.Dynamic(func() s.Attr {
+						if m := mark.Get(); m != nil {
+							return s.TextColor(m.color(a.currentPalette()))
+						}
+						return s.Attr{}
+					})
+					ui.Text(d.title()).Style(single, s.MaxWidth(205), s.Italic(d.preview), titleColor)
+					ui.Show(func() bool { return mark.Get() != nil && !compact() }, func() {
+						ui.Text(func() string {
+							if m := mark.Get(); m != nil {
+								return m.badge
+							}
+							return ""
+						}).Style(single, s.NoShrink(true), s.FontSize(11), s.FontWeight(s.Semibold), titleColor)
+					})
 					a.tabAction(d, activeTab)
 				})
 			})
@@ -549,34 +513,15 @@ func (a *app) tabbar(g *editorGroup) {
 			ui.Box().Style(s.Position(s.Absolute), s.Bottom(0), s.Left(0), s.Right(0), s.Height(1), a.bg(tpLine))
 			ui.DynamicOn(g.currentView, func(view documentView) {
 				d := view.doc
-				if d != nil && d.panelView != "" {
+				if d == nil {
 					return
 				}
-				if d != nil && d.diff != nil {
-					a.gitDiffActions(g, d, narrower)
-					return
-				}
-				if d == nil || d.edit == nil {
-					return
-				}
-				if view.merge != nil {
-					iconButton(codeIcon, loc.MergeReturn(), func() { d.merge.Set(nil) })
-					return
-				}
-				if view.rendered {
-					ui.ButtonBase().Label(loc.FilesEditSource()).Style(action, s.Height(25), s.PaddingX(7), s.Gap(5)).
-						OnClick(func() { d.rendered.Set(false) }).Children(func() {
-						icon(codeIcon, 16)
-						ui.Text(loc.FilesEditSource()).Style(s.FontSize(12)).Hidden(compact)
-					})
-					return
-				}
-				if isMarkdown(d.path) || isSVG(d.path) {
-					iconButton(previewIcon, loc.FilesPreview(), func() { d.rendered.Set(true) }).
-						Hidden(func() bool { return narrower(144) })
-				}
+				a.editorRegistry().paneFor(view.kind).RenderActions(a, g, d, narrower)
 			})
-			ui.Show(func() bool { d := g.current(); return d == nil || (d.diff == nil && d.panelView == "") }, func() { a.splitEditorButton(g) })
+			ui.Show(func() bool {
+				d := g.current()
+				return d == nil || a.editorRegistry().paneFor(d.kind()).AllowSplit(d)
+			}, func() { a.splitEditorButton(g) })
 		})
 	})
 }
@@ -725,40 +670,14 @@ func (a *app) statusbar() {
 			}
 			return statusView{documentView: a.currentView()}
 		}, func(view statusView) {
-			d := view.doc
-			if view.preview || d != nil && d.diff != nil {
-				ui.Box().Style(flex)
-				ui.Row().Style(fixedRow, s.Gap(5)).Children(func() {
-					icon(lockIcon, 13)
-					ui.Text(loc.ReadOnlyDiff())
-				})
+			if view.preview {
+				diffEditorPane{}.RenderStatus(a, nil)
 				return
 			}
-			if d == nil || d.panelView != "" {
+			if view.doc == nil {
 				return
 			}
-			if d.image != nil {
-				ui.Text(formatSize(d.image.size))
-				ui.Text(fmt.Sprintf("%d × %d px", d.image.width, d.image.height))
-			} else {
-				fileSizeView(d)
-			}
-			ui.Box().Style(flex)
-			if d.edit != nil {
-				ui.Text(loc.Saving()).Hidden(func() bool { return !d.saving.Get() })
-			}
-			if view.rendered {
-				ui.Row().Style(fixedRow, s.Gap(5)).Children(func() {
-					icon(lockIcon, 13)
-					if d.image != nil || isSVG(d.path) {
-						ui.Text(loc.FilesImagePreview())
-					} else {
-						ui.Text(loc.FilesMarkdownPreview())
-					}
-				})
-				return
-			}
-			a.statusActions(d)
+			a.editorRegistry().paneFor(view.kind).RenderStatus(a, view.doc)
 		})
 	})
 }

@@ -6,6 +6,9 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+
+	"mte/internal/loc"
+	"mte/internal/settings"
 )
 
 func TestDesktopMenus(t *testing.T) {
@@ -72,5 +75,69 @@ func TestQuickOpenShortcutHints(t *testing.T) {
 	tt.Type("reveal")
 	if !tt.Focused("搜索命令") || !tt.HasExactText(revealLabel()) {
 		t.Fatalf("missing file manager command in palette: %q", tt.Texts())
+	}
+}
+
+func TestCloseFolderAndDisableStartupRestore(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "hello.txt", "hello")
+	store := settings.Store{Dir: t.TempDir()}
+
+	a, tt := testApp(t, root)
+	until(t, tt, func() bool { return tt.HasExactText("hello.txt") })
+	click(t, tt, "hello.txt")
+	until(t, tt, func() bool { return a.current() != nil && a.current().title() == "hello.txt" })
+
+	hasCloseFolder := func(menu *mygo.Menu) (found, disabled bool) {
+		for _, top := range menu.Items() {
+			if top.Label == loc.File() {
+				for _, it := range top.Submenu {
+					if it.Label == loc.CloseFolder() {
+						return true, it.Disabled
+					}
+				}
+			}
+		}
+		return false, false
+	}
+
+	if found, disabled := hasCloseFolder(a.menu("darwin")); !found || disabled {
+		t.Fatalf("expected enabled Close Folder in File menu: found=%v disabled=%v", found, disabled)
+	}
+
+	a.runWorkbench("workbench.closeFolder")
+	tt.Frame()
+	if got := a.root.Peek(); got != "" {
+		t.Fatalf("closeFolder left root = %q, want empty", got)
+	}
+	if len(a.tabs.Peek()) != 0 {
+		t.Fatalf("closeFolder left %d open tabs", len(a.tabs.Peek()))
+	}
+	if found, disabled := hasCloseFolder(a.menu("darwin")); !found || !disabled {
+		t.Fatalf("expected disabled Close Folder when no folder open: found=%v disabled=%v", found, disabled)
+	}
+
+	// Disabling restoreWindows starts an empty window when launched without args,
+	// even if history recorded previous windows and lastDir.
+	h := newHistory(store)
+	h.remember(root, true)
+	h.saveWindows([]string{root})
+	h.wait()
+
+	req, _ := parseCLIArgs(nil, "")
+	restored := h.startWindowsFromRequestWithRestore(req, true)
+	if len(restored) != 1 || restored[0].root == "" {
+		t.Fatalf("expected restore=true to reopen last workspace, got %+v", restored)
+	}
+	empty := h.startWindowsFromRequestWithRestore(req, false)
+	if len(empty) != 1 || empty[0].root != "" || empty[0].restoreSession {
+		t.Fatalf("expected restore=false to open empty window, got %+v", empty)
+	}
+
+	// Explicit CLI arguments still open the requested folder even when restore=false.
+	explicitReq, _ := parseCLIArgs([]string{root}, "")
+	explicit := h.startWindowsFromRequestWithRestore(explicitReq, false)
+	if len(explicit) != 1 || explicit[0].root == "" {
+		t.Fatalf("expected explicit CLI folder to open with restore=false, got %+v", explicit)
 	}
 }

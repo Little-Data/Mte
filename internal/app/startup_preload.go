@@ -93,7 +93,7 @@ func startBootPreload(store settings.Store, args []string, preferred textfile.En
 			if sessionRoot == "" {
 				sessionRoot = pathutil.Spelling(filepath.Dir(spelled))
 			}
-			if len(filePaths) < maxBootPreloadFiles && !isNonTextPreviewable(spelled) {
+			if len(filePaths) < maxBootPreloadFiles && !isNonTextPreviewable(spelled) && !isVideoPath(spelled) {
 				filePaths = append(filePaths, spelled)
 			}
 		}

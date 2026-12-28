@@ -591,7 +591,7 @@ func (a *app) dockViewBody(id workbenchViewID, zone dockZone, showTermList func(
 	case viewExplorer:
 		ui.DynamicOn(a.root.Get, func(root string) {
 			if root == "" {
-				a.noFolderPrompt()
+				a.noFolderExplorerSection(false, nil)
 				return
 			}
 			a.fileTreeIn(root, false, nil)
@@ -665,6 +665,38 @@ func (a *app) noFolderPrompt() {
 	ui.Column().Style(s.Padding(16), s.Gap(14)).Children(func() {
 		ui.Text(loc.FilesNoFolderOpen()).Style(s.TextColor(muted))
 		ui.PrimaryButton(loc.OpenFolder()).OnClick(func() { a.choosePath(true) })
+	})
+}
+
+func (a *app) noFolderExplorerSection(showHeader bool, els map[workbenchViewID]ui.Element) {
+	collapsed := a.dock.foldSignal(viewExplorer)
+	if !showHeader {
+		collapsed = ui.NewSignal(false)
+		els = nil
+	}
+	row := ui.Row().Style(fixedRow, s.Width(s.Fill), s.Height(26), a.themeStyle(tpHoverBG)).
+		ContextMenu(func(m *ui.Menu) {
+			a.stylePopupMenu(m)
+			a.viewMoveMenu(m, viewExplorer)
+		})
+	a.attachViewDrag(row, viewExplorer)
+	if els != nil {
+		els[viewExplorer] = row
+		ui.OnCleanup(func() { delete(els, viewExplorer) })
+	}
+	row.Children(func() {
+		btn := ui.ButtonBase().Style(flex, s.Width(0), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Start), s.PaddingX(8), s.Gap(5)).
+			Label(loc.FilesNoFolderOpened()).OnClick(func() { collapsed.Set(!collapsed.Peek()) }).Children(func() {
+			icon(downIcon, 14).Style(s.When(collapsed, s.Rotate(-90)))
+			ui.Text(strings.ToUpper(loc.FilesNoFolderOpened())).Style(single, s.FontWeight(s.Bold), s.FontSize(12))
+		})
+		a.attachViewDrag(btn, viewExplorer)
+	})
+	ui.Show(func() bool { return !collapsed.Get() }, func() {
+		ui.Column().Style(fill, s.Overflow(s.Clip), s.Padding(16), s.Gap(14)).Children(func() {
+			ui.Text(loc.FilesNoFolderOpen()).Style(s.TextColor(muted))
+			ui.PrimaryButton(loc.OpenFolder()).OnClick(func() { a.choosePath(true) })
+		})
 	})
 }
 
@@ -789,7 +821,7 @@ func (a *app) sidebarZoneViews(z dockZone, root string, els map[workbenchViewID]
 		}
 		if root == "" {
 			hasNonWorkspace := slices.ContainsFunc(views, func(id workbenchViewID) bool {
-				return id == viewProblems || id == viewOutput || id == viewTerminal || id == viewOutline || id == viewFileTimeline
+				return id == viewExplorer || id == viewProblems || id == viewOutput || id == viewTerminal || id == viewOutline || id == viewFileTimeline
 			})
 			if !hasNonWorkspace {
 				a.noFolderPrompt()
@@ -807,7 +839,7 @@ func (a *app) sidebarZoneViews(z dockZone, root string, els map[workbenchViewID]
 			switch id {
 			case viewExplorer:
 				if root == "" {
-					a.noFolderPrompt()
+					a.noFolderExplorerSection(true, els)
 				} else {
 					a.fileTreeIn(root, true, els)
 				}
