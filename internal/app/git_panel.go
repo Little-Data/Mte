@@ -201,7 +201,7 @@ func primaryGitMode(g *gitview.Status) gitPrimaryMode {
 func (a *app) gitChanges(shown *ui.Memo[*gitview.Status]) {
 	ui.Column().Style(s.Width(s.Fill), s.NoShrink(true), s.Padding(4, 12, 8, 12), s.Gap(8)).Children(func() {
 		actions := map[string]func(){"git.commit": a.commit}
-		input := ui.TextArea(a.scm.draft).Lines(1, 5).Placeholder(func() string {
+		placeholder := ui.NewMemo(func() string {
 			if key := a.keys.text("git.commit"); key != "" {
 				if branch := branchLabel(shown.Get()); branch != "" {
 					return loc.GitCommitHintBranch(key, branch)
@@ -210,10 +210,16 @@ func (a *app) gitChanges(shown *ui.Memo[*gitview.Status]) {
 			}
 			return loc.GitCommitMessage()
 		})
-		input.OnKey(func(k ui.KeyEvent) bool {
-			return !input.Composing() && a.scopedKey(k, actions)
-		}).Label(loc.GitCommitMessage()).Ref(&a.scm.input).Style(s.Width(s.Fill), s.MinWidth(0), s.MinHeight(28), s.Padding(4, 8), s.FontSize(13),
-			a.themeStyle(tpPlaceholder), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.Radius(3))
+		ui.Box().Style(s.Width(s.Fill), s.MinWidth(0)).Children(func() {
+			input := ui.TextArea(a.scm.draft).Lines(1, 5).Placeholder(placeholder.Get)
+			input.OnKey(func(k ui.KeyEvent) bool {
+				return !input.Composing() && a.scopedKey(k, actions)
+			}).Label(loc.GitCommitMessage()).Ref(&a.scm.input).Style(s.Width(s.Fill), s.MinWidth(0), s.MinHeight(28), s.Padding(4, 8), s.FontSize(13),
+				s.PlaceholderColor(s.Transparent), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.Radius(3))
+			ui.Text(placeholder.Get).Role(ui.RoleNone).PassThrough(true).Hidden(func() bool {
+				return a.scm.draft.Get() != "" || input.Composing()
+			}).Style(single, s.Position(s.Absolute), s.Top(5), s.Left(9), s.Right(9), s.FontSize(13), a.fg(tpInputPlaceholder))
+		})
 		disabled := func() bool { return a.scm.busy() || shown.Get() == nil }
 		splitHover := s.Hover(s.Background(s.Palette.AccentHover))
 		splitPress := s.Pressed(s.Background(s.Palette.AccentPressed))

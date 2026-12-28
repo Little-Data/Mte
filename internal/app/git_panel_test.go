@@ -622,3 +622,44 @@ func TestGitSyncDontRemindPreference(t *testing.T) {
 		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
 	}
 }
+
+func TestGitCommitPlaceholderSingleLineEllipsis(t *testing.T) {
+	root, git := gitWorkspace(t)
+	const branch = "perf-editor-pane-with-a-very-long-branch-name"
+	git("checkout", "-b", branch)
+	a, tt := sourceApp(t, root)
+	want := loc.GitCommitHintBranch(a.keys.text("git.commit"), branch)
+	until(t, tt, func() bool { return tt.HasExactText(want) })
+
+	inputBox, ok := tt.Find(loc.GitCommitMessage())
+	if !ok {
+		t.Fatalf("missing commit input: %q", tt.Texts())
+	}
+	hintBox, ok := tt.Find(want)
+	if !ok {
+		t.Fatalf("missing commit placeholder overlay: %q", tt.Texts())
+	}
+	if hintBox.H >= inputBox.H {
+		t.Fatalf("placeholder wrapped or exceeded input height: hint=%+v input=%+v", hintBox, inputBox)
+	}
+	if hintBox.X < inputBox.X || hintBox.X+hintBox.W > inputBox.X+inputBox.W {
+		t.Fatalf("placeholder overflowed input horizontally: hint=%+v input=%+v", hintBox, inputBox)
+	}
+	// Clicking through the overlay focuses the underlying TextArea.
+	tt.ClickAt(hintBox.Center())
+	if !tt.Focused(loc.GitCommitMessage()) {
+		t.Fatal("clicking commit placeholder did not focus commit input")
+	}
+	tt.Type("hello")
+	if tt.HasExactText(want) {
+		t.Fatal("placeholder stayed visible after typing")
+	}
+	a.scm.draft.Set("")
+	tt.Frame()
+	if !tt.HasExactText(want) {
+		t.Fatal("placeholder did not reappear after clearing draft")
+	}
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
+	}
+}

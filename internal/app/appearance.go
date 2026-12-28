@@ -576,6 +576,7 @@ func tpHoverCardDivider(p *themePalette) s.Color { return p.hoverCardDivider }
 func tpBadgeBG(p *themePalette) s.Color          { return p.badgeBG }
 func tpBadgeFG(p *themePalette) s.Color          { return p.badgeFG }
 func tpLSPPeekHeaderBG(p *themePalette) s.Color  { return p.lspPeekHeaderBG }
+func tpInputPlaceholder(p *themePalette) s.Color { return p.inputPlaceholder }
 
 func tpHoverBG(p *themePalette) s.Attr          { return p.hoverBG }
 func tpHoverFocusBG(p *themePalette) s.Attr     { return p.hoverFocusBG }
