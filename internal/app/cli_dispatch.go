@@ -182,6 +182,10 @@ func (m *windowManager) dispatchCLITasks(w *app, tasks []cliOpenTask) {
 }
 
 func (h *openHistory) startWindowsFromRequest(req cliRequest) []windowLaunch {
+	return h.startWindowsFromRequestWithRestore(req, true)
+}
+
+func (h *openHistory) startWindowsFromRequestWithRestore(req cliRequest, restoreLast bool) []windowLaunch {
 	if req.hasContent() {
 		var launches []windowLaunch
 		findLaunch := func(root string) int {
@@ -249,7 +253,7 @@ func (h *openHistory) startWindowsFromRequest(req cliRequest) []windowLaunch {
 		}
 		return launches
 	}
-	if req.windowMode == cliWindowNew {
+	if req.windowMode == cliWindowNew || !restoreLast {
 		return []windowLaunch{{restoreSession: false}}
 	}
 	if len(h.windows) > 0 {

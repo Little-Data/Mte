@@ -88,10 +88,11 @@ const (
 	previewMode            = "workbench.editor.enablePreview"
 	editorAssociations     = settings.EditorAssociations
 	sidebarVisible         = "window.showSidebar"
+	restoreWindows         = "window.restoreWindows"
 )
 
 func isUserOnlyPreference(key string) bool {
-	return key == displayLanguage || key == updateAutoCheck || key == updateAutoDownload || key == lspAutoStart || key == workspaceTrustEnabled
+	return key == displayLanguage || key == updateAutoCheck || key == updateAutoDownload || key == lspAutoStart || key == workspaceTrustEnabled || key == restoreWindows
 }
 
 const (
@@ -193,6 +194,7 @@ var preferences = []preference{
 	{displayLanguage, sectionWorkbenchAppearance, true, loc.Messages.DisplayLanguage, loc.DisplayLanguageDescription, "system", []string{"system", "zh-Hans", "en"}},
 	{colorTheme, sectionWorkbenchAppearance, true, loc.Messages.ColorTheme, loc.ColorThemeDescription, "system", []string{"light", "dark", "system"}},
 	{sidebarVisible, sectionWorkbenchAppearance, false, loc.Messages.ShowSidebar, loc.ShowSidebarDescription, "true", nil},
+	{restoreWindows, sectionWorkbenchAppearance, true, loc.Messages.RestoreLastWorkspace, loc.RestoreLastWorkspaceDescription, "true", nil},
 	{fontSize, sectionEditorDisplay, true, loc.Messages.FontSize, loc.FontSizeDescription, "14", []string{"10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "22", "24", "26", "28", "32"}},
 	{wordWrap, sectionEditorDisplay, true, loc.Messages.WordWrap, loc.WordWrapDescription, "false", nil},
 	{lineNumbers, sectionEditorDisplay, false, loc.Messages.LineNumbers, loc.LineNumbersDescription, "on", []string{"on", "relative", "off"}},

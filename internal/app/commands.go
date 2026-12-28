@@ -86,6 +86,7 @@ func (a *app) availableCommands() commandList {
 	cmds.add(loc.View(), loc.ShowExplorer(), "show explorer", a.keys.text("workbench.explorer"), func() { a.showPanel(explorer) })
 	cmds.add(loc.View(), loc.CmdShowSource(), "source control git", a.keys.text("workbench.git"), func() { a.showPanel(source) })
 	if a.root.Get() != "" {
+		cmds.add(loc.File(), loc.CloseFolder(), "close folder workspace 关闭文件夹 关闭工作区", a.keys.text("workbench.closeFolder"), a.closeFolder)
 		cmds.add(loc.CmdNavigation(), loc.QuickWorkspaceSymbol(), "go to symbol in workspace # 搜索工作区的符号", "", func() { a.quickMode("#") })
 		cmds.add(loc.Search(), loc.QuickText(), "quick text search % 快速搜索工作区内容", "", func() { a.quickMode("%") })
 		cmds.add(loc.Search(), loc.FindInFiles(), "find in files 全局搜索 工作区搜索", a.keys.text("workbench.find"), func() { a.find(1) })

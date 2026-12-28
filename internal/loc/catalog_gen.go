@@ -1426,6 +1426,18 @@ func (msgs Messages) OpenFolderMenu() string {
 	return Catalog.Format(msgs.locale, "openFolderMenu", nil)
 }
 
+// CloseFolder says "关闭文件夹"
+// in the language the app shows.
+func CloseFolder() string {
+	return Catalog.Say("closeFolder", nil)
+}
+
+// CloseFolder says "关闭文件夹"
+// in the language of msgs.
+func (msgs Messages) CloseFolder() string {
+	return Catalog.Format(msgs.locale, "closeFolder", nil)
+}
+
 // CloseTab says "关闭标签页"
 // in the language the app shows.
 func CloseTab() string {
@@ -2564,6 +2576,30 @@ func ShowSidebarDescription() string {
 // in the language of msgs.
 func (msgs Messages) ShowSidebarDescription() string {
 	return Catalog.Format(msgs.locale, "showSidebarDescription", nil)
+}
+
+// RestoreLastWorkspace says "启动时恢复上次打开的项目"
+// in the language the app shows.
+func RestoreLastWorkspace() string {
+	return Catalog.Say("restoreLastWorkspace", nil)
+}
+
+// RestoreLastWorkspace says "启动时恢复上次打开的项目"
+// in the language of msgs.
+func (msgs Messages) RestoreLastWorkspace() string {
+	return Catalog.Format(msgs.locale, "restoreLastWorkspace", nil)
+}
+
+// RestoreLastWorkspaceDescription says "无参数启动时自动重新打开上次的窗口与文件夹；关闭后启动将打开空窗口。"
+// in the language the app shows.
+func RestoreLastWorkspaceDescription() string {
+	return Catalog.Say("restoreLastWorkspaceDescription", nil)
+}
+
+// RestoreLastWorkspaceDescription says "无参数启动时自动重新打开上次的窗口与文件夹；关闭后启动将打开空窗口。"
+// in the language of msgs.
+func (msgs Messages) RestoreLastWorkspaceDescription() string {
+	return Catalog.Format(msgs.locale, "restoreLastWorkspaceDescription", nil)
 }
 
 // Light says "浅色"

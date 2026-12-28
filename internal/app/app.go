@@ -289,6 +289,30 @@ func (a *app) openPath(path string) {
 	})
 }
 
+func (a *app) closeFolder() {
+	if a.root.Peek() == "" || a.sessionBusy() {
+		return
+	}
+	a.guard(nil, func() {
+		a.stopLoad()
+		a.leaveSession()
+		a.returnAllEditorViews()
+		a.releaseAllTabResources()
+		a.tabs.Set(nil)
+		a.files.clip.Set(fileClip{})
+		a.files.compare = ""
+		a.switchWorkspace("")
+		if a.manager != nil {
+			a.manager.claimEmptySession(a)
+			a.manager.syncTitle(a)
+			a.manager.syncMenu()
+		}
+		a.expanded.Clear()
+		a.query.Set("")
+		a.showPanel(explorer)
+	})
+}
+
 // Only a workspace change resets Quick Open history and Git state.
 // The same workbench can be mounted again when its language changes.
 func (a *app) switchWorkspace(path string) {
@@ -415,6 +439,7 @@ func (a *app) menu(goos string) *mygo.Menu {
 		item(loc.SaveAs(), "workbench.saveAs"), item(loc.SaveAll(), "workbench.saveAll"), auto,
 		mygo.Separator(), item(loc.CloseTab(), "workbench.close"),
 		item(loc.CloseOthers(), "workbench.closeOthers"), item(loc.CloseRight(), "workbench.closeRight"),
+		item(loc.CloseFolder(), "workbench.closeFolder"),
 		item(loc.CmdCloseWindow(), "workbench.closeWindow"),
 	)
 	menus := []*mygo.MenuItem{
@@ -588,7 +613,8 @@ func Run() {
 		if req.cliMode || req.launched {
 			mygo.App.Focus()
 		}
-		launches := history.startWindowsFromRequest(req)
+		restoreLast := bootPrefs.value(restoreWindows, userScope) != "false"
+		launches := history.startWindowsFromRequestWithRestore(req, restoreLast)
 		for _, launch := range launches {
 			mgr.openLaunch(launch, waitSess)
 		}
