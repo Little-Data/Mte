@@ -34,6 +34,7 @@ type updateDialogModel struct {
 	view     *ui.Signal[updateViewState]
 	progress *ui.Signal[updateProgress]
 	theme    *ui.Signal[mygo.ThemeSource]
+	title    *ui.Signal[string]
 	icon     *ui.Bitmap
 	actions  updateDialogActions
 	fit      func(height int)
@@ -74,37 +75,59 @@ func (w *nativeUpdateWindow) loadIcon() *ui.Bitmap {
 }
 
 const (
-	updatePadTop    = 18
-	updatePadSide   = 20
-	updatePadBottom = 16
-	updateIconSize  = 40
-	updateIconRad   = 9
-	updateFootGap   = 14
-	updateBtnHeight = 28
+	updateTitleBarHeight = 34
+	updatePadTop         = 10
+	updatePadSide        = 20
+	updatePadBottom      = 16
+	updateIconSize       = 40
+	updateIconRad        = 9
+	updateFootGap        = 14
+	updateBtnHeight      = 28
 )
 
 func updateWindowSize(v updateViewState) (width, height int) {
+	const barDelta = updateTitleBarHeight + (updatePadTop - 18)
 	switch v.phase {
 	case updatePhaseAvailable:
 		if strings.TrimSpace(v.notes) != "" {
-			return 550, 456
+			return 550, 456 + barDelta
 		}
-		return 520, 126
+		return 520, 126 + barDelta
 	case updatePhaseError:
 		if strings.TrimSpace(v.errDetail) != "" {
-			return 480, 232
+			return 480, 232 + barDelta
 		}
-		return 420, 130
+		return 420, 130 + barDelta
 	case updatePhaseDownloading:
-		return 430, 154
+		return 430, 154 + barDelta
 	case updatePhaseChecking, updatePhaseInstalling:
-		return 430, 142
+		return 430, 142 + barDelta
 	case updatePhaseUnavailable:
-		return 440, 148
+		return 440, 148 + barDelta
 	case updatePhaseReady:
-		return 440, 136
+		return 440, 136 + barDelta
 	default:
-		return 420, 130
+		return 420, 130 + barDelta
+	}
+}
+
+func updateWindowOptions(title string, width, height int) mygo.WindowOptions {
+	return mygo.WindowOptions{
+		Title:             title,
+		Width:             width,
+		Height:            height,
+		MinWidth:          400,
+		MinHeight:         110 + updateTitleBarHeight,
+		UseContentSize:    true,
+		Hidden:            true,
+		DisableResize:     true,
+		DisableMinimize:   true,
+		DisableMaximize:   true,
+		DisableFullScreen: true,
+		TitleBarStyle:     mygo.TitleBarHidden,
+		TitleBarHeight:    updateTitleBarHeight,
+		CornerRadius:      10,
+		BackgroundColor:   "light-dark(#f8f8f8, #181818)",
 	}
 }
 
@@ -141,10 +164,12 @@ func (w *nativeUpdateWindow) show(view updateViewState, prog updateProgress, foc
 		return
 	}
 
+	title := loc.UpdateDialogTitle()
 	model = &updateDialogModel{
 		view:     ui.NewSignal(view),
 		progress: ui.NewSignal(prog),
 		theme:    ui.NewSignal(themeMode),
+		title:    ui.NewSignal(title),
 		icon:     icon,
 		actions: updateDialogActions{
 			install:         w.svc.InstallPending,
@@ -161,23 +186,13 @@ func (w *nativeUpdateWindow) show(view updateViewState, prog updateProgress, foc
 	w.model = model
 	w.mu.Unlock()
 
-	win = mygo.NewWindow(mygo.WindowOptions{
-		Title:             loc.UpdateDialogTitle(),
-		Width:             width,
-		Height:            height,
-		MinWidth:          400,
-		MinHeight:         110,
-		UseContentSize:    true,
-		Hidden:            true,
-		DisableResize:     true,
-		DisableMaximize:   true,
-		DisableFullScreen: true,
-		CornerRadius:      10,
-		BackgroundColor:   "light-dark(#f8f8f8, #181818)",
-		Content:           ui.View(func() { updateDialogView(model) }),
-	})
+	opts := updateWindowOptions(title, width, height)
+	opts.Content = ui.View(func() { updateDialogView(model) })
+	win = mygo.NewWindow(opts)
 	win.SetMenu(mygo.NewMenu(nil))
-	win.SetWindowButtonsTheme(themeMode)
+	if runtime.GOOS != "darwin" {
+		win.SetWindowButtonsTheme(themeMode)
+	}
 	win.OnClosed(func() {
 		w.mu.Lock()
 		if w.win == win {
@@ -247,7 +262,9 @@ func (w *nativeUpdateWindow) setTheme(mode mygo.ThemeSource) {
 	if win == nil || win.IsDestroyed() || model == nil {
 		return
 	}
-	win.SetWindowButtonsTheme(mode)
+	if runtime.GOOS != "darwin" {
+		win.SetWindowButtonsTheme(mode)
+	}
 	win.Update(func() {
 		model.theme.Set(mode)
 	})
@@ -256,14 +273,20 @@ func (w *nativeUpdateWindow) setTheme(mode mygo.ThemeSource) {
 func (w *nativeUpdateWindow) setTitle(title string) {
 	w.mu.Lock()
 	win := w.win
+	model := w.model
 	w.mu.Unlock()
 	if win != nil && !win.IsDestroyed() {
 		win.SetTitle(title)
+		if model != nil && model.title != nil {
+			win.Update(func() {
+				model.title.Set(title)
+			})
+		}
 	}
 }
 
 func (w *nativeUpdateWindow) fitHeight(height int) {
-	height = min(max(height, 110), 480)
+	height = min(max(height, 110+updateTitleBarHeight), 480+updateTitleBarHeight)
 	w.mu.Lock()
 	win := w.win
 	width := w.lastW
@@ -334,12 +357,20 @@ func updateDialogView(m *updateDialogModel) {
 
 	root := ui.Column().Style(
 		s.Width(s.Fill), s.Height(s.Fill),
-		s.Padding(updatePadTop, updatePadSide, updatePadBottom, updatePadSide),
-		s.Gap(updateFootGap),
 		s.Background(s.Palette.Inverse), s.TextColor(ink), s.FontSize(13),
 	)
 	if lang := i18n.Locale(); runtime.GOOS == "darwin" && (lang == "" || strings.HasPrefix(lang, "zh")) {
 		root.Style(s.Font("PingFang SC"))
+	}
+
+	bar := c.TitleBar()
+	titleText := func() string {
+		if m.title != nil {
+			if t := m.title.Get(); t != "" {
+				return t
+			}
+		}
+		return loc.UpdateDialogTitle()
 	}
 
 	layoutView := ui.NewMemo(func() updateViewState {
@@ -369,12 +400,35 @@ func updateDialogView(m *updateDialogModel) {
 		}
 	})
 
-	var bodyEl, footerEl ui.Element
+	var titleBarEl, bodyEl, footerEl ui.Element
 	var lastFitted int
 	root.Children(func() {
-		ui.DynamicOn(layoutView.Get, func(v updateViewState) {
-			lastFitted = 0
-			updateDialogContent(c, m, v, autoDownload, &bodyEl, &footerEl)
+		ui.Row().Ref(&titleBarEl).DragWindow().Style(
+			fixedRow, s.Width(s.Fill), s.Background(s.Palette.Inverse),
+			s.Dynamic(func() s.Attr {
+				b := bar.Get()
+				h := max(float32(updateTitleBarHeight), b.Height)
+				if b.Right > 0 && b.Left == 0 {
+					return s.Of(s.Height(h), s.Justify(s.Start), s.Padding(0, b.Right+12, 0, updatePadSide))
+				}
+				inset := max(b.Left, b.Right) + 12
+				return s.Of(s.Height(h), s.Justify(s.Center), s.Padding(0, inset, 0, inset))
+			}),
+		).Children(func() {
+			ui.Text(titleText).Style(
+				single, s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(muted), s.FixedLineHeight(16),
+			)
+		})
+
+		ui.Column().Style(
+			fill,
+			s.Padding(updatePadTop, updatePadSide, updatePadBottom, updatePadSide),
+			s.Gap(updateFootGap),
+		).Children(func() {
+			ui.DynamicOn(layoutView.Get, func(v updateViewState) {
+				lastFitted = 0
+				updateDialogContent(c, m, v, autoDownload, &bodyEl, &footerEl)
+			})
 		})
 	})
 	root.Draw(func(*ui.Painter, ui.Rect) {
@@ -387,8 +441,12 @@ func updateDialogView(m *updateDialogModel) {
 		if hasScrollArea {
 			return
 		}
+		titleH := float32(updateTitleBarHeight)
+		if titleBarEl.Valid() && titleBarEl.Bounds().H > 0 {
+			titleH = titleBarEl.Bounds().H
+		}
 		contentH := max(bodyEl.Bounds().H, float32(updateIconSize))
-		want := int(contentH + footerEl.Bounds().H + updatePadTop + updateFootGap + updatePadBottom + 0.999)
+		want := int(titleH + contentH + footerEl.Bounds().H + updatePadTop + updateFootGap + updatePadBottom + 0.999)
 		if want != lastFitted && want > 0 {
 			lastFitted = want
 			m.fit(want)

@@ -19,9 +19,11 @@ type editorID string
 const (
 	// File editors registered in the Open With / Editor Associations registry.
 	editorText            editorID = "default"
+	editorCSV             editorID = "mte.csvEditor"
 	editorMarkdownPreview editorID = "mte.markdownPreview"
 	editorImagePreview    editorID = "mte.imagePreview"
 	editorVideoPreview    editorID = "mte.videoPreview"
+	editorAudioPreview    editorID = "mte.audioPreview"
 
 	// Built-in fallback view shown when a binary file is opened in the text editor.
 	editorBinaryNotice editorID = "mte.binaryNotice"
@@ -95,9 +97,11 @@ func newEditorRegistry() *editorRegistry {
 	}
 	// Layer 1: register all built-in editor host panes.
 	r.registerPane(textEditorPane{})
+	r.registerPane(csvEditorPane{})
 	r.registerPane(markdownPreviewPane{})
 	r.registerPane(imagePreviewPane{})
 	r.registerPane(videoPreviewPane{})
+	r.registerPane(audioPreviewPane{})
 	r.registerPane(binaryNoticePane{})
 	r.registerPane(diffEditorPane{})
 	r.registerPane(mergeEditorPane{})
@@ -112,6 +116,18 @@ func newEditorRegistry() *editorRegistry {
 		Matches:    func(string) bool { return true },
 		CanOpen:    func(string) bool { return true },
 		TextBacked: func(string) bool { return true },
+	})
+	r.registerFileEditor(fileEditorSpec{
+		ID:         editorCSV,
+		Label:      loc.EditorCSVName,
+		Detail:     loc.EditorBuiltin,
+		Priority:   editorPriorityDefault,
+		Matches:    isCSVPath,
+		CanOpen:    func(string) bool { return true },
+		TextBacked: func(string) bool { return true },
+		ShouldFallback: func(doc *document) bool {
+			return doc != nil && doc.buffer != nil && doc.buffer.Len() > maxCSVEditorBytes
+		},
 	})
 	r.registerFileEditor(fileEditorSpec{
 		ID:         editorMarkdownPreview,
@@ -157,6 +173,15 @@ func newEditorRegistry() *editorRegistry {
 		Matches:  isVideoPath,
 		CanOpen:  canOpenVideoPath,
 		Load:     loadVideoDocument,
+	})
+	r.registerFileEditor(fileEditorSpec{
+		ID:       editorAudioPreview,
+		Label:    loc.EditorAudioPreviewName,
+		Detail:   loc.EditorBuiltin,
+		Priority: editorPriorityDefault,
+		Matches:  isAudioPath,
+		CanOpen:  isAudioPath,
+		Load:     loadAudioDocument,
 	})
 	return r
 }

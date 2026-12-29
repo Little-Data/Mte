@@ -129,9 +129,15 @@ func (a *app) saveAs(d *document, enc textfile.Encoding, done func()) {
 			d.saving.Set(false)
 			if err != nil {
 				c.Toast(err.Error())
+				if a.manager != nil {
+					a.manager.onQuitCanceled()
+				}
 				return
 			}
 			if name == "" || len(a.tabs.viewsOf(d)) == 0 {
+				if a.manager != nil {
+					a.manager.onQuitCanceled()
+				}
 				return
 			}
 			if a.files.busy {
@@ -209,8 +215,11 @@ func (a *app) writeVersion(d *document, enc textfile.Encoding, target string, do
 				a.adoptSavePath(d, target, file)
 				a.reload()
 			} else {
-				if filepath.Base(d.path) == ".gitignore" {
-					a.scm.rescan()
+				if base := filepath.Base(d.path); base == ".gitignore" || base == ".ignore" {
+					a.quick.resetIndex(a.root.Peek())
+					if base == ".gitignore" {
+						a.scm.rescan()
+					}
 				}
 				a.reloadContents()
 			}
@@ -234,6 +243,7 @@ func (a *app) writeVersion(d *document, enc textfile.Encoding, target string, do
 				a.lsp.reconcile(a)
 			}
 			a.lsp.notifySaved(a, d)
+			a.reloadSettingsIfMatch(d.path)
 			if done != nil {
 				done()
 			}

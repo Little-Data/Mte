@@ -243,7 +243,11 @@ index 42ed503..61bf93a 100644
 +		e.codes = rope.New(strings.Repeat(string(e.uniform), e.total))
 +		e.uniform = 0
 +	}
- 	e.count(e.codes.Slice(a, z), -1)
+ 	old := e.codes.Slice(a, z)
+ 	if old == codes {
+ 		return e
+ 	}
+ 	e.count(old, -1)
  	e.count(codes, 1)
  	e.codes = e.codes.Replace(a, z, codes)
 -	return e
@@ -264,14 +268,12 @@ index 42ed503..61bf93a 100644
  	for i := m; i < k; i++ {
  		switch {
  		case endLine < n:
-@@ -171,7 +273,10 @@ func (e lineEnds) made(line, endLine, k int, own string) string {
- // makes no new such pair, as giving it \r would with another empty line
- // after it.
+@@ -174,7 +276,7 @@ func (e lineEnds) made(line, endLine, k int, own string) string {
  func fixCR(text rope.Text, ends lineEnds, from, to int) lineEnds {
+ 	if ends.cr == 0 {
+ 		return ends
+ 	}
 -	for j := max(from, 0); j <= to && j+1 < ends.codes.Len(); j++ {
-+	if ends.cr == 0 {
-+		return ends
-+	}
 +	for j := max(from, 0); j <= to && j+1 < ends.len(); j++ {
  		if ends.at(j) == endCR && ends.at(j+1) == endLF && text.LineStart(j+1) == text.LineEnd(j+1) {
  			ends = ends.replace(j+1, j+2, string(endCRLF))
@@ -350,6 +352,37 @@ index 005ba41..3c3afdd 100644
  }
  
  // checkReads checks that what b writes reads back as b's text: the same
+@@ -652,7 +655,7 @@ func TestWriteToShortWrite(t *testing.T) {
+ // their endings, worked out from the whole text rather than by chunk.
+ func wantWritten(s Snapshot) string {
+ 	lines := strings.Split(s.t.String(), "\n")
+-	codes := s.ends.codes.String()
++	codes := s.ends.slice(0, s.ends.len())
+ 	var out strings.Builder
+ 	for i, line := range lines {
+ 		out.WriteString(line)
+@@ -736,17 +739,16 @@ func TestLineEndsReplaceUnchanged(t *testing.T) {
+ 		strings.Repeat("c", 2*rope.ChunkBytes),
+ 		strings.Repeat("ncr", rope.ChunkBytes),
+ 	} {
+-		e := lineEnds{codes: rope.New(codes)}
+-		e.count(codes, 1)
++		e := newLineEndsFromCodes(codes)
+ 		for _, r := range [][2]int{{0, 0}, {1, 2}, {rope.ChunkBytes - 2, rope.ChunkBytes + 2}, {0, len(codes)}} {
+ 			got := e.replace(r[0], r[1], codes[r[0]:r[1]])
+-			if !got.codes.Same(e.codes) || got.crlf != e.crlf || got.cr != e.cr {
++			if !got.same(e) || !got.codes.Same(e.codes) || got.crlf != e.crlf || got.cr != e.cr {
+ 				t.Fatalf("unchanged range %v rebuilt the endings", r)
+ 			}
+ 		}
+ 		a, z := rope.ChunkBytes-2, rope.ChunkBytes+2
+ 		want := codes[:a] + "rnc" + codes[z:]
+ 		got := e.replace(a, z, "rnc")
+-		if got.codes.String() != want || got.crlf != strings.Count(want, "c") || got.cr != strings.Count(want, "r") || e.codes.String() != codes {
++		if got.slice(0, got.len()) != want || got.crlf != strings.Count(want, "c") || got.cr != strings.Count(want, "r") || e.slice(0, e.len()) != codes {
+ 			t.Fatal("changed range did not preserve the endings and their counts")
+ 		}
+ 	}
 diff --git a/ui/editor/lines.go b/ui/editor/lines.go
 index d923372..c524153 100644
 --- a/ui/editor/lines.go

@@ -17,10 +17,12 @@ const (
 	cliFlagLaunched            = "--mte-launched"
 	cliFlagStdinFile           = "--mte-stdin-file"
 	cliFlagWaitFile            = "--mte-wait-file"
-	cliFlagInstallPath         = "--mte-install-path"
-	cliFlagUninstallPath       = "--mte-uninstall-path"
-	cliFlagInstallContextMenu  = "--mte-install-context-menu"
-	cliFlagUninstallContextMenu = "--mte-uninstall-context-menu"
+	cliFlagInstallPath               = "--mte-install-path"
+	cliFlagUninstallPath             = "--mte-uninstall-path"
+	cliFlagInstallContextMenu        = "--mte-install-context-menu"
+	cliFlagUninstallContextMenu      = "--mte-uninstall-context-menu"
+	cliFlagInstallFileAssociations   = "--mte-install-file-associations"
+	cliFlagUninstallFileAssociations = "--mte-uninstall-file-associations"
 )
 
 type cliWindowMode int
@@ -47,10 +49,13 @@ type cliRequest struct {
 	launched             bool
 	showHelp             bool
 	showVersion          bool
-	installPath          bool
-	uninstallPath        bool
-	installContextMenu   bool
-	uninstallContextMenu bool
+	installPath                bool
+	uninstallPath              bool
+	installContextMenu         bool
+	uninstallContextMenu       bool
+	installFileAssociations    bool
+	installFileAssociationsRaw string
+	uninstallFileAssociations  bool
 	windowMode           cliWindowMode
 	gotoMode      bool
 	wait          bool
@@ -123,6 +128,20 @@ func parseCLIArgsWithStat(args []string, workingDir string, statFn func(string) 
 			continue
 		case arg == cliFlagUninstallContextMenu:
 			req.uninstallContextMenu = true
+			continue
+		case arg == cliFlagInstallFileAssociations:
+			req.installFileAssociations = true
+			if i+1 < len(args) {
+				i++
+				req.installFileAssociationsRaw = args[i]
+			}
+			continue
+		case strings.HasPrefix(arg, cliFlagInstallFileAssociations+"="):
+			req.installFileAssociations = true
+			req.installFileAssociationsRaw = strings.TrimPrefix(arg, cliFlagInstallFileAssociations+"=")
+			continue
+		case arg == cliFlagUninstallFileAssociations:
+			req.uninstallFileAssociations = true
 			continue
 		case arg == cliFlagStdinFile:
 			if i+1 >= len(args) {

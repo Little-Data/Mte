@@ -208,6 +208,31 @@ func (r *Registry) LineTokenizer(lang *editor.Language) editor.Tokenizer {
 	return nil
 }
 
+// LineTokens appends the syntax tokens for line of snap under lang into dst.
+// For limn languages it reuses the active highlighter's cached multi-line
+// tokens when available; otherwise it tokenizes a short local window ending at
+// line via the language's line tokenizer.
+func (r *Registry) LineTokens(lang *editor.Language, snap editor.Snapshot, line int, dst []editor.Token) []editor.Token {
+	if lang == nil || line < 0 || line >= snap.LineCount() {
+		return dst
+	}
+	if out, ok := lookupLimnLineTokens(lang.Name, snap, line, dst); ok {
+		return out
+	}
+	tok := r.LineTokenizer(lang)
+	if tok == nil {
+		return dst
+	}
+	startLine := max(0, line-15)
+	var state uint64
+	var scratch []editor.Token
+	for i := startLine; i < line; i++ {
+		_, state = tok.Tokenize(snap.Line(i), state, scratch[:0])
+	}
+	out, _ := tok.Tokenize(snap.Line(line), state, dst)
+	return out
+}
+
 // For returns the highest-priority language matching filename, or nil.
 func (r *Registry) For(filename string) *editor.Language {
 	if r == nil {
@@ -412,7 +437,7 @@ func buildLimnEntry(spec *limnBuiltinSpec, canonical string, base *editor.Langua
 		}
 	}
 
-	lang.Tokenizer = newLazyLimnTokenizer(spec)
+	lang.Tokenizer = newLazyLimnTokenizer(spec, canonical)
 
 	aliases := make([]string, 0, 1+len(spec.aliases))
 	aliases = append(aliases, spec.name)
@@ -478,7 +503,7 @@ func buildMTEEntry(
 				return nil, fmt.Errorf("mte override %q: limn grammar %q unavailable", spec.Name, spec.Limn)
 			}
 		} else {
-			lang.Tokenizer = newLazyLimnTokenizer(ls)
+			lang.Tokenizer = newLazyLimnTokenizer(ls, lang.Name)
 			lineTok = fallback
 		}
 	case spec.Rules != nil:
@@ -623,7 +648,7 @@ func (r *Registry) buildUserEntry(
 				fallback = mygoLang.Tokenizer
 			}
 		}
-		lang.Tokenizer = newLazyLimnTokenizer(ls)
+		lang.Tokenizer = newLazyLimnTokenizer(ls, lang.Name)
 		lineTok = fallback
 	}
 

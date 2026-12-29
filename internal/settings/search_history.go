@@ -7,7 +7,7 @@ import (
 )
 
 func (s Store) searchHistoryPath(root string) string {
-	return filepath.Join(s.Dir, "search", filepath.Base(s.Path(root)))
+	return filepath.Join(s.Dir, "search", s.workspaceHashName(root))
 }
 
 func (s Store) LoadSearchHistory(root string) ([]string, error) {

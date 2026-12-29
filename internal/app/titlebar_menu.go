@@ -237,6 +237,8 @@ func (a *app) buildFileMenu(m *ui.Menu) {
 	item(loc.CloseTab(), "workbench.close")
 	item(loc.CloseOthers(), "workbench.closeOthers")
 	item(loc.CloseRight(), "workbench.closeRight")
+	item(loc.CloseSaved(), "workbench.closeSaved")
+	item(loc.CloseAll(), "workbench.closeAll")
 	item(loc.ReopenClosed(), "workbench.reopenClosed")
 	item(loc.CloseFolder(), "workbench.closeFolder")
 	item(loc.CmdCloseWindow(), "workbench.closeWindow")
@@ -271,6 +273,10 @@ func (a *app) buildPreferencesMenu(m *ui.Menu) {
 			a.openSettingsAt(displayLanguage)
 		}
 	})
+	if a.baseStore().Dir != "" {
+		m.Separator()
+		m.Submenu(loc.Profiles(), a.buildProfilesMenu)
+	}
 }
 
 func (a *app) buildRecentMenu(m *ui.Menu) {
@@ -305,12 +311,13 @@ func (a *app) buildRecentMenu(m *ui.Menu) {
 
 func (a *app) buildEditMenu(m *ui.Menu) {
 	d := a.current()
+	hasCSV := d != nil && d.edit != nil && d.peekKind() == editorCSV
 	hasEdit := d != nil && d.edit != nil && !d.showingPreview()
 	hasDiff := d != nil && d.diff != nil
-	hasDoc := hasEdit || hasDiff
-	editable := hasEdit && !d.edit.ReadOnly || hasDiff && d.diff.Editable
+	hasDoc := hasEdit || hasDiff || hasCSV
+	editable := (hasEdit || hasCSV) && !d.edit.ReadOnly || hasDiff && d.diff.Editable
 	var activeBuf *editor.Buffer
-	if hasEdit && !d.edit.ReadOnly {
+	if (hasEdit || hasCSV) && !d.edit.ReadOnly {
 		activeBuf = d.edit.Buffer
 	} else if hasDiff && d.diff.Editable && d.diff.New != nil {
 		activeBuf = d.diff.New
@@ -337,8 +344,8 @@ func (a *app) buildEditMenu(m *ui.Menu) {
 	a.titleEditorMenuItem(m, loc.Copy(), editor.Copy, hasDoc)
 	a.titleEditorMenuItem(m, loc.Paste(), editor.Paste, editable)
 	m.Separator()
-	a.titleEditorMenuItem(m, loc.CmdFind(), editor.Find, hasDoc)
-	a.titleEditorMenuItem(m, loc.CmdReplace(), editor.FindReplace, editable)
+	a.titleEditorMenuItem(m, loc.CmdFind(), editor.Find, hasEdit || hasDiff)
+	a.titleEditorMenuItem(m, loc.CmdReplace(), editor.FindReplace, hasEdit && !d.edit.ReadOnly || hasDiff && d.diff.Editable)
 	m.Separator()
 	a.titleMenuItem(m, loc.FindInFiles(), "workbench.find", false)
 	a.titleMenuItem(m, loc.KeyReplaceFiles(), "workbench.replace", false)
@@ -351,12 +358,13 @@ func (a *app) buildEditMenu(m *ui.Menu) {
 
 func (a *app) buildSelectionMenu(m *ui.Menu) {
 	d := a.current()
+	hasCSV := d != nil && d.edit != nil && d.peekKind() == editorCSV
 	hasEdit := d != nil && d.edit != nil && !d.showingPreview()
 	hasDiff := d != nil && d.diff != nil
 	hasDoc := hasEdit || hasDiff
 	editable := hasEdit && !d.edit.ReadOnly || hasDiff && d.diff.Editable
 
-	a.titleEditorMenuItem(m, loc.CmdSelectAll(), editor.SelectAll, hasDoc)
+	a.titleEditorMenuItem(m, loc.CmdSelectAll(), editor.SelectAll, hasDoc || hasCSV)
 	a.titleEditorMenuItem(m, loc.CmdExpandSelection(), editor.SelectLarger, hasDoc)
 	a.titleEditorMenuItem(m, loc.CmdShrinkSelection(), editor.SelectSmaller, hasDoc)
 	m.Separator()
@@ -379,7 +387,28 @@ func (a *app) runEditorMenuCommand(cmd editor.Command) {
 		return
 	}
 	d := a.current()
-	if d == nil || d.showingPreview() {
+	if d == nil {
+		return
+	}
+	if d.edit != nil && d.peekKind() == editorCSV && d.csv != nil {
+		c := ui.Current()
+		switch cmd {
+		case editor.Undo:
+			d.csv.undo()
+		case editor.Redo:
+			d.csv.redo()
+		case editor.Cut:
+			d.csv.cut(c)
+		case editor.Copy:
+			d.csv.copy(c)
+		case editor.Paste:
+			d.csv.paste(c)
+		case editor.SelectAll:
+			d.csv.selectAll()
+		}
+		return
+	}
+	if d.showingPreview() {
 		return
 	}
 	if d.diff != nil {

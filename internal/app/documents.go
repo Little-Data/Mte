@@ -39,11 +39,13 @@ type document struct {
 	gitEdit    *gitEditor // Mounted text view only.
 	lspPeek     *lspPeek               // Mounted text view inline peek (definitions/references).
 	hover       *editorHoverController // Mounted text view hover lifecycle controller.
-	hasBlocks   bool
-	blameInlays []editor.Inlay
-	lspInlays   []editor.Inlay
-	hasInlays   bool
-	blame       *ui.Signal[*gitBlameData]
+	hasBlocks        bool
+	blameInlays      []editor.Inlay
+	lspInlays        []editor.Inlay
+	hasInlays        bool
+	lspHighlights    []editor.TextBackground
+	searchHighlights []editor.TextBackground
+	blame            *ui.Signal[*gitBlameData]
 	blameOwner *gitBlameOwner
 	merge      *ui.Signal[*mergeEditor]
 	indent   *ui.Signal[editor.Indentation]
@@ -53,7 +55,9 @@ type document struct {
 	rendered        *ui.Signal[bool]     // Kept synced with preview modes for compatibility.
 	image           *imagePreview        // Raster images have no text buffer.
 	imageZoom       *imagePreviewZoom    // Per-view zoom and scroll state for image preview.
+	csv             *csvEditorState      // Per-view virtualized table state for CSV editor.
 	video           *videoPreview        // Native video preview player and playback state.
+	audio           *audioPreview        // Native audio preview player and playback state.
 	custom          any                  // Opaque payload owned by custom non-text editors.
 	binaryNotice    *binaryNoticeInfo    // Non-nil when displaying the binary file warning pane.
 	forcedBinary    bool                 // True when a binary file was forcibly opened as read-only text.
@@ -101,6 +105,9 @@ func (d *document) kind() editorID {
 	if d.video != nil {
 		return editorVideoPreview
 	}
+	if d.audio != nil {
+		return editorAudioPreview
+	}
 	if d.rendered != nil && d.rendered.Get() {
 		if isSVG(d.path) {
 			return editorImagePreview
@@ -134,6 +141,9 @@ func (d *document) releaseResources() {
 	}
 	if d.video != nil {
 		d.video.close()
+	}
+	if d.audio != nil {
+		d.audio.close()
 	}
 }
 
@@ -235,6 +245,54 @@ func (d *document) syncEditorInlays() {
 	d.edit.Refresh()
 }
 
+func (d *document) setLSPHighlights(bgs []editor.TextBackground) {
+	if d == nil || d.edit == nil || slices.Equal(d.lspHighlights, bgs) {
+		return
+	}
+	d.lspHighlights = bgs
+	d.syncEditorTextBackgrounds()
+}
+
+func (d *document) setSearchHighlights(bgs []editor.TextBackground, marks []editor.ScrollMark) {
+	if d == nil || d.edit == nil {
+		return
+	}
+	bgChanged := !slices.Equal(d.searchHighlights, bgs)
+	marksChanged := !slices.Equal(d.edit.ScrollMarks, marks)
+	if !bgChanged && !marksChanged {
+		return
+	}
+	d.searchHighlights = bgs
+	d.edit.ScrollMarks = marks
+	if bgChanged {
+		d.syncEditorTextBackgrounds()
+	} else {
+		d.edit.Refresh()
+	}
+}
+
+func (d *document) syncEditorTextBackgrounds() {
+	if d == nil || d.edit == nil {
+		return
+	}
+	if len(d.lspHighlights) == 0 && len(d.searchHighlights) == 0 {
+		if len(d.edit.TextBackgrounds) == 0 {
+			return
+		}
+		d.edit.TextBackgrounds = nil
+		d.edit.Refresh()
+		return
+	}
+	merged := make([]editor.TextBackground, 0, len(d.lspHighlights)+len(d.searchHighlights))
+	merged = append(merged, d.lspHighlights...)
+	merged = append(merged, d.searchHighlights...)
+	if slices.Equal(d.edit.TextBackgrounds, merged) {
+		return
+	}
+	d.edit.TextBackgrounds = merged
+	d.edit.Refresh()
+}
+
 func (d *document) title() string {
 	if d.panelView != "" {
 		return dockViewTitle(d.panelView)
@@ -286,6 +344,12 @@ func (d *document) modified() bool {
 func hasChanges(docs []*document) bool {
 	return slices.ContainsFunc(docs, func(d *document) bool {
 		return d.edit != nil && (d.saving.Peek() || d.modified())
+	})
+}
+
+func hasSaving(docs []*document) bool {
+	return slices.ContainsFunc(docs, func(d *document) bool {
+		return d.edit != nil && d.saving.Peek()
 	})
 }
 
@@ -404,8 +468,13 @@ func (a *app) activateWithFocus(g *editorGroup, index, line, col int, focus bool
 		d.edit.GoTo(editor.Pos{Line: line - 1, Col: max(0, col-1)})
 		a.nav.record(locationOf(g, d), true)
 	}
-	if focus && same && d.edit != nil && d.peekKind() == editorText {
-		g.editor.Focus()
+	if focus && same && d.edit != nil {
+		switch d.peekKind() {
+		case editorText:
+			g.editor.Focus()
+		case editorCSV:
+			g.focus()
+		}
 	}
 }
 

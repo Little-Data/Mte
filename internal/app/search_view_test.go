@@ -1,6 +1,8 @@
 package app
 
 import (
+	"fmt"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -9,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 
 	"mte/internal/loc"
+	"mte/internal/workspace"
 )
 
 func waitSearch(t *testing.T, tt *ui.Tester, text string) {
@@ -202,14 +205,154 @@ func TestSidebarSearchReplaceAndUndo(t *testing.T) {
 
 func TestSidebarSearchLimit(t *testing.T) {
 	root := t.TempDir()
-	write(t, root, "file.txt", strings.Repeat("x", resultLimit+1))
+	const count = resultLimit + 20
+	write(t, root, "file.txt", strings.Repeat("x", count))
 	a, tt := testApp(t, root)
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyH)
 	tt.Type("x")
-	tt.Advance(150 * time.Millisecond)
-	until(t, tt, func() bool { return tt.HasText("仅显示前 300") })
+	// Default search.maxResults (20000) does not truncate at 300.
+	waitSearch(t, tt, loc.SearchCount(1, count))
+	if b, ok := tt.AccessByRole(ui.RoleButton, "全部替换"); !ok || b.Disabled {
+		t.Fatal("replace all should be enabled when results fit within search.maxResults")
+	}
+
+	// Configuring a lower search.maxResults truncates results and disables Replace All.
+	a.changePreference(userScope, searchMaxResults, "50")
+	tt.Frame()
+	waitSearch(t, tt, loc.SearchTooMany("50"))
 	if b, ok := tt.AccessByRole(ui.RoleButton, "全部替换"); !ok || !b.Disabled || a.current() != nil {
 		t.Fatal("partial replace all enabled")
+	}
+
+	// Setting search.maxResults to 0 disables the cap and allows replacing >300 hits.
+	a.changePreference(userScope, searchMaxResults, "0")
+	tt.Frame()
+	waitSearch(t, tt, loc.SearchCount(1, count))
+	click(t, tt, "替换")
+	tt.Type("y")
+	click(t, tt, "全部替换")
+	waitReplacementReady(t, tt)
+	click(t, tt, loc.CmdReplace())
+	until(t, tt, func() bool { return a.current() != nil && !a.searchOptions.busy.Peek() })
+	if got := a.current().edit.Buffer.String(); got != strings.Repeat("y", count) {
+		t.Fatalf("expected all %d matches replaced, got len=%d", count, len(got))
+	}
+}
+
+func TestSidebarSearchUseExcludeSettingsAndIgnoreFiles(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, ".gitignore", "/.generated/\n*.tmp\n")
+	write(t, root, ".ignore", "!keep.tmp\n")
+	write(t, root, "src/main.go", "needle")
+	write(t, root, "keep.tmp", "needle")
+	write(t, root, "skip.tmp", "needle")
+	write(t, root, ".generated/cache.go", "needle")
+	write(t, root, "vendor/lib.go", "needle")
+	a, tt := testApp(t, root)
+	tt.Key(ui.Cmd|ui.Shift, ui.KeyF)
+	tt.Type("needle")
+	// By default, search.exclude (vendor/) and .gitignore (/.mygo/, *.tmp) apply,
+	// while .ignore (!keep.tmp) re-includes keep.tmp.
+	waitSearch(t, tt, loc.SearchCount(2, 2))
+
+	// Toggling off "Use Exclude Settings and Ignore Files" searches everything.
+	tt.Key(ui.Cmd|ui.Shift, ui.KeyJ)
+	click(t, tt, loc.SearchUseExcludeSettings())
+	waitSearch(t, tt, loc.SearchCount(5, 5))
+
+	// Manual "files to exclude" still applies even when exclude settings are off.
+	click(t, tt, loc.SearchExcludes())
+	tt.Type("*.tmp")
+	waitSearch(t, tt, loc.SearchCount(3, 3))
+
+	// Clear manual exclude and turn exclude settings back on.
+	tt.Key(ui.Cmd, ui.KeyA)
+	tt.Key(0, ui.KeyBackspace)
+	click(t, tt, loc.SearchUseExcludeSettings())
+	waitSearch(t, tt, loc.SearchCount(2, 2))
+
+	// Disabling search.useIgnoreFiles reveals gitignored files while keeping search.exclude.
+	a.changePreference(userScope, searchUseIgnoreFiles, "false")
+	tt.Frame()
+	waitSearch(t, tt, loc.SearchCount(4, 4))
+
+	if got := tt.Untracked(); len(got) != 0 {
+		t.Fatalf("untracked signal reads: %v", got)
+	}
+	if got := tt.StaticEffects(); len(got) != 0 {
+		t.Fatalf("static effects: %v", got)
+	}
+}
+
+func TestSidebarSearchSmartCaseCollapseGlobalAndSeed(t *testing.T) {
+	root := t.TempDir()
+	globalDir := t.TempDir()
+	globalIgnore := filepath.Join(globalDir, "ignore")
+	write(t, globalDir, "ignore", "*.globalbak\n")
+	prevGlobal := workspace.GlobalIgnorePath
+	workspace.GlobalIgnorePath = func() string { return globalIgnore }
+	t.Cleanup(func() { workspace.GlobalIgnorePath = prevGlobal })
+
+	write(t, root, "note.txt", "cat Cat CAT unique_seed\n")
+	write(t, root, "skip.globalbak", "cat\n")
+	for i := 0; i < 12; i++ {
+		write(t, root, fmt.Sprintf("f%02d.txt", i), "manyhit\n")
+	}
+	a, tt := testApp(t, root)
+
+	// 1. Global ignore hides skip.globalbak by default; disabling reveals it.
+	tt.Key(ui.Cmd|ui.Shift, ui.KeyF)
+	tt.Type("cat")
+	waitSearch(t, tt, loc.SearchCount(1, 3))
+	a.changePreference(userScope, searchUseGlobalIgnoreFiles, "false")
+	tt.Frame()
+	waitSearch(t, tt, loc.SearchCount(2, 4))
+	a.changePreference(userScope, searchUseGlobalIgnoreFiles, "true")
+	tt.Frame()
+	waitSearch(t, tt, loc.SearchCount(1, 3))
+
+	// 2. Smart Case: lowercase stays case-insensitive, uppercase becomes case-sensitive.
+	a.changePreference(userScope, searchSmartCase, "true")
+	tt.Frame()
+	waitSearch(t, tt, loc.SearchCount(1, 3))
+	tt.Key(ui.Cmd, ui.KeyA)
+	tt.Type("Cat")
+	waitSearch(t, tt, loc.SearchCount(1, 1))
+
+	// 3. Collapse Results: auto collapses >10 files, alwaysExpand expands all.
+	tt.Key(ui.Cmd, ui.KeyA)
+	tt.Type("manyhit")
+	waitSearch(t, tt, loc.SearchCount(12, 12))
+	if got := a.searchOptions.view.expanded.Len(); got != 0 {
+		t.Fatalf("auto collapse should collapse 12 files, got %d expanded", got)
+	}
+	a.changePreference(userScope, searchCollapseResults, searchCollapseExpand)
+	tt.Frame()
+	click(t, tt, loc.SearchRefresh())
+	waitSearch(t, tt, loc.SearchCount(12, 12))
+	if got := a.searchOptions.view.expanded.Len(); got != 12 {
+		t.Fatalf("alwaysExpand should expand all 12 files, got %d", got)
+	}
+
+	// 4. Seed search input from editor selection on Cmd+Shift+F.
+	tt.Key(ui.Cmd|ui.Shift, ui.KeyE)
+	tt.Frame()
+	d := openPreferenceFile(t, a, tt, "note.txt")
+	start := strings.Index(d.edit.Buffer.String(), "unique_seed")
+	d.edit.Select(start, start+len("unique_seed"))
+	a.tabs.active.Peek().editor.Focus()
+	tt.Frame()
+	tt.Key(ui.Cmd|ui.Shift, ui.KeyF)
+	if a.query.Peek() != "unique_seed" {
+		t.Fatalf("expected Cmd+Shift+F to seed editor selection, got %q", a.query.Peek())
+	}
+	waitSearch(t, tt, loc.SearchCount(1, 1))
+
+	if got := tt.Untracked(); len(got) != 0 {
+		t.Fatalf("untracked signal reads: %v", got)
+	}
+	if got := tt.StaticEffects(); len(got) != 0 {
+		t.Fatalf("static effects: %v", got)
 	}
 }
 
@@ -233,4 +376,31 @@ func TestSidebarReplaceSelection(t *testing.T) {
 		t.Fatal(tt.Texts())
 	}
 	checkBytes(t, d, "red red")
+}
+
+func TestSearchFocusFromCollapsedSidebar(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "file.txt", "hello world")
+	a, tt := testApp(t, root)
+
+	// Collapse sidebar while Explorer is active, then invoke Find in Files.
+	a.hidden.Set(true)
+	tt.Frame()
+	tt.Key(ui.Cmd|ui.Shift, ui.KeyF)
+	if a.hidden.Peek() || a.searchInput == nil || !ui.Untrack(a.searchInput.Focused) {
+		t.Fatalf("Find in Files did not focus search input when uncollapsing from Explorer: hidden=%v focused=%v",
+			a.hidden.Peek(), a.searchInput != nil && ui.Untrack(a.searchInput.Focused))
+	}
+
+	// Collapse sidebar while Search is already mounted, then invoke Find in Files again.
+	a.hidden.Set(true)
+	tt.Frame()
+	tt.Key(ui.Cmd|ui.Shift, ui.KeyF)
+	if a.hidden.Peek() || a.searchInput == nil || !ui.Untrack(a.searchInput.Focused) {
+		t.Fatalf("Find in Files did not focus mounted search input when uncollapsing sidebar: hidden=%v focused=%v",
+			a.hidden.Peek(), a.searchInput != nil && ui.Untrack(a.searchInput.Focused))
+	}
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Fatalf("unexpected untracked signal reads: %v", u)
+	}
 }

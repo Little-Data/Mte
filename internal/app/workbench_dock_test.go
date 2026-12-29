@@ -1,9 +1,11 @@
 package app
 
 import (
+	"os"
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -249,6 +251,17 @@ func TestDockReorderAndPersistence(t *testing.T) {
 	a := newConfiguredApp(root, store)
 	fakeTerminals(a)
 	tt := ui.NewTester(a.view, 1200, 720)
+	t.Cleanup(tt.Close)
+
+	// Initial mount alone must not schedule a spurious layout write.
+	tt.Advance(500 * time.Millisecond)
+	tt.Frame()
+	if a.dock.savePending != nil {
+		t.Fatal("initial mount unexpectedly scheduled workbench layout save")
+	}
+	if _, err := os.Stat(filepath.Join(store.Dir, "workbench_layout.json")); !os.IsNotExist(err) {
+		t.Fatalf("unexpected workbench_layout.json written on startup: %v", err)
+	}
 
 	// Open bottom panel and reorder Terminal before Problems.
 	a.showBottomTab(bottomTabProblems)
@@ -282,5 +295,46 @@ func TestDockReorderAndPersistence(t *testing.T) {
 	wantBottom2 := []workbenchViewID{viewTerminal, viewProblems}
 	if got := a2.dock.peekViewsIn(dockBottom); !slices.Equal(got, wantBottom2) {
 		t.Fatalf("persisted bottom tab order did not restore: got %v want %v", got, wantBottom2)
+	}
+}
+
+func TestDockedTerminalFocusFromCollapsedSidebar(t *testing.T) {
+	root := t.TempDir()
+	a, tt := testApp(t, root)
+	sessions := fakeTerminals(a)
+
+	// Start a terminal and dock it into the secondary sidebar.
+	tt.Key(ui.Ctrl, ui.KeyBackquote)
+	if len(*sessions) != 1 {
+		t.Fatalf("expected 1 terminal session, got %d", len(*sessions))
+	}
+	a.moveViewToDock(viewTerminal, dockRight, -1)
+	tt.Frame()
+	pane := a.terminals.active.Peek()
+	if pane == nil {
+		t.Fatal("missing active terminal pane")
+	}
+
+	// Collapse secondary sidebar, then reveal terminal via onViewShown.
+	a.dock.rightVisible.Set(false)
+	tt.Frame()
+	a.revealView(viewTerminal)
+	tt.Frame()
+	if !a.dock.rightVisible.Peek() || !tt.Focused("Shell 1") {
+		t.Fatalf("revealView did not focus terminal in uncollapsed secondary sidebar: visible=%v focused=%v",
+			a.dock.rightVisible.Peek(), tt.Focused("Shell 1"))
+	}
+
+	// Collapse secondary sidebar again, then focus via selectTerminalPane.
+	a.dock.rightVisible.Set(false)
+	tt.Frame()
+	a.selectTerminalPane(pane)
+	tt.Frame()
+	if !a.dock.rightVisible.Peek() || !tt.Focused("Shell 1") {
+		t.Fatalf("selectTerminalPane did not focus terminal in uncollapsed secondary sidebar: visible=%v focused=%v",
+			a.dock.rightVisible.Peek(), tt.Focused("Shell 1"))
+	}
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Fatalf("unexpected untracked signal reads: %v", u)
 	}
 }

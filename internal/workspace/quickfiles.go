@@ -48,6 +48,21 @@ func NewQuickIndex(ctx context.Context, root string) (*QuickIndex, error) {
 
 // NewQuickIndexFiltered indexes only paths visible to workspace search.
 func NewQuickIndexFiltered(ctx context.Context, root string, rules *Exclusions) (*QuickIndex, error) {
+	return NewQuickIndexWithOptions(ctx, root, rules, false)
+}
+
+// NewQuickIndexWithOptions indexes workspace paths, applying exclusion rules
+// and optionally .gitignore / .ignore files.
+func NewQuickIndexWithOptions(ctx context.Context, root string, rules *Exclusions, useIgnoreFiles bool) (*QuickIndex, error) {
+	return NewQuickIndexForSearch(ctx, root, SearchOptions{
+		Exclusions:     rules,
+		UseIgnoreFiles: useIgnoreFiles,
+	})
+}
+
+// NewQuickIndexForSearch indexes workspace paths using search exclusion and
+// ignore-file options.
+func NewQuickIndexForSearch(ctx context.Context, root string, opts SearchOptions) (*QuickIndex, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -56,8 +71,12 @@ func NewQuickIndexFiltered(ctx context.Context, root string, rules *Exclusions) 
 		return nil, err
 	}
 	defer r.Close()
+	var ignore *ignoreMatcher
+	if opts.UseIgnoreFiles || opts.UseGlobalIgnoreFiles {
+		ignore = newIgnoreMatcher(r, opts.UseIgnoreFiles, opts.UseGlobalIgnoreFiles)
+	}
 	idx := &QuickIndex{}
-	err = walkFiles(ctx, r, rules, func(name string) error {
+	err = walkFilesIn(ctx, r, ".", opts.Exclusions, ignore, func(name string) error {
 		idx.add(name)
 		return nil
 	})

@@ -38,7 +38,7 @@ func (p *terminalPanel) panes(g *terminalGroup, i int) {
 			pane.view = pane.View().Style(fill, s.Height(s.Fill))
 			if p.focusOnMount && pane == p.active.Peek() {
 				p.focusOnMount = false
-				pane.view.Focus()
+				pane.view.AutoFocus()
 			}
 		})
 	}
@@ -84,7 +84,7 @@ func (a *app) selectTerminalPane(pane *terminalPane) {
 	// group only the focus changes.
 	p.focusOnMount = !pane.view.Valid()
 	if !p.focusOnMount {
-		pane.view.Focus()
+		focusOrAutoFocus(pane.view)
 	}
 }
 

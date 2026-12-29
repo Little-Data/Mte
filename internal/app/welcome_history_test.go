@@ -92,3 +92,66 @@ func testWelcomeClearHistory(t *testing.T, size ui.Size) {
 		t.Fatal(tt.Untracked(), tt.StaticEffects())
 	}
 }
+
+func TestWelcomeRemoveSingleRecentEntry(t *testing.T) {
+	root, outsideDir := t.TempDir(), t.TempDir()
+	store := settings.Store{Dir: t.TempDir()}
+	write(t, outsideDir, "one.txt", "first")
+	write(t, outsideDir, "two.txt", "second")
+	one := filepath.Join(outsideDir, "one.txt")
+	two := filepath.Join(outsideDir, "two.txt")
+
+	a, tt, c := preferenceApp(t, root, store)
+	c.Post(func() { a.openPath(one) })
+	until(t, tt, func() bool { return a.current() != nil && a.current().path == one })
+	c.Post(func() { a.openPath(two) })
+	until(t, tt, func() bool { return a.current() != nil && a.current().path == two })
+	tt.Key(ui.Cmd, ui.KeyW)
+	tt.Key(ui.Cmd, ui.KeyW)
+	tt.Frame()
+
+	if !tt.HasExactText("重新打开 "+one) || !tt.HasExactText("重新打开 "+two) || !tt.HasExactText("重新打开 "+root) {
+		t.Fatalf("missing recent entries on welcome page: %q", tt.Texts())
+	}
+
+	// Right-click a single entry and remove it; other entries and the file on disk stay intact.
+	menu := explorerMenu(t, tt, "重新打开 "+one)
+	foundRemove := false
+	for _, item := range menu {
+		if item == "从最近打开中移除" {
+			foundRemove = true
+			break
+		}
+	}
+	if !foundRemove {
+		t.Fatalf("missing remove action in recent item context menu: %q", menu)
+	}
+	chooseExplorerItem(t, tt, "从最近打开中移除")
+	tt.Frame()
+
+	if tt.HasExactText("重新打开 "+one) || !tt.HasExactText("重新打开 "+two) || !tt.HasExactText("重新打开 "+root) {
+		t.Fatalf("expected only %s removed from welcome recent list: %q", one, tt.Texts())
+	}
+	a.history.wait()
+	h, err := store.LoadHistory()
+	if err != nil || len(h.Recent) != 2 {
+		t.Fatalf("expected 2 persisted recent entries after removing one: %+v (%v)", h, err)
+	}
+	if data, err := os.ReadFile(one); err != nil || string(data) != "first" {
+		t.Fatalf("removing recent entry modified or deleted file on disk: %q (%v)", data, err)
+	}
+
+	// Removing remaining entries shows the empty state.
+	explorerMenu(t, tt, "重新打开 "+two)
+	chooseExplorerItem(t, tt, "从最近打开中移除")
+	explorerMenu(t, tt, "重新打开 "+root)
+	chooseExplorerItem(t, tt, "从最近打开中移除")
+	tt.Frame()
+	if !tt.HasExactText("暂无历史记录") || tt.HasExactText("清除历史记录") {
+		t.Fatalf("expected empty recent history state: %q", tt.Texts())
+	}
+
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatal(tt.Untracked(), tt.StaticEffects())
+	}
+}

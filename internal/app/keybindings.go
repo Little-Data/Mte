@@ -134,6 +134,11 @@ func newKeymap(store settings.Store) *keymapState {
 	for _, spec := range allKeySpecs() {
 		k.defaults[spec.id] = spec.defaults
 	}
+	k.loadFromStore(store)
+	return k
+}
+
+func (k *keymapState) loadFromStore(store settings.Store) {
 	k.overrides, k.loadErr = store.LoadKeybindings()
 	keys := maps.Clone(k.defaults)
 	for id, names := range k.overrides {
@@ -156,11 +161,19 @@ func newKeymap(store settings.Store) *keymapState {
 		keys[id] = list
 	}
 	if k.loadErr != nil {
-		keys = k.defaults
+		keys = maps.Clone(k.defaults)
 	}
 	k.current = keys
 	k.indexBindings()
-	return k
+}
+
+func (a *app) reloadKeybindings(store settings.Store) {
+	if a.keys == nil {
+		return
+	}
+	a.keys.loadFromStore(store)
+	a.refreshEditorKeys()
+	a.keys.version.Set(a.keys.version.Peek() + 1)
 }
 
 func (k *keymapState) peek(id string) []hotkey { return k.current[id] }

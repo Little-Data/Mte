@@ -697,9 +697,66 @@ func TestUpdateDialogCompactLayoutAlignment(t *testing.T) {
 	if !dialogNear(float32(h)-(btn.Bounds.Y+btn.Bounds.H), updatePadBottom) {
 		t.Fatalf("OK button bottom inset = %.1f, want %d", float32(h)-(btn.Bounds.Y+btn.Bounds.H), updatePadBottom)
 	}
-	if fitted <= 0 || fitted > 140 {
+	if fitted <= updateTitleBarHeight || fitted > 140+updateTitleBarHeight {
 		t.Fatalf("unexpected fitted compact height = %d (window h=%d)", fitted, h)
 	}
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("untracked=%v staticEffects=%v", tt.Untracked(), tt.StaticEffects())
+	}
+}
+
+func TestUpdateWindowUnifiedTitleBarOptionsAndLayout(t *testing.T) {
+	opts := updateWindowOptions(loc.UpdateDialogTitle(), 420, 156)
+	if opts.TitleBarStyle != mygo.TitleBarHidden || opts.TitleBarHeight != updateTitleBarHeight {
+		t.Fatalf("unexpected title bar options: style=%q height=%d", opts.TitleBarStyle, opts.TitleBarHeight)
+	}
+	if !opts.DisableResize || !opts.DisableMinimize || !opts.DisableMaximize || !opts.DisableFullScreen {
+		t.Fatalf("expected fixed dialog window flags, got resize=%v min=%v max=%v fs=%v",
+			opts.DisableResize, opts.DisableMinimize, opts.DisableMaximize, opts.DisableFullScreen)
+	}
+
+	v := updateViewState{phase: updatePhaseUpToDate, current: "0.1.6"}
+	w, h := updateWindowSize(v)
+	model := &updateDialogModel{
+		view:     ui.NewSignal(v),
+		progress: ui.NewSignal(updateProgress{}),
+		theme:    ui.NewSignal(mygo.ThemeDark),
+		title:    ui.NewSignal(loc.UpdateDialogTitle()),
+	}
+	tt := ui.NewTester(func() { updateDialogView(model) }, float32(w), float32(h))
+
+	// Windows layout: right-side close button, title left-aligned with content edge.
+	tt.SetTitleBar(ui.TitleBar{Height: updateTitleBarHeight, Right: 46, Bottom: updateTitleBarHeight})
+	tt.Frame()
+	titleRect, ok := tt.Find(loc.UpdateDialogTitle())
+	if !ok {
+		t.Fatalf("missing integrated title bar label %q: %v", loc.UpdateDialogTitle(), tt.Texts())
+	}
+	if !dialogNear(titleRect.X, updatePadSide) {
+		t.Fatalf("Windows title X = %.1f, want %d", titleRect.X, updatePadSide)
+	}
+	if titleRect.Y+titleRect.H > updateTitleBarHeight {
+		t.Fatalf("title overflows title bar height %d: %+v", updateTitleBarHeight, titleRect)
+	}
+
+	// macOS layout: left-side traffic lights, title centered in the bar.
+	tt.SetTitleBar(ui.TitleBar{Height: updateTitleBarHeight, Left: 70, Bottom: updateTitleBarHeight})
+	tt.Frame()
+	macRect, ok := tt.Find(loc.UpdateDialogTitle())
+	if !ok {
+		t.Fatalf("missing title on macOS layout")
+	}
+	if !dialogNear(macRect.X+macRect.W/2, float32(w)/2) {
+		t.Fatalf("macOS title center = %.1f, want %.1f", macRect.X+macRect.W/2, float32(w)/2)
+	}
+
+	// Dynamic title update (e.g. locale switch) updates the custom title bar.
+	model.title.Set("Software Update")
+	tt.Frame()
+	if !tt.HasExactText("Software Update") {
+		t.Fatalf("dynamic title update did not reflect in custom title bar: %v", tt.Texts())
+	}
+
 	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
 		t.Fatalf("untracked=%v staticEffects=%v", tt.Untracked(), tt.StaticEffects())
 	}

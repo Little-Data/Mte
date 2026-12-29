@@ -101,7 +101,7 @@ func TestWorkspaceWatchReloadsOpenFileWithoutPollingDelay(t *testing.T) {
 func TestWorkspaceWatchIgnoresExcludedDirectories(t *testing.T) {
 	root := t.TempDir()
 	write(t, root, "keep.txt", "ok")
-	write(t, root, "node_modules/pkg/index.js", "module.exports = 1\n")
+	write(t, root, ".svn/pkg/index.js", "module.exports = 1\n")
 	a, tt, ready := watchTestApp(t, root)
 	waitReady(t, ready)
 	until(t, tt, func() bool { return tt.HasText("keep.txt") })
@@ -126,7 +126,7 @@ func TestWorkspaceWatchIgnoresExcludedDirectories(t *testing.T) {
 	}
 
 	before := a.treeRefresh.Peek()
-	write(t, root, "node_modules/pkg/extra.js", "module.exports = 2\n")
+	write(t, root, ".svn/pkg/extra.js", "module.exports = 2\n")
 	time.Sleep(150 * time.Millisecond)
 	tt.Frame()
 	if got := a.treeRefresh.Peek(); got != before {

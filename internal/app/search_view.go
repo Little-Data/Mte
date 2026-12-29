@@ -23,13 +23,14 @@ var (
 // Keep the form when the user visits another sidebar panel. The mounted
 // view owns its worker, results, keyboard selection and confirmation.
 type searchControls struct {
-	matchCase, wholeWord, regex, openOnly  *ui.Signal[bool]
-	details, replacing, preserveCase, busy *ui.Signal[bool]
-	include, exclude, replace, folder      *ui.Signal[string]
-	view                                   *searchView
-	history                                searchHistory
-	preview                                *ui.Signal[*replacementPreview]
-	confirm                                *ui.Signal[*searchReplacementRequest]
+	matchCase, wholeWord, regex, openOnly, useExcludes *ui.Signal[bool]
+	details, replacing, preserveCase, busy             *ui.Signal[bool]
+	include, exclude, replace, folder                  *ui.Signal[string]
+	view                                               *searchView
+	history                                            searchHistory
+	preview                                            *ui.Signal[*replacementPreview]
+	confirm                                            *ui.Signal[*searchReplacementRequest]
+	highlights                                         *ui.Signal[*searchHighlightState]
 }
 
 func (a *app) findInFolder(path string) {
@@ -41,10 +42,11 @@ func (a *app) findInFolder(path string) {
 
 func newSearchControls() searchControls {
 	return searchControls{
-		matchCase: ui.NewSignal(false), wholeWord: ui.NewSignal(false), regex: ui.NewSignal(false), openOnly: ui.NewSignal(false),
+		matchCase: ui.NewSignal(false), wholeWord: ui.NewSignal(false), regex: ui.NewSignal(false), openOnly: ui.NewSignal(false), useExcludes: ui.NewSignal(true),
 		details: ui.NewSignal(false), replacing: ui.NewSignal(false), preserveCase: ui.NewSignal(false), busy: ui.NewSignal(false),
 		include: ui.NewSignal(""), exclude: ui.NewSignal(""), replace: ui.NewSignal(""), folder: ui.NewSignal(""),
 		preview: ui.NewSignal[*replacementPreview](nil), confirm: ui.NewSignal[*searchReplacementRequest](nil),
+		highlights: ui.NewSignal[*searchHighlightState](nil),
 	}
 }
 
@@ -66,6 +68,7 @@ func (v *searchView) query() searchQuery {
 	q := searchQuery{text: v.a.query.Get(), paths: v.a.mode.Get() == 0}
 	if !q.paths {
 		f := v.controls
+		q.useExcludes = f.useExcludes.Get()
 		q.options = workspace.SearchOptions{MatchCase: f.matchCase.Get(), WholeWord: f.wholeWord.Get(), Regex: f.regex.Get(),
 			Include: f.include.Get(), Exclude: f.exclude.Get(), Folder: f.folder.Get(), OpenFilesOnly: f.openOnly.Get()}
 	}
@@ -129,6 +132,7 @@ func (v *searchView) headerIn(els map[workbenchViewID]ui.Element) {
 			v.controls.exclude.Set("")
 			v.controls.replace.Set("")
 			v.controls.folder.Set("")
+			v.controls.clearHighlights()
 			a.focusSearch()
 		}).Style(searchToolStyle)
 		ui.DynamicOn(func() bool { return v.expanded.Len() > 0 || len(v.results.Get().groups) == 0 }, func(open bool) {
@@ -252,7 +256,7 @@ func (v *searchView) form() {
 				})
 				iconButton(searchMoreIcon, loc.SearchDetails(), v.toggleDetails).Style(searchToolStyle, s.Height(18),
 					a.whenTheme(func() bool {
-						return !f.details.Get() && (f.include.Get() != "" || f.exclude.Get() != "" || f.openOnly.Get())
+						return !f.details.Get() && (f.include.Get() != "" || f.exclude.Get() != "" || f.openOnly.Get() || !f.useExcludes.Get())
 					}, tpChosenLink)).
 					Tooltip(a.keys.hint(loc.SearchDetails(), "search.details"))
 			})
@@ -268,6 +272,7 @@ func (v *searchView) form() {
 					ui.Text(loc.SearchExcludes()).Style(small, s.PaddingTop(3))
 					ui.Row().Style(searchFieldStyle).Children(func() {
 						v.field(excludeInput, loc.SearchExcludes(), func() string { return "**/test/**, *.log" })
+						searchToggle(loc.SearchUseExcludeSettings(), f.useExcludes, func() { icon(searchExcludeIcon, 15) })
 					})
 				})
 			})

@@ -47,6 +47,8 @@ func fileAndNavigationKeys() []keySpec {
 	add(loc.View(), "workbench.pin", loc.PinTab(), "pin editor unpin tab 取消固定", chord(ui.Shift, ui.KeyEnter))
 	add(loc.View(), "workbench.closeOthers", loc.CloseOthers(), "close other editors", others)
 	add(loc.View(), "workbench.closeRight", loc.CloseRight(), "close editors to the right", hotkey{})
+	add(loc.View(), "workbench.closeSaved", loc.CloseSaved(), "close saved editors 关闭已保存", hotkey{})
+	add(loc.View(), "workbench.closeAll", loc.CloseAll(), "close all editors 关闭全部", hotkey{})
 	add(loc.View(), "workbench.reopenClosed", loc.ReopenClosed(), "reopen closed editor 恢复标签页", keyOf(ui.Cmd|ui.Shift, ui.KeyT))
 	return specs
 }
@@ -101,6 +103,14 @@ func (a *app) fileAndNavigationAction(id string, d *document) func() {
 		if d != nil && a.canCloseRight(d) {
 			return func() { a.closeRight(d) }
 		}
+	case "workbench.closeSaved":
+		if d != nil && a.canCloseSaved(d) {
+			return func() { a.closeSaved(d) }
+		}
+	case "workbench.closeAll":
+		if d != nil && a.canCloseAll(d) {
+			return func() { a.closeAll(d) }
+		}
 	}
 	return nil
 }
@@ -121,7 +131,7 @@ func (a *app) fileAndNavigationCommands(cmds *commandList, d *document) {
 type desktopActionState struct {
 	merging bool
 	navActions
-	auto, hasTab, hasFolder, pinned, save, saveAs, saveAll, others, right bool
+	auto, hasTab, hasFolder, pinned, save, saveAs, saveAll, others, right, saved, closeAll bool
 }
 
 func (a *app) desktopActions() desktopActionState {
@@ -132,6 +142,7 @@ func (a *app) desktopActions() desktopActionState {
 		hasTab: d != nil, hasFolder: a.root.Get() != "", pinned: d.isPinned(),
 		save: d.canSave(), saveAs: d.canSaveAs(), saveAll: a.canSaveAll(),
 		others: d != nil && a.canCloseOthers(d), right: d != nil && a.canCloseRight(d),
+		saved: d != nil && a.canCloseSaved(d), closeAll: d != nil && a.canCloseAll(d),
 	}
 }
 
@@ -151,6 +162,10 @@ func (s desktopActionState) disabled(id string) bool {
 		return !s.others
 	case "workbench.closeRight":
 		return !s.right
+	case "workbench.closeSaved":
+		return !s.saved
+	case "workbench.closeAll":
+		return !s.closeAll
 	case "workbench.goBack":
 		return !s.back
 	case "workbench.goForward":

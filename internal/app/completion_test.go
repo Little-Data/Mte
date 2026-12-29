@@ -109,8 +109,13 @@ func TestCompletionEditorKeysAndModes(t *testing.T) {
 	})
 	tt.Frame()
 	for _, view := range []*document{d, second} {
-		if view.edit.OnCompletion != nil || view.edit.OnDefinition != nil {
-			t.Fatal("disabled providers attached to split editor")
+		if view.edit.OnCompletion != nil {
+			t.Fatal("disabled completion provider attached to split editor")
+		}
+		if view.edit.LinkAt != nil {
+			if _, _, ok := view.edit.LinkAt(0); ok {
+				t.Fatal("disabled definition provider matched non-URL identifier")
+			}
 		}
 	}
 	if len(tt.Untracked()) > 0 || len(tt.StaticEffects()) > 0 {

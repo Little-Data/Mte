@@ -254,20 +254,33 @@ type workbenchDock struct {
 	workbenchArea     ui.Element
 	editorAreaEl      ui.Element
 	savePending       chan struct{}
+	reloading         bool
 }
 
-func newWorkbenchDock(store settings.Store, timelineFolded *ui.Signal[bool], scm *gitControls) *workbenchDock {
-	zones := defaultDockZones()
-	modes := defaultDockModes()
-	bottomActive := viewTerminal
-	rightActive := workbenchViewID("")
-	rightVisible := false
-	rightWidth := float32(defaultRightSidebarWidth)
-	gitTimelineHeight := float32(defaultGitTimelineHeight)
+type dockLayoutSnapshot struct {
+	zones             map[dockZone][]workbenchViewID
+	modes             map[dockZone]dockLayoutMode
+	bottomActive      workbenchViewID
+	rightActive       workbenchViewID
+	sidebarActive     map[dockZone]workbenchViewID
+	rightVisible      bool
+	rightWidth        float32
+	gitTimelineHeight float32
+}
 
+func loadDockLayoutSnapshot(store settings.Store) dockLayoutSnapshot {
+	snap := dockLayoutSnapshot{
+		zones:             defaultDockZones(),
+		modes:             defaultDockModes(),
+		bottomActive:      viewTerminal,
+		rightActive:       workbenchViewID(""),
+		rightVisible:      false,
+		rightWidth:        float32(defaultRightSidebarWidth),
+		gitTimelineHeight: float32(defaultGitTimelineHeight),
+	}
 	if saved, err := store.LoadWorkbenchLayout(); err == nil && saved != nil {
 		if saved.GitTimelineHeight >= 86 && saved.GitTimelineHeight <= 2400 {
-			gitTimelineHeight = saved.GitTimelineHeight
+			snap.gitTimelineHeight = saved.GitTimelineHeight
 		}
 		if len(saved.Zones) > 0 {
 			loaded := make(map[dockZone][]workbenchViewID, len(dockContainers))
@@ -291,37 +304,41 @@ func newWorkbenchDock(store settings.Store, timelineFolded *ui.Signal[bool], scm
 					loaded[def] = append(loaded[def], id)
 				}
 			}
-			zones = loaded
+			snap.zones = loaded
 			for _, z := range dockContainers {
 				if m := dockLayoutMode(saved.ZoneModes[string(z)]); m == dockLayoutTabs || m == dockLayoutStack {
-					modes[z] = m
+					snap.modes[z] = m
 				}
 			}
-			if id := workbenchViewID(saved.BottomActive); slices.Contains(zones[dockBottom], id) {
-				bottomActive = id
-			} else if len(zones[dockBottom]) > 0 {
-				bottomActive = zones[dockBottom][0]
+			if id := workbenchViewID(saved.BottomActive); slices.Contains(snap.zones[dockBottom], id) {
+				snap.bottomActive = id
+			} else if len(snap.zones[dockBottom]) > 0 {
+				snap.bottomActive = snap.zones[dockBottom][0]
 			} else {
-				bottomActive = ""
+				snap.bottomActive = ""
 			}
-			if id := workbenchViewID(saved.RightActive); slices.Contains(zones[dockRight], id) {
-				rightActive = id
-			} else if len(zones[dockRight]) > 0 {
-				rightActive = zones[dockRight][0]
+			if id := workbenchViewID(saved.RightActive); slices.Contains(snap.zones[dockRight], id) {
+				snap.rightActive = id
+			} else if len(snap.zones[dockRight]) > 0 {
+				snap.rightActive = snap.zones[dockRight][0]
 			}
 			if saved.RightWidth >= 180 && saved.RightWidth <= 720 {
-				rightWidth = saved.RightWidth
+				snap.rightWidth = saved.RightWidth
 			}
-			rightVisible = saved.RightVisible && len(zones[dockRight]) > 0
+			snap.rightVisible = saved.RightVisible && len(snap.zones[dockRight]) > 0
 		}
 	}
-
-	sidebarActive := map[dockZone]workbenchViewID{}
+	snap.sidebarActive = map[dockZone]workbenchViewID{}
 	for _, z := range []dockZone{dockExplorer, dockSearch, dockSource} {
-		if len(zones[z]) > 0 {
-			sidebarActive[z] = zones[z][0]
+		if len(snap.zones[z]) > 0 {
+			snap.sidebarActive[z] = snap.zones[z][0]
 		}
 	}
+	return snap
+}
+
+func newWorkbenchDock(store settings.Store, timelineFolded *ui.Signal[bool], scm *gitControls) *workbenchDock {
+	snap := loadDockLayoutSnapshot(store)
 
 	folded := map[workbenchViewID]*ui.Signal[bool]{
 		viewExplorer:     ui.NewSignal(false),
@@ -337,20 +354,48 @@ func newWorkbenchDock(store settings.Store, timelineFolded *ui.Signal[bool], scm
 	}
 
 	return &workbenchDock{
-		zones:             ui.NewSignalFunc(zones, dockZonesEqual),
-		modes:             ui.NewSignalFunc(modes, maps.Equal),
-		bottomActive:      ui.NewSignal(bottomActive),
-		rightActive:       ui.NewSignal(rightActive),
-		sidebarActive:     ui.NewSignalFunc(sidebarActive, maps.Equal),
-		rightVisible:        ui.NewSignal(rightVisible),
-		rightWidth:          ui.NewSignal(rightWidth),
-		gitTimelineHeight:   ui.NewSignal(gitTimelineHeight),
+		zones:               ui.NewSignalFunc(snap.zones, dockZonesEqual),
+		modes:               ui.NewSignalFunc(snap.modes, maps.Equal),
+		bottomActive:        ui.NewSignal(snap.bottomActive),
+		rightActive:         ui.NewSignal(snap.rightActive),
+		sidebarActive:       ui.NewSignalFunc(snap.sidebarActive, maps.Equal),
+		rightVisible:        ui.NewSignal(snap.rightVisible),
+		rightWidth:          ui.NewSignal(snap.rightWidth),
+		gitTimelineHeight:   ui.NewSignal(snap.gitTimelineHeight),
 		dragging:            ui.NewSignal(workbenchViewID("")),
-		folded:            folded,
-		outlineCollapse:   ui.NewSignal(0),
+		folded:              folded,
+		outlineCollapse:     ui.NewSignal(0),
 		fileTimelineLocal:   ui.NewSignal(true),
 		fileTimelineGit:     ui.NewSignal(true),
 		timelineDetailWidth: ui.NewSignal[float32](timelineDetailDefaultWidth),
+	}
+}
+
+func (d *workbenchDock) waitSave() {
+	if d != nil && d.savePending != nil {
+		<-d.savePending
+		d.savePending = nil
+	}
+}
+
+func (a *app) reloadWorkbenchLayout(store settings.Store) {
+	if a.dock == nil {
+		return
+	}
+	a.dock.waitSave()
+	snap := loadDockLayoutSnapshot(store)
+	a.dock.reloading = true
+	defer func() { a.dock.reloading = false }()
+	a.dock.zones.Set(snap.zones)
+	a.dock.modes.Set(snap.modes)
+	a.dock.bottomActive.Set(snap.bottomActive)
+	a.dock.rightActive.Set(snap.rightActive)
+	a.dock.sidebarActive.Set(snap.sidebarActive)
+	a.dock.rightVisible.Set(snap.rightVisible)
+	a.dock.rightWidth.Set(snap.rightWidth)
+	a.dock.gitTimelineHeight.Set(snap.gitTimelineHeight)
+	if tab, ok := bottomTabForView(snap.bottomActive); ok {
+		a.terminals.tab.Set(tab)
 	}
 }
 
@@ -798,7 +843,7 @@ func (a *app) onViewShown(id workbenchViewID) {
 			p.focusOnMount = true
 			if active.view.Valid() {
 				p.focusOnMount = false
-				active.view.Focus()
+				focusOrAutoFocus(active.view)
 			}
 		} else if p.pending == nil {
 			a.newTerminal()
@@ -827,7 +872,8 @@ func (a *app) toggleSecondarySidebar() {
 }
 
 func (a *app) saveWorkbenchLayout() {
-	if a.history == nil || a.history.store.Dir == "" || a.dock == nil {
+	store := a.profileStore()
+	if store.Dir == "" || a.dock == nil || a.dock.reloading {
 		return
 	}
 	raw := a.dock.zones.Peek()
@@ -856,7 +902,6 @@ func (a *app) saveWorkbenchLayout() {
 		RightWidth:        a.dock.rightWidth.Peek(),
 		GitTimelineHeight: a.dock.gitTimelineHeight.Peek(),
 	}
-	store := a.history.store
 	prev, done := a.dock.savePending, make(chan struct{})
 	a.dock.savePending = done
 	go func() {
@@ -875,11 +920,17 @@ func (a *app) watchDockPersistence() {
 		return
 	}
 	c := ui.Current()
-	ui.Watch(a.dock.rightWidth.Get, func(_, _ float32) {
+	ui.Watch(a.dock.rightWidth.Get, func(_, prev float32) {
+		if prev == 0 || a.dock.reloading {
+			return
+		}
 		cancel := c.After(400*time.Millisecond, a.saveWorkbenchLayout)
 		ui.OnCleanup(cancel)
 	})
-	ui.Watch(a.dock.gitTimelineHeight.Get, func(_, _ float32) {
+	ui.Watch(a.dock.gitTimelineHeight.Get, func(_, prev float32) {
+		if prev == 0 || a.dock.reloading {
+			return
+		}
 		cancel := c.After(400*time.Millisecond, a.saveWorkbenchLayout)
 		ui.OnCleanup(cancel)
 	})

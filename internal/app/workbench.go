@@ -80,6 +80,9 @@ func (a *app) view() {
 		a.formatter.bind(nil)
 		a.output.bind(nil)
 		a.trust.wait()
+		a.lsp.waitPolicy()
+		a.formatter.wait()
+		a.dock.waitSave()
 		a.history.wait()
 		if a.cancelLoad != nil {
 			a.cancelLoad()
@@ -113,6 +116,7 @@ func (a *app) view() {
 		a.statusbar()
 	})
 	a.pickerView()
+	a.profileDialogs()
 	a.renameDialogView()
 	a.quickOpenView()
 	a.settingsView()
@@ -278,6 +282,9 @@ func (a *app) activityBar() {
 			if ver := formatUpdateVersion(a.updateAvailable.Get()); ver != "" {
 				return loc.UpdateAvailable(ver)
 			}
+			if a.activeProfileID() != settings.DefaultProfileID {
+				return loc.ProfileManageTooltip(a.activeProfileName())
+			}
 			return loc.Manage()
 		}).TooltipPlacement(tipRight).KeepFocus().
 			Style(fixedRow, s.Width(s.Fill), s.Height(48), s.Justify(s.Center), a.themeStyle(tpActivityItem)).
@@ -285,6 +292,9 @@ func (a *app) activityBar() {
 				m.Item(loc.AppSettings()).Trailing(a.keys.text("workbench.settings")).OnClick(a.openSettings)
 				m.Item(loc.KeyboardShortcuts()).Trailing(a.keys.text("workbench.keys")).OnClick(a.openKeybindings)
 				m.Item(loc.ColorTheme()).OnClick(a.openThemePicker)
+				if a.baseStore().Dir != "" {
+					m.Submenu(loc.Profiles(), a.buildProfilesMenu)
+				}
 				if a.root.Peek() != "" && a.workspaceTrustEnabled() {
 					m.Item(loc.WorkspaceTrustManage()).OnClick(func() { a.promptWorkspaceTrust("") })
 				}
@@ -303,10 +313,15 @@ func (a *app) activityBar() {
 				Separator: popupMenuSepStyle,
 			}).Children(func() {
 			icon(manageIcon, 24)
-			ui.Show(func() bool { return a.updateAvailable.Get() != "" }, func() {
+			ui.Show(func() bool { return a.updateAvailable.Get() != "" || a.profileBadgeText() != "" }, func() {
 				ui.Box().Style(s.Position(s.Absolute), s.Bottom(3), s.Right(3), s.MinWidth(17), s.Height(17), s.PaddingX(4), s.Radius(9),
 					s.Align(s.Center), s.Justify(s.Center), a.bg(tpActivityBadgeBG)).Children(func() {
-					ui.Text("1").Style(a.fg(tpActivityBadgeFG), s.FontSize(10), s.FontWeight(s.Semibold))
+					ui.Text(func() string {
+						if a.updateAvailable.Get() != "" {
+							return "1"
+						}
+						return a.profileBadgeText()
+					}).Style(a.fg(tpActivityBadgeFG), s.FontSize(10), s.FontWeight(s.Semibold))
 				})
 			})
 		})
@@ -630,6 +645,8 @@ func (a *app) recentList() {
 					if a.manager != nil {
 						m.Item(loc.OpenInNewWindow()).OnClick(func() { a.openInNewWindow(path) })
 					}
+					m.Separator()
+					m.Item(loc.RemoveFromRecent()).OnClick(func() { a.removeHistoryEntry(path) })
 				}).
 				Style(action, s.Height(44), s.PaddingX(10), s.Gap(10), a.fg(tpLink)).Children(func() {
 				if item.Dir {

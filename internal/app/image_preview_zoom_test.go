@@ -368,3 +368,36 @@ func TestImagePreviewTransparencyCheckerboard(t *testing.T) {
 		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
 	}
 }
+
+func TestImagePreviewPlainWheelZoom(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "wheel.png", previewPNG(t, 1200, 800))
+	a, tt := testApp(t, root)
+	tt.Resize(1050, 620)
+	d := openPreferenceFile(t, a, tt, "wheel.png")
+	tt.Frame()
+
+	z := d.ensureImageZoom()
+	vpCenter := z.el.Bounds().Center()
+	initial := z.peekEffectiveScale(d.peekImageNaturalSize())
+
+	// Plain mouse wheel up (no Cmd/Ctrl modifier) zooms in from fit mode.
+	tt.Scroll(vpCenter, 0, -120)
+	tt.Frame()
+	afterIn := z.peekEffectiveScale(d.peekImageNaturalSize())
+	if z.mode.Peek().fit || afterIn <= initial {
+		t.Fatalf("plain wheel up should zoom in: initial=%v after=%v fit=%v", initial, afterIn, z.mode.Peek().fit)
+	}
+
+	// Plain mouse wheel down zooms out.
+	tt.Scroll(vpCenter, 0, 120)
+	tt.Frame()
+	afterOut := z.peekEffectiveScale(d.peekImageNaturalSize())
+	if afterOut >= afterIn {
+		t.Fatalf("plain wheel down should zoom out: before=%v after=%v", afterIn, afterOut)
+	}
+
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
+	}
+}

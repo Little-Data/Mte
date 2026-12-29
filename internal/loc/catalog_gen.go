@@ -2038,6 +2038,162 @@ func (msgs Messages) CloseSettings() string {
 	return Catalog.Format(msgs.locale, "closeSettings", nil)
 }
 
+// OpenSettingsJSON says "打开设置 (JSON)"
+// in the language the app shows.
+func OpenSettingsJSON() string {
+	return Catalog.Say("openSettingsJSON", nil)
+}
+
+// OpenSettingsJSON says "打开设置 (JSON)"
+// in the language of msgs.
+func (msgs Messages) OpenSettingsJSON() string {
+	return Catalog.Format(msgs.locale, "openSettingsJSON", nil)
+}
+
+// OpenUserSettingsJSON says "打开用户设置 (JSON)"
+// in the language the app shows.
+func OpenUserSettingsJSON() string {
+	return Catalog.Say("openUserSettingsJSON", nil)
+}
+
+// OpenUserSettingsJSON says "打开用户设置 (JSON)"
+// in the language of msgs.
+func (msgs Messages) OpenUserSettingsJSON() string {
+	return Catalog.Format(msgs.locale, "openUserSettingsJSON", nil)
+}
+
+// OpenWorkspaceSettingsJSON says "打开工作区设置 (JSON)"
+// in the language the app shows.
+func OpenWorkspaceSettingsJSON() string {
+	return Catalog.Say("openWorkspaceSettingsJSON", nil)
+}
+
+// OpenWorkspaceSettingsJSON says "打开工作区设置 (JSON)"
+// in the language of msgs.
+func (msgs Messages) OpenWorkspaceSettingsJSON() string {
+	return Catalog.Format(msgs.locale, "openWorkspaceSettingsJSON", nil)
+}
+
+// SettingsDefaultValue says "默认值: {value}"
+// in the language the app shows.
+func SettingsDefaultValue(value string) string {
+	return Catalog.Say("settingsDefaultValue", map[string]any{"value": value})
+}
+
+// SettingsDefaultValue says "默认值: {value}"
+// in the language of msgs.
+func (msgs Messages) SettingsDefaultValue(value string) string {
+	return Catalog.Format(msgs.locale, "settingsDefaultValue", map[string]any{"value": value})
+}
+
+// SettingsAllowedValues says "可选值: {values}"
+// in the language the app shows.
+func SettingsAllowedValues(values string) string {
+	return Catalog.Say("settingsAllowedValues", map[string]any{"values": values})
+}
+
+// SettingsAllowedValues says "可选值: {values}"
+// in the language of msgs.
+func (msgs Messages) SettingsAllowedValues(values string) string {
+	return Catalog.Format(msgs.locale, "settingsAllowedValues", map[string]any{"values": values})
+}
+
+// SettingsUserOnlyNotice says "此设置仅在用户设置中生效，在工作区设置中会被忽略。"
+// in the language the app shows.
+func SettingsUserOnlyNotice() string {
+	return Catalog.Say("settingsUserOnlyNotice", nil)
+}
+
+// SettingsUserOnlyNotice says "此设置仅在用户设置中生效，在工作区设置中会被忽略。"
+// in the language of msgs.
+func (msgs Messages) SettingsUserOnlyNotice() string {
+	return Catalog.Format(msgs.locale, "settingsUserOnlyNotice", nil)
+}
+
+// SettingsUnknownKey says "未知的配置项“{key}”。"
+// in the language the app shows.
+func SettingsUnknownKey(key string) string {
+	return Catalog.Say("settingsUnknownKey", map[string]any{"key": key})
+}
+
+// SettingsUnknownKey says "未知的配置项“{key}”。"
+// in the language of msgs.
+func (msgs Messages) SettingsUnknownKey(key string) string {
+	return Catalog.Format(msgs.locale, "settingsUnknownKey", map[string]any{"key": key})
+}
+
+// SettingsDuplicateKey says "重复的配置项“{key}”。"
+// in the language the app shows.
+func SettingsDuplicateKey(key string) string {
+	return Catalog.Say("settingsDuplicateKey", map[string]any{"key": key})
+}
+
+// SettingsDuplicateKey says "重复的配置项“{key}”。"
+// in the language of msgs.
+func (msgs Messages) SettingsDuplicateKey(key string) string {
+	return Catalog.Format(msgs.locale, "settingsDuplicateKey", map[string]any{"key": key})
+}
+
+// SettingsInvalidValue says "无效的配置值。"
+// in the language the app shows.
+func SettingsInvalidValue() string {
+	return Catalog.Say("settingsInvalidValue", nil)
+}
+
+// SettingsInvalidValue says "无效的配置值。"
+// in the language of msgs.
+func (msgs Messages) SettingsInvalidValue() string {
+	return Catalog.Format(msgs.locale, "settingsInvalidValue", nil)
+}
+
+// SettingsExpectedRange says "取值范围应为 {min} 到 {max}。"
+// in the language the app shows.
+func SettingsExpectedRange(min string, max string) string {
+	return Catalog.Say("settingsExpectedRange", map[string]any{"min": min, "max": max})
+}
+
+// SettingsExpectedRange says "取值范围应为 {min} 到 {max}。"
+// in the language of msgs.
+func (msgs Messages) SettingsExpectedRange(min string, max string) string {
+	return Catalog.Format(msgs.locale, "settingsExpectedRange", map[string]any{"min": min, "max": max})
+}
+
+// SettingsTrailingComma says "JSON 中不允许尾随逗号。"
+// in the language the app shows.
+func SettingsTrailingComma() string {
+	return Catalog.Say("settingsTrailingComma", nil)
+}
+
+// SettingsTrailingComma says "JSON 中不允许尾随逗号。"
+// in the language of msgs.
+func (msgs Messages) SettingsTrailingComma() string {
+	return Catalog.Format(msgs.locale, "settingsTrailingComma", nil)
+}
+
+// SettingsJSONSyntaxError says "JSON 语法错误: {err}"
+// in the language the app shows.
+func SettingsJSONSyntaxError(err string) string {
+	return Catalog.Say("settingsJSONSyntaxError", map[string]any{"err": err})
+}
+
+// SettingsJSONSyntaxError says "JSON 语法错误: {err}"
+// in the language of msgs.
+func (msgs Messages) SettingsJSONSyntaxError(err string) string {
+	return Catalog.Format(msgs.locale, "settingsJSONSyntaxError", map[string]any{"err": err})
+}
+
+// SettingsRootObject says "settings.json 顶层必须是一个 JSON 对象。"
+// in the language the app shows.
+func SettingsRootObject() string {
+	return Catalog.Say("settingsRootObject", nil)
+}
+
+// SettingsRootObject says "settings.json 顶层必须是一个 JSON 对象。"
+// in the language of msgs.
+func (msgs Messages) SettingsRootObject() string {
+	return Catalog.Format(msgs.locale, "settingsRootObject", nil)
+}
+
 // SearchSettings says "搜索设置"
 // in the language the app shows.
 func SearchSettings() string {
@@ -5756,6 +5912,18 @@ func ClearHistory() string {
 // in the language of msgs.
 func (msgs Messages) ClearHistory() string {
 	return Catalog.Format(msgs.locale, "clearHistory", nil)
+}
+
+// RemoveFromRecent says "从最近打开中移除"
+// in the language the app shows.
+func RemoveFromRecent() string {
+	return Catalog.Say("removeFromRecent", nil)
+}
+
+// RemoveFromRecent says "从最近打开中移除"
+// in the language of msgs.
+func (msgs Messages) RemoveFromRecent() string {
+	return Catalog.Format(msgs.locale, "removeFromRecent", nil)
 }
 
 // QuickWorkspaceFiles says "工作区文件"
@@ -11024,6 +11192,30 @@ func CloseRight() string {
 // in the language of msgs.
 func (msgs Messages) CloseRight() string {
 	return Catalog.Format(msgs.locale, "closeRight", nil)
+}
+
+// CloseSaved says "关闭已保存"
+// in the language the app shows.
+func CloseSaved() string {
+	return Catalog.Say("closeSaved", nil)
+}
+
+// CloseSaved says "关闭已保存"
+// in the language of msgs.
+func (msgs Messages) CloseSaved() string {
+	return Catalog.Format(msgs.locale, "closeSaved", nil)
+}
+
+// CloseAll says "关闭全部"
+// in the language the app shows.
+func CloseAll() string {
+	return Catalog.Say("closeAll", nil)
+}
+
+// CloseAll says "关闭全部"
+// in the language of msgs.
+func (msgs Messages) CloseAll() string {
+	return Catalog.Format(msgs.locale, "closeAll", nil)
 }
 
 // ReopenClosed says "重新打开已关闭的编辑器"
@@ -16844,4 +17036,1180 @@ func VideoToggleLoop() string {
 // in the language of msgs.
 func (msgs Messages) VideoToggleLoop() string {
 	return Catalog.Format(msgs.locale, "videoToggleLoop", nil)
+}
+
+// EditorFollowLink says "打开链接"
+// in the language the app shows.
+func EditorFollowLink() string {
+	return Catalog.Say("editorFollowLink", nil)
+}
+
+// EditorFollowLink says "打开链接"
+// in the language of msgs.
+func (msgs Messages) EditorFollowLink() string {
+	return Catalog.Format(msgs.locale, "editorFollowLink", nil)
+}
+
+// EditorLinkShortcutMac says "⌘ + 单击"
+// in the language the app shows.
+func EditorLinkShortcutMac() string {
+	return Catalog.Say("editorLinkShortcutMac", nil)
+}
+
+// EditorLinkShortcutMac says "⌘ + 单击"
+// in the language of msgs.
+func (msgs Messages) EditorLinkShortcutMac() string {
+	return Catalog.Format(msgs.locale, "editorLinkShortcutMac", nil)
+}
+
+// EditorLinkShortcutOther says "Ctrl + 单击"
+// in the language the app shows.
+func EditorLinkShortcutOther() string {
+	return Catalog.Say("editorLinkShortcutOther", nil)
+}
+
+// EditorLinkShortcutOther says "Ctrl + 单击"
+// in the language of msgs.
+func (msgs Messages) EditorLinkShortcutOther() string {
+	return Catalog.Format(msgs.locale, "editorLinkShortcutOther", nil)
+}
+
+// EditorImageHoverLoading says "正在加载图片预览…"
+// in the language the app shows.
+func EditorImageHoverLoading() string {
+	return Catalog.Say("editorImageHoverLoading", nil)
+}
+
+// EditorImageHoverLoading says "正在加载图片预览…"
+// in the language of msgs.
+func (msgs Messages) EditorImageHoverLoading() string {
+	return Catalog.Format(msgs.locale, "editorImageHoverLoading", nil)
+}
+
+// EditorImageHoverBlocked says "受限模式下已阻止远程图片预览"
+// in the language the app shows.
+func EditorImageHoverBlocked() string {
+	return Catalog.Say("editorImageHoverBlocked", nil)
+}
+
+// EditorImageHoverBlocked says "受限模式下已阻止远程图片预览"
+// in the language of msgs.
+func (msgs Messages) EditorImageHoverBlocked() string {
+	return Catalog.Format(msgs.locale, "editorImageHoverBlocked", nil)
+}
+
+// EditorImageHoverFailed says "无法预览此图片"
+// in the language the app shows.
+func EditorImageHoverFailed() string {
+	return Catalog.Say("editorImageHoverFailed", nil)
+}
+
+// EditorImageHoverFailed says "无法预览此图片"
+// in the language of msgs.
+func (msgs Messages) EditorImageHoverFailed() string {
+	return Catalog.Format(msgs.locale, "editorImageHoverFailed", nil)
+}
+
+// EditorSwitchOpenWith says "切换打开方式"
+// in the language the app shows.
+func EditorSwitchOpenWith() string {
+	return Catalog.Say("editorSwitchOpenWith", nil)
+}
+
+// EditorSwitchOpenWith says "切换打开方式"
+// in the language of msgs.
+func (msgs Messages) EditorSwitchOpenWith() string {
+	return Catalog.Format(msgs.locale, "editorSwitchOpenWith", nil)
+}
+
+// EditorSetDefaultFor says "为“{pattern}”设置默认值"
+// in the language the app shows.
+func EditorSetDefaultFor(pattern string) string {
+	return Catalog.Say("editorSetDefaultFor", map[string]any{"pattern": pattern})
+}
+
+// EditorSetDefaultFor says "为“{pattern}”设置默认值"
+// in the language of msgs.
+func (msgs Messages) EditorSetDefaultFor(pattern string) string {
+	return Catalog.Format(msgs.locale, "editorSetDefaultFor", map[string]any{"pattern": pattern})
+}
+
+// EditorAudioPreviewName says "音频预览"
+// in the language the app shows.
+func EditorAudioPreviewName() string {
+	return Catalog.Say("editorAudioPreviewName", nil)
+}
+
+// EditorAudioPreviewName says "音频预览"
+// in the language of msgs.
+func (msgs Messages) EditorAudioPreviewName() string {
+	return Catalog.Format(msgs.locale, "editorAudioPreviewName", nil)
+}
+
+// FilesAudioPreview says "音频预览"
+// in the language the app shows.
+func FilesAudioPreview() string {
+	return Catalog.Say("filesAudioPreview", nil)
+}
+
+// FilesAudioPreview says "音频预览"
+// in the language of msgs.
+func (msgs Messages) FilesAudioPreview() string {
+	return Catalog.Format(msgs.locale, "filesAudioPreview", nil)
+}
+
+// FilesInvalidAudio says "无法读取此音频文件。"
+// in the language the app shows.
+func FilesInvalidAudio() string {
+	return Catalog.Say("filesInvalidAudio", nil)
+}
+
+// FilesInvalidAudio says "无法读取此音频文件。"
+// in the language of msgs.
+func (msgs Messages) FilesInvalidAudio() string {
+	return Catalog.Format(msgs.locale, "filesInvalidAudio", nil)
+}
+
+// AudioLoading says "正在加载音频…"
+// in the language the app shows.
+func AudioLoading() string {
+	return Catalog.Say("audioLoading", nil)
+}
+
+// AudioLoading says "正在加载音频…"
+// in the language of msgs.
+func (msgs Messages) AudioLoading() string {
+	return Catalog.Format(msgs.locale, "audioLoading", nil)
+}
+
+// AudioPlaybackFailed says "无法播放此音频"
+// in the language the app shows.
+func AudioPlaybackFailed() string {
+	return Catalog.Say("audioPlaybackFailed", nil)
+}
+
+// AudioPlaybackFailed says "无法播放此音频"
+// in the language of msgs.
+func (msgs Messages) AudioPlaybackFailed() string {
+	return Catalog.Format(msgs.locale, "audioPlaybackFailed", nil)
+}
+
+// AudioUnsupportedFormat says "不支持的音频格式或文件已损坏。"
+// in the language the app shows.
+func AudioUnsupportedFormat() string {
+	return Catalog.Say("audioUnsupportedFormat", nil)
+}
+
+// AudioUnsupportedFormat says "不支持的音频格式或文件已损坏。"
+// in the language of msgs.
+func (msgs Messages) AudioUnsupportedFormat() string {
+	return Catalog.Format(msgs.locale, "audioUnsupportedFormat", nil)
+}
+
+// AudioTogglePlay says "播放/暂停音频"
+// in the language the app shows.
+func AudioTogglePlay() string {
+	return Catalog.Say("audioTogglePlay", nil)
+}
+
+// AudioTogglePlay says "播放/暂停音频"
+// in the language of msgs.
+func (msgs Messages) AudioTogglePlay() string {
+	return Catalog.Format(msgs.locale, "audioTogglePlay", nil)
+}
+
+// AudioToggleMute says "切换音频静音"
+// in the language the app shows.
+func AudioToggleMute() string {
+	return Catalog.Say("audioToggleMute", nil)
+}
+
+// AudioToggleMute says "切换音频静音"
+// in the language of msgs.
+func (msgs Messages) AudioToggleMute() string {
+	return Catalog.Format(msgs.locale, "audioToggleMute", nil)
+}
+
+// AudioToggleLoop says "切换音频循环"
+// in the language the app shows.
+func AudioToggleLoop() string {
+	return Catalog.Say("audioToggleLoop", nil)
+}
+
+// AudioToggleLoop says "切换音频循环"
+// in the language of msgs.
+func (msgs Messages) AudioToggleLoop() string {
+	return Catalog.Format(msgs.locale, "audioToggleLoop", nil)
+}
+
+// SearchExclude says "搜索排除"
+// in the language the app shows.
+func SearchExclude() string {
+	return Catalog.Say("searchExclude", nil)
+}
+
+// SearchExclude says "搜索排除"
+// in the language of msgs.
+func (msgs Messages) SearchExclude() string {
+	return Catalog.Format(msgs.locale, "searchExclude", nil)
+}
+
+// SearchExcludeDescription says "使用 glob 模式在全文搜索和快速打开中排除文件或目录。会继承 files.exclude …"
+// in the language the app shows.
+func SearchExcludeDescription() string {
+	return Catalog.Say("searchExcludeDescription", nil)
+}
+
+// SearchExcludeDescription says "使用 glob 模式在全文搜索和快速打开中排除文件或目录。会继承 files.exclude …"
+// in the language of msgs.
+func (msgs Messages) SearchExcludeDescription() string {
+	return Catalog.Format(msgs.locale, "searchExcludeDescription", nil)
+}
+
+// SearchUseIgnoreFiles says "使用忽略文件"
+// in the language the app shows.
+func SearchUseIgnoreFiles() string {
+	return Catalog.Say("searchUseIgnoreFiles", nil)
+}
+
+// SearchUseIgnoreFiles says "使用忽略文件"
+// in the language of msgs.
+func (msgs Messages) SearchUseIgnoreFiles() string {
+	return Catalog.Format(msgs.locale, "searchUseIgnoreFiles", nil)
+}
+
+// SearchUseIgnoreFilesDescription says "控制在搜索文件时是否使用 .gitignore 和 .ignore 文件。"
+// in the language the app shows.
+func SearchUseIgnoreFilesDescription() string {
+	return Catalog.Say("searchUseIgnoreFilesDescription", nil)
+}
+
+// SearchUseIgnoreFilesDescription says "控制在搜索文件时是否使用 .gitignore 和 .ignore 文件。"
+// in the language of msgs.
+func (msgs Messages) SearchUseIgnoreFilesDescription() string {
+	return Catalog.Format(msgs.locale, "searchUseIgnoreFilesDescription", nil)
+}
+
+// SearchMaxResults says "最大结果数"
+// in the language the app shows.
+func SearchMaxResults() string {
+	return Catalog.Say("searchMaxResults", nil)
+}
+
+// SearchMaxResults says "最大结果数"
+// in the language of msgs.
+func (msgs Messages) SearchMaxResults() string {
+	return Catalog.Format(msgs.locale, "searchMaxResults", nil)
+}
+
+// SearchMaxResultsDescription says "控制搜索面板返回的最大结果数。设为 0 表示不限制结果数量。"
+// in the language the app shows.
+func SearchMaxResultsDescription() string {
+	return Catalog.Say("searchMaxResultsDescription", nil)
+}
+
+// SearchMaxResultsDescription says "控制搜索面板返回的最大结果数。设为 0 表示不限制结果数量。"
+// in the language of msgs.
+func (msgs Messages) SearchMaxResultsDescription() string {
+	return Catalog.Format(msgs.locale, "searchMaxResultsDescription", nil)
+}
+
+// SearchUseExcludeSettings says "使用“排除设置”与“忽略文件”"
+// in the language the app shows.
+func SearchUseExcludeSettings() string {
+	return Catalog.Say("searchUseExcludeSettings", nil)
+}
+
+// SearchUseExcludeSettings says "使用“排除设置”与“忽略文件”"
+// in the language of msgs.
+func (msgs Messages) SearchUseExcludeSettings() string {
+	return Catalog.Format(msgs.locale, "searchUseExcludeSettings", nil)
+}
+
+// SearchUseGlobalIgnoreFiles says "使用全局忽略文件"
+// in the language the app shows.
+func SearchUseGlobalIgnoreFiles() string {
+	return Catalog.Say("searchUseGlobalIgnoreFiles", nil)
+}
+
+// SearchUseGlobalIgnoreFiles says "使用全局忽略文件"
+// in the language of msgs.
+func (msgs Messages) SearchUseGlobalIgnoreFiles() string {
+	return Catalog.Format(msgs.locale, "searchUseGlobalIgnoreFiles", nil)
+}
+
+// SearchUseGlobalIgnoreFilesDescription says "控制在搜索文件时是否使用全局 Git 忽略文件（core.excludesFile 或 ~/.config/git/ignore）。"
+// in the language the app shows.
+func SearchUseGlobalIgnoreFilesDescription() string {
+	return Catalog.Say("searchUseGlobalIgnoreFilesDescription", nil)
+}
+
+// SearchUseGlobalIgnoreFilesDescription says "控制在搜索文件时是否使用全局 Git 忽略文件（core.excludesFile 或 ~/.config/git/ignore）。"
+// in the language of msgs.
+func (msgs Messages) SearchUseGlobalIgnoreFilesDescription() string {
+	return Catalog.Format(msgs.locale, "searchUseGlobalIgnoreFilesDescription", nil)
+}
+
+// SearchSmartCase says "智能大小写"
+// in the language the app shows.
+func SearchSmartCase() string {
+	return Catalog.Say("searchSmartCase", nil)
+}
+
+// SearchSmartCase says "智能大小写"
+// in the language of msgs.
+func (msgs Messages) SearchSmartCase() string {
+	return Catalog.Format(msgs.locale, "searchSmartCase", nil)
+}
+
+// SearchSmartCaseDescription says "未手动开启区分大小写时，全小写关键词忽略大小写，包含大写字母时自动区分大小写。"
+// in the language the app shows.
+func SearchSmartCaseDescription() string {
+	return Catalog.Say("searchSmartCaseDescription", nil)
+}
+
+// SearchSmartCaseDescription says "未手动开启区分大小写时，全小写关键词忽略大小写，包含大写字母时自动区分大小写。"
+// in the language of msgs.
+func (msgs Messages) SearchSmartCaseDescription() string {
+	return Catalog.Format(msgs.locale, "searchSmartCaseDescription", nil)
+}
+
+// SearchCollapseResults says "结果展开方式"
+// in the language the app shows.
+func SearchCollapseResults() string {
+	return Catalog.Say("searchCollapseResults", nil)
+}
+
+// SearchCollapseResults says "结果展开方式"
+// in the language of msgs.
+func (msgs Messages) SearchCollapseResults() string {
+	return Catalog.Format(msgs.locale, "searchCollapseResults", nil)
+}
+
+// SearchCollapseResultsDescription says "控制搜索结果列表默认展开还是折叠。"
+// in the language the app shows.
+func SearchCollapseResultsDescription() string {
+	return Catalog.Say("searchCollapseResultsDescription", nil)
+}
+
+// SearchCollapseResultsDescription says "控制搜索结果列表默认展开还是折叠。"
+// in the language of msgs.
+func (msgs Messages) SearchCollapseResultsDescription() string {
+	return Catalog.Format(msgs.locale, "searchCollapseResultsDescription", nil)
+}
+
+// SearchCollapseAuto says "自动（少量结果展开）"
+// in the language the app shows.
+func SearchCollapseAuto() string {
+	return Catalog.Say("searchCollapseAuto", nil)
+}
+
+// SearchCollapseAuto says "自动（少量结果展开）"
+// in the language of msgs.
+func (msgs Messages) SearchCollapseAuto() string {
+	return Catalog.Format(msgs.locale, "searchCollapseAuto", nil)
+}
+
+// SearchCollapseExpand says "始终展开"
+// in the language the app shows.
+func SearchCollapseExpand() string {
+	return Catalog.Say("searchCollapseExpand", nil)
+}
+
+// SearchCollapseExpand says "始终展开"
+// in the language of msgs.
+func (msgs Messages) SearchCollapseExpand() string {
+	return Catalog.Format(msgs.locale, "searchCollapseExpand", nil)
+}
+
+// SearchCollapseAlways says "始终折叠"
+// in the language the app shows.
+func SearchCollapseAlways() string {
+	return Catalog.Say("searchCollapseAlways", nil)
+}
+
+// SearchCollapseAlways says "始终折叠"
+// in the language of msgs.
+func (msgs Messages) SearchCollapseAlways() string {
+	return Catalog.Format(msgs.locale, "searchCollapseAlways", nil)
+}
+
+// Profiles says "配置文件"
+// in the language the app shows.
+func Profiles() string {
+	return Catalog.Say("profiles", nil)
+}
+
+// Profiles says "配置文件"
+// in the language of msgs.
+func (msgs Messages) Profiles() string {
+	return Catalog.Format(msgs.locale, "profiles", nil)
+}
+
+// ProfileDefault says "默认"
+// in the language the app shows.
+func ProfileDefault() string {
+	return Catalog.Say("profileDefault", nil)
+}
+
+// ProfileDefault says "默认"
+// in the language of msgs.
+func (msgs Messages) ProfileDefault() string {
+	return Catalog.Format(msgs.locale, "profileDefault", nil)
+}
+
+// ProfileActiveHint says "当前"
+// in the language the app shows.
+func ProfileActiveHint() string {
+	return Catalog.Say("profileActiveHint", nil)
+}
+
+// ProfileActiveHint says "当前"
+// in the language of msgs.
+func (msgs Messages) ProfileActiveHint() string {
+	return Catalog.Format(msgs.locale, "profileActiveHint", nil)
+}
+
+// ProfileSwitch says "切换配置文件…"
+// in the language the app shows.
+func ProfileSwitch() string {
+	return Catalog.Say("profileSwitch", nil)
+}
+
+// ProfileSwitch says "切换配置文件…"
+// in the language of msgs.
+func (msgs Messages) ProfileSwitch() string {
+	return Catalog.Format(msgs.locale, "profileSwitch", nil)
+}
+
+// ProfileCreate says "新建配置文件…"
+// in the language the app shows.
+func ProfileCreate() string {
+	return Catalog.Say("profileCreate", nil)
+}
+
+// ProfileCreate says "新建配置文件…"
+// in the language of msgs.
+func (msgs Messages) ProfileCreate() string {
+	return Catalog.Format(msgs.locale, "profileCreate", nil)
+}
+
+// ProfileRename says "重命名当前配置文件…"
+// in the language the app shows.
+func ProfileRename() string {
+	return Catalog.Say("profileRename", nil)
+}
+
+// ProfileRename says "重命名当前配置文件…"
+// in the language of msgs.
+func (msgs Messages) ProfileRename() string {
+	return Catalog.Format(msgs.locale, "profileRename", nil)
+}
+
+// ProfileDelete says "删除当前配置文件…"
+// in the language the app shows.
+func ProfileDelete() string {
+	return Catalog.Say("profileDelete", nil)
+}
+
+// ProfileDelete says "删除当前配置文件…"
+// in the language of msgs.
+func (msgs Messages) ProfileDelete() string {
+	return Catalog.Format(msgs.locale, "profileDelete", nil)
+}
+
+// ProfileExport says "导出配置文件…"
+// in the language the app shows.
+func ProfileExport() string {
+	return Catalog.Say("profileExport", nil)
+}
+
+// ProfileExport says "导出配置文件…"
+// in the language of msgs.
+func (msgs Messages) ProfileExport() string {
+	return Catalog.Format(msgs.locale, "profileExport", nil)
+}
+
+// ProfileImport says "导入配置文件…"
+// in the language the app shows.
+func ProfileImport() string {
+	return Catalog.Say("profileImport", nil)
+}
+
+// ProfileImport says "导入配置文件…"
+// in the language of msgs.
+func (msgs Messages) ProfileImport() string {
+	return Catalog.Format(msgs.locale, "profileImport", nil)
+}
+
+// ProfileCreateTitle says "新建配置文件"
+// in the language the app shows.
+func ProfileCreateTitle() string {
+	return Catalog.Say("profileCreateTitle", nil)
+}
+
+// ProfileCreateTitle says "新建配置文件"
+// in the language of msgs.
+func (msgs Messages) ProfileCreateTitle() string {
+	return Catalog.Format(msgs.locale, "profileCreateTitle", nil)
+}
+
+// ProfileCreatePrompt says "输入新配置文件的名称。"
+// in the language the app shows.
+func ProfileCreatePrompt() string {
+	return Catalog.Say("profileCreatePrompt", nil)
+}
+
+// ProfileCreatePrompt says "输入新配置文件的名称。"
+// in the language of msgs.
+func (msgs Messages) ProfileCreatePrompt() string {
+	return Catalog.Format(msgs.locale, "profileCreatePrompt", nil)
+}
+
+// ProfileCreateCopy says "复制当前配置文件（{name}）"
+// in the language the app shows.
+func ProfileCreateCopy(name string) string {
+	return Catalog.Say("profileCreateCopy", map[string]any{"name": name})
+}
+
+// ProfileCreateCopy says "复制当前配置文件（{name}）"
+// in the language of msgs.
+func (msgs Messages) ProfileCreateCopy(name string) string {
+	return Catalog.Format(msgs.locale, "profileCreateCopy", map[string]any{"name": name})
+}
+
+// ProfileCreateEmpty says "创建空白配置文件"
+// in the language the app shows.
+func ProfileCreateEmpty() string {
+	return Catalog.Say("profileCreateEmpty", nil)
+}
+
+// ProfileCreateEmpty says "创建空白配置文件"
+// in the language of msgs.
+func (msgs Messages) ProfileCreateEmpty() string {
+	return Catalog.Format(msgs.locale, "profileCreateEmpty", nil)
+}
+
+// ProfileNamePlaceholder says "例如：前端开发、Go、写作"
+// in the language the app shows.
+func ProfileNamePlaceholder() string {
+	return Catalog.Say("profileNamePlaceholder", nil)
+}
+
+// ProfileNamePlaceholder says "例如：前端开发、Go、写作"
+// in the language of msgs.
+func (msgs Messages) ProfileNamePlaceholder() string {
+	return Catalog.Format(msgs.locale, "profileNamePlaceholder", nil)
+}
+
+// ProfileRenameTitle says "重命名配置文件"
+// in the language the app shows.
+func ProfileRenameTitle() string {
+	return Catalog.Say("profileRenameTitle", nil)
+}
+
+// ProfileRenameTitle says "重命名配置文件"
+// in the language of msgs.
+func (msgs Messages) ProfileRenameTitle() string {
+	return Catalog.Format(msgs.locale, "profileRenameTitle", nil)
+}
+
+// ProfileRenamePrompt says "输入新的配置文件名称。"
+// in the language the app shows.
+func ProfileRenamePrompt() string {
+	return Catalog.Say("profileRenamePrompt", nil)
+}
+
+// ProfileRenamePrompt says "输入新的配置文件名称。"
+// in the language of msgs.
+func (msgs Messages) ProfileRenamePrompt() string {
+	return Catalog.Format(msgs.locale, "profileRenamePrompt", nil)
+}
+
+// ProfileDeleteTitle says "删除配置文件“{name}”？"
+// in the language the app shows.
+func ProfileDeleteTitle(name string) string {
+	return Catalog.Say("profileDeleteTitle", map[string]any{"name": name})
+}
+
+// ProfileDeleteTitle says "删除配置文件“{name}”？"
+// in the language of msgs.
+func (msgs Messages) ProfileDeleteTitle(name string) string {
+	return Catalog.Format(msgs.locale, "profileDeleteTitle", map[string]any{"name": name})
+}
+
+// ProfileDeleteDetail says "…"
+// in the language the app shows.
+func ProfileDeleteDetail() string {
+	return Catalog.Say("profileDeleteDetail", nil)
+}
+
+// ProfileDeleteDetail says "…"
+// in the language of msgs.
+func (msgs Messages) ProfileDeleteDetail() string {
+	return Catalog.Format(msgs.locale, "profileDeleteDetail", nil)
+}
+
+// ProfileDeleteAction says "删除配置文件"
+// in the language the app shows.
+func ProfileDeleteAction() string {
+	return Catalog.Say("profileDeleteAction", nil)
+}
+
+// ProfileDeleteAction says "删除配置文件"
+// in the language of msgs.
+func (msgs Messages) ProfileDeleteAction() string {
+	return Catalog.Format(msgs.locale, "profileDeleteAction", nil)
+}
+
+// ProfileCannotModifyDefault says "默认配置文件不支持重命名或删除。"
+// in the language the app shows.
+func ProfileCannotModifyDefault() string {
+	return Catalog.Say("profileCannotModifyDefault", nil)
+}
+
+// ProfileCannotModifyDefault says "默认配置文件不支持重命名或删除。"
+// in the language of msgs.
+func (msgs Messages) ProfileCannotModifyDefault() string {
+	return Catalog.Format(msgs.locale, "profileCannotModifyDefault", nil)
+}
+
+// ProfileNameRequired says "请输入配置文件名称。"
+// in the language the app shows.
+func ProfileNameRequired() string {
+	return Catalog.Say("profileNameRequired", nil)
+}
+
+// ProfileNameRequired says "请输入配置文件名称。"
+// in the language of msgs.
+func (msgs Messages) ProfileNameRequired() string {
+	return Catalog.Format(msgs.locale, "profileNameRequired", nil)
+}
+
+// ProfileNameDuplicate says "已存在同名配置文件“{name}”。"
+// in the language the app shows.
+func ProfileNameDuplicate(name string) string {
+	return Catalog.Say("profileNameDuplicate", map[string]any{"name": name})
+}
+
+// ProfileNameDuplicate says "已存在同名配置文件“{name}”。"
+// in the language of msgs.
+func (msgs Messages) ProfileNameDuplicate(name string) string {
+	return Catalog.Format(msgs.locale, "profileNameDuplicate", map[string]any{"name": name})
+}
+
+// ProfileNotFound says "未找到该配置文件。"
+// in the language the app shows.
+func ProfileNotFound() string {
+	return Catalog.Say("profileNotFound", nil)
+}
+
+// ProfileNotFound says "未找到该配置文件。"
+// in the language of msgs.
+func (msgs Messages) ProfileNotFound() string {
+	return Catalog.Format(msgs.locale, "profileNotFound", nil)
+}
+
+// ProfileInvalidFile says "配置文件格式无效：{error}"
+// in the language the app shows.
+func ProfileInvalidFile(error string) string {
+	return Catalog.Say("profileInvalidFile", map[string]any{"error": error})
+}
+
+// ProfileInvalidFile says "配置文件格式无效：{error}"
+// in the language of msgs.
+func (msgs Messages) ProfileInvalidFile(error string) string {
+	return Catalog.Format(msgs.locale, "profileInvalidFile", map[string]any{"error": error})
+}
+
+// ProfileTooLarge says "配置文件体积超过限制。"
+// in the language the app shows.
+func ProfileTooLarge() string {
+	return Catalog.Say("profileTooLarge", nil)
+}
+
+// ProfileTooLarge says "配置文件体积超过限制。"
+// in the language of msgs.
+func (msgs Messages) ProfileTooLarge() string {
+	return Catalog.Format(msgs.locale, "profileTooLarge", nil)
+}
+
+// ProfileUnsupportedVersion says "不支持的配置文件版本（v{version}）。"
+// in the language the app shows.
+func ProfileUnsupportedVersion(version string) string {
+	return Catalog.Say("profileUnsupportedVersion", map[string]any{"version": version})
+}
+
+// ProfileUnsupportedVersion says "不支持的配置文件版本（v{version}）。"
+// in the language of msgs.
+func (msgs Messages) ProfileUnsupportedVersion(version string) string {
+	return Catalog.Format(msgs.locale, "profileUnsupportedVersion", map[string]any{"version": version})
+}
+
+// ProfileSwitched says "已切换至配置文件“{name}”"
+// in the language the app shows.
+func ProfileSwitched(name string) string {
+	return Catalog.Say("profileSwitched", map[string]any{"name": name})
+}
+
+// ProfileSwitched says "已切换至配置文件“{name}”"
+// in the language of msgs.
+func (msgs Messages) ProfileSwitched(name string) string {
+	return Catalog.Format(msgs.locale, "profileSwitched", map[string]any{"name": name})
+}
+
+// ProfileCreated says "已创建并切换至配置文件“{name}”"
+// in the language the app shows.
+func ProfileCreated(name string) string {
+	return Catalog.Say("profileCreated", map[string]any{"name": name})
+}
+
+// ProfileCreated says "已创建并切换至配置文件“{name}”"
+// in the language of msgs.
+func (msgs Messages) ProfileCreated(name string) string {
+	return Catalog.Format(msgs.locale, "profileCreated", map[string]any{"name": name})
+}
+
+// ProfileRenamed says "已将配置文件重命名为“{name}”"
+// in the language the app shows.
+func ProfileRenamed(name string) string {
+	return Catalog.Say("profileRenamed", map[string]any{"name": name})
+}
+
+// ProfileRenamed says "已将配置文件重命名为“{name}”"
+// in the language of msgs.
+func (msgs Messages) ProfileRenamed(name string) string {
+	return Catalog.Format(msgs.locale, "profileRenamed", map[string]any{"name": name})
+}
+
+// ProfileDeleted says "已删除配置文件“{name}”"
+// in the language the app shows.
+func ProfileDeleted(name string) string {
+	return Catalog.Say("profileDeleted", map[string]any{"name": name})
+}
+
+// ProfileDeleted says "已删除配置文件“{name}”"
+// in the language of msgs.
+func (msgs Messages) ProfileDeleted(name string) string {
+	return Catalog.Format(msgs.locale, "profileDeleted", map[string]any{"name": name})
+}
+
+// ProfileExportTitle says "导出配置文件"
+// in the language the app shows.
+func ProfileExportTitle() string {
+	return Catalog.Say("profileExportTitle", nil)
+}
+
+// ProfileExportTitle says "导出配置文件"
+// in the language of msgs.
+func (msgs Messages) ProfileExportTitle() string {
+	return Catalog.Format(msgs.locale, "profileExportTitle", nil)
+}
+
+// ProfileExported says "已导出配置文件“{name}”"
+// in the language the app shows.
+func ProfileExported(name string) string {
+	return Catalog.Say("profileExported", map[string]any{"name": name})
+}
+
+// ProfileExported says "已导出配置文件“{name}”"
+// in the language of msgs.
+func (msgs Messages) ProfileExported(name string) string {
+	return Catalog.Format(msgs.locale, "profileExported", map[string]any{"name": name})
+}
+
+// ProfileExportFailed says "导出配置文件失败：{error}"
+// in the language the app shows.
+func ProfileExportFailed(error string) string {
+	return Catalog.Say("profileExportFailed", map[string]any{"error": error})
+}
+
+// ProfileExportFailed says "导出配置文件失败：{error}"
+// in the language of msgs.
+func (msgs Messages) ProfileExportFailed(error string) string {
+	return Catalog.Format(msgs.locale, "profileExportFailed", map[string]any{"error": error})
+}
+
+// ProfileImportTitle says "导入配置文件"
+// in the language the app shows.
+func ProfileImportTitle() string {
+	return Catalog.Say("profileImportTitle", nil)
+}
+
+// ProfileImportTitle says "导入配置文件"
+// in the language of msgs.
+func (msgs Messages) ProfileImportTitle() string {
+	return Catalog.Format(msgs.locale, "profileImportTitle", nil)
+}
+
+// ProfileImportChooseMode says "选择“{name}”的导入方式"
+// in the language the app shows.
+func ProfileImportChooseMode(name string) string {
+	return Catalog.Say("profileImportChooseMode", map[string]any{"name": name})
+}
+
+// ProfileImportChooseMode says "选择“{name}”的导入方式"
+// in the language of msgs.
+func (msgs Messages) ProfileImportChooseMode(name string) string {
+	return Catalog.Format(msgs.locale, "profileImportChooseMode", map[string]any{"name": name})
+}
+
+// ProfileImportMerge says "合并到当前配置文件（{name}）"
+// in the language the app shows.
+func ProfileImportMerge(name string) string {
+	return Catalog.Say("profileImportMerge", map[string]any{"name": name})
+}
+
+// ProfileImportMerge says "合并到当前配置文件（{name}）"
+// in the language of msgs.
+func (msgs Messages) ProfileImportMerge(name string) string {
+	return Catalog.Format(msgs.locale, "profileImportMerge", map[string]any{"name": name})
+}
+
+// ProfileImportMergeDetail says "保留当前配置文件中未冲突的设置与快捷键"
+// in the language the app shows.
+func ProfileImportMergeDetail() string {
+	return Catalog.Say("profileImportMergeDetail", nil)
+}
+
+// ProfileImportMergeDetail says "保留当前配置文件中未冲突的设置与快捷键"
+// in the language of msgs.
+func (msgs Messages) ProfileImportMergeDetail() string {
+	return Catalog.Format(msgs.locale, "profileImportMergeDetail", nil)
+}
+
+// ProfileImportOverwrite says "覆盖当前配置文件（{name}）"
+// in the language the app shows.
+func ProfileImportOverwrite(name string) string {
+	return Catalog.Say("profileImportOverwrite", map[string]any{"name": name})
+}
+
+// ProfileImportOverwrite says "覆盖当前配置文件（{name}）"
+// in the language of msgs.
+func (msgs Messages) ProfileImportOverwrite(name string) string {
+	return Catalog.Format(msgs.locale, "profileImportOverwrite", map[string]any{"name": name})
+}
+
+// ProfileImportOverwriteDetail says "用导入文件替换当前配置文件的设置、快捷键与布局"
+// in the language the app shows.
+func ProfileImportOverwriteDetail() string {
+	return Catalog.Say("profileImportOverwriteDetail", nil)
+}
+
+// ProfileImportOverwriteDetail says "用导入文件替换当前配置文件的设置、快捷键与布局"
+// in the language of msgs.
+func (msgs Messages) ProfileImportOverwriteDetail() string {
+	return Catalog.Format(msgs.locale, "profileImportOverwriteDetail", nil)
+}
+
+// ProfileImportAsNew says "导入为新配置文件"
+// in the language the app shows.
+func ProfileImportAsNew() string {
+	return Catalog.Say("profileImportAsNew", nil)
+}
+
+// ProfileImportAsNew says "导入为新配置文件"
+// in the language of msgs.
+func (msgs Messages) ProfileImportAsNew() string {
+	return Catalog.Format(msgs.locale, "profileImportAsNew", nil)
+}
+
+// ProfileImportAsNewDetail says "创建新配置文件并应用导入内容，不影响现有配置"
+// in the language the app shows.
+func ProfileImportAsNewDetail() string {
+	return Catalog.Say("profileImportAsNewDetail", nil)
+}
+
+// ProfileImportAsNewDetail says "创建新配置文件并应用导入内容，不影响现有配置"
+// in the language of msgs.
+func (msgs Messages) ProfileImportAsNewDetail() string {
+	return Catalog.Format(msgs.locale, "profileImportAsNewDetail", nil)
+}
+
+// ProfileImported says "已导入配置到“{name}”"
+// in the language the app shows.
+func ProfileImported(name string) string {
+	return Catalog.Say("profileImported", map[string]any{"name": name})
+}
+
+// ProfileImported says "已导入配置到“{name}”"
+// in the language of msgs.
+func (msgs Messages) ProfileImported(name string) string {
+	return Catalog.Format(msgs.locale, "profileImported", map[string]any{"name": name})
+}
+
+// ProfileImportFailed says "导入配置文件失败：{error}"
+// in the language the app shows.
+func ProfileImportFailed(error string) string {
+	return Catalog.Say("profileImportFailed", map[string]any{"error": error})
+}
+
+// ProfileImportFailed says "导入配置文件失败：{error}"
+// in the language of msgs.
+func (msgs Messages) ProfileImportFailed(error string) string {
+	return Catalog.Format(msgs.locale, "profileImportFailed", map[string]any{"error": error})
+}
+
+// ProfileManageTooltip says "管理（配置文件：{name}）"
+// in the language the app shows.
+func ProfileManageTooltip(name string) string {
+	return Catalog.Say("profileManageTooltip", map[string]any{"name": name})
+}
+
+// ProfileManageTooltip says "管理（配置文件：{name}）"
+// in the language of msgs.
+func (msgs Messages) ProfileManageTooltip(name string) string {
+	return Catalog.Format(msgs.locale, "profileManageTooltip", map[string]any{"name": name})
+}
+
+// ProfileCreateButton says "创建"
+// in the language the app shows.
+func ProfileCreateButton() string {
+	return Catalog.Say("profileCreateButton", nil)
+}
+
+// ProfileCreateButton says "创建"
+// in the language of msgs.
+func (msgs Messages) ProfileCreateButton() string {
+	return Catalog.Format(msgs.locale, "profileCreateButton", nil)
+}
+
+// ProfileRenameButton says "重命名"
+// in the language the app shows.
+func ProfileRenameButton() string {
+	return Catalog.Say("profileRenameButton", nil)
+}
+
+// ProfileRenameButton says "重命名"
+// in the language of msgs.
+func (msgs Messages) ProfileRenameButton() string {
+	return Catalog.Format(msgs.locale, "profileRenameButton", nil)
+}
+
+// EditorDropOpenFile says "松开以打开文件"
+// in the language the app shows.
+func EditorDropOpenFile() string {
+	return Catalog.Say("editorDropOpenFile", nil)
+}
+
+// EditorDropOpenFile says "松开以打开文件"
+// in the language of msgs.
+func (msgs Messages) EditorDropOpenFile() string {
+	return Catalog.Format(msgs.locale, "editorDropOpenFile", nil)
+}
+
+// EditorDropOpenOrInsert says "松开以打开文件，按住 Shift 插入到当前位置"
+// in the language the app shows.
+func EditorDropOpenOrInsert() string {
+	return Catalog.Say("editorDropOpenOrInsert", nil)
+}
+
+// EditorDropOpenOrInsert says "松开以打开文件，按住 Shift 插入到当前位置"
+// in the language of msgs.
+func (msgs Messages) EditorDropOpenOrInsert() string {
+	return Catalog.Format(msgs.locale, "editorDropOpenOrInsert", nil)
+}
+
+// EditorDropInsertLink says "松开以插入文件链接"
+// in the language the app shows.
+func EditorDropInsertLink() string {
+	return Catalog.Say("editorDropInsertLink", nil)
+}
+
+// EditorDropInsertLink says "松开以插入文件链接"
+// in the language of msgs.
+func (msgs Messages) EditorDropInsertLink() string {
+	return Catalog.Format(msgs.locale, "editorDropInsertLink", nil)
+}
+
+// EditorCSVName says "CSV 编辑器"
+// in the language the app shows.
+func EditorCSVName() string {
+	return Catalog.Say("editorCSVName", nil)
+}
+
+// EditorCSVName says "CSV 编辑器"
+// in the language of msgs.
+func (msgs Messages) EditorCSVName() string {
+	return Catalog.Format(msgs.locale, "editorCSVName", nil)
+}
+
+// CsvInsertRowAbove says "上方插入行"
+// in the language the app shows.
+func CsvInsertRowAbove() string {
+	return Catalog.Say("csvInsertRowAbove", nil)
+}
+
+// CsvInsertRowAbove says "上方插入行"
+// in the language of msgs.
+func (msgs Messages) CsvInsertRowAbove() string {
+	return Catalog.Format(msgs.locale, "csvInsertRowAbove", nil)
+}
+
+// CsvInsertRowBelow says "下方插入行"
+// in the language the app shows.
+func CsvInsertRowBelow() string {
+	return Catalog.Say("csvInsertRowBelow", nil)
+}
+
+// CsvInsertRowBelow says "下方插入行"
+// in the language of msgs.
+func (msgs Messages) CsvInsertRowBelow() string {
+	return Catalog.Format(msgs.locale, "csvInsertRowBelow", nil)
+}
+
+// CsvDeleteRow says "删除行"
+// in the language the app shows.
+func CsvDeleteRow() string {
+	return Catalog.Say("csvDeleteRow", nil)
+}
+
+// CsvDeleteRow says "删除行"
+// in the language of msgs.
+func (msgs Messages) CsvDeleteRow() string {
+	return Catalog.Format(msgs.locale, "csvDeleteRow", nil)
+}
+
+// CsvDeleteRows says "删除 {count} 行"
+// in the language the app shows.
+func CsvDeleteRows(count string) string {
+	return Catalog.Say("csvDeleteRows", map[string]any{"count": count})
+}
+
+// CsvDeleteRows says "删除 {count} 行"
+// in the language of msgs.
+func (msgs Messages) CsvDeleteRows(count string) string {
+	return Catalog.Format(msgs.locale, "csvDeleteRows", map[string]any{"count": count})
+}
+
+// CsvInsertColumnLeft says "左侧插入列"
+// in the language the app shows.
+func CsvInsertColumnLeft() string {
+	return Catalog.Say("csvInsertColumnLeft", nil)
+}
+
+// CsvInsertColumnLeft says "左侧插入列"
+// in the language of msgs.
+func (msgs Messages) CsvInsertColumnLeft() string {
+	return Catalog.Format(msgs.locale, "csvInsertColumnLeft", nil)
+}
+
+// CsvInsertColumnRight says "右侧插入列"
+// in the language the app shows.
+func CsvInsertColumnRight() string {
+	return Catalog.Say("csvInsertColumnRight", nil)
+}
+
+// CsvInsertColumnRight says "右侧插入列"
+// in the language of msgs.
+func (msgs Messages) CsvInsertColumnRight() string {
+	return Catalog.Format(msgs.locale, "csvInsertColumnRight", nil)
+}
+
+// CsvDeleteColumn says "删除列"
+// in the language the app shows.
+func CsvDeleteColumn() string {
+	return Catalog.Say("csvDeleteColumn", nil)
+}
+
+// CsvDeleteColumn says "删除列"
+// in the language of msgs.
+func (msgs Messages) CsvDeleteColumn() string {
+	return Catalog.Format(msgs.locale, "csvDeleteColumn", nil)
+}
+
+// CsvDeleteColumns says "删除 {count} 列"
+// in the language the app shows.
+func CsvDeleteColumns(count string) string {
+	return Catalog.Say("csvDeleteColumns", map[string]any{"count": count})
+}
+
+// CsvDeleteColumns says "删除 {count} 列"
+// in the language of msgs.
+func (msgs Messages) CsvDeleteColumns(count string) string {
+	return Catalog.Format(msgs.locale, "csvDeleteColumns", map[string]any{"count": count})
+}
+
+// CsvClearCells says "清空单元格"
+// in the language the app shows.
+func CsvClearCells() string {
+	return Catalog.Say("csvClearCells", nil)
+}
+
+// CsvClearCells says "清空单元格"
+// in the language of msgs.
+func (msgs Messages) CsvClearCells() string {
+	return Catalog.Format(msgs.locale, "csvClearCells", nil)
+}
+
+// CsvAutoFitColumn says "自适应列宽"
+// in the language the app shows.
+func CsvAutoFitColumn() string {
+	return Catalog.Say("csvAutoFitColumn", nil)
+}
+
+// CsvAutoFitColumn says "自适应列宽"
+// in the language of msgs.
+func (msgs Messages) CsvAutoFitColumn() string {
+	return Catalog.Format(msgs.locale, "csvAutoFitColumn", nil)
+}
+
+// CsvAutoFitAllColumns says "自适应所有列宽"
+// in the language the app shows.
+func CsvAutoFitAllColumns() string {
+	return Catalog.Say("csvAutoFitAllColumns", nil)
+}
+
+// CsvAutoFitAllColumns says "自适应所有列宽"
+// in the language of msgs.
+func (msgs Messages) CsvAutoFitAllColumns() string {
+	return Catalog.Format(msgs.locale, "csvAutoFitAllColumns", nil)
+}
+
+// CsvStatusSummary says "{rows} 行 × {cols} 列"
+// in the language the app shows.
+func CsvStatusSummary(rows string, cols string) string {
+	return Catalog.Say("csvStatusSummary", map[string]any{"rows": rows, "cols": cols})
+}
+
+// CsvStatusSummary says "{rows} 行 × {cols} 列"
+// in the language of msgs.
+func (msgs Messages) CsvStatusSummary(rows string, cols string) string {
+	return Catalog.Format(msgs.locale, "csvStatusSummary", map[string]any{"rows": rows, "cols": cols})
+}
+
+// CsvStatusHeaderCell says "表头, 列 {col}"
+// in the language the app shows.
+func CsvStatusHeaderCell(col string) string {
+	return Catalog.Say("csvStatusHeaderCell", map[string]any{"col": col})
+}
+
+// CsvStatusHeaderCell says "表头, 列 {col}"
+// in the language of msgs.
+func (msgs Messages) CsvStatusHeaderCell(col string) string {
+	return Catalog.Format(msgs.locale, "csvStatusHeaderCell", map[string]any{"col": col})
+}
+
+// CsvStatusCell says "行 {row}, 列 {col}"
+// in the language the app shows.
+func CsvStatusCell(row string, col string) string {
+	return Catalog.Say("csvStatusCell", map[string]any{"row": row, "col": col})
+}
+
+// CsvStatusCell says "行 {row}, 列 {col}"
+// in the language of msgs.
+func (msgs Messages) CsvStatusCell(row string, col string) string {
+	return Catalog.Format(msgs.locale, "csvStatusCell", map[string]any{"row": row, "col": col})
+}
+
+// CsvStatusSelection says "已选 {rows} × {cols}"
+// in the language the app shows.
+func CsvStatusSelection(rows string, cols string) string {
+	return Catalog.Say("csvStatusSelection", map[string]any{"rows": rows, "cols": cols})
+}
+
+// CsvStatusSelection says "已选 {rows} × {cols}"
+// in the language of msgs.
+func (msgs Messages) CsvStatusSelection(rows string, cols string) string {
+	return Catalog.Format(msgs.locale, "csvStatusSelection", map[string]any{"rows": rows, "cols": cols})
 }

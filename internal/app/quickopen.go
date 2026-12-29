@@ -23,9 +23,11 @@ type quickOpenState struct {
 	initial string
 	input   *ui.TextInputElement
 
-	index       *ui.Signal[quickIndexResult]
-	cancelIndex context.CancelFunc
-	exclusions  *workspace.Exclusions
+	index                *ui.Signal[quickIndexResult]
+	cancelIndex          context.CancelFunc
+	exclusions           *workspace.Exclusions
+	useIgnoreFiles       bool
+	useGlobalIgnoreFiles bool
 }
 
 type quickIndexResult struct {
@@ -87,9 +89,13 @@ func (q *quickOpenState) loadIndex(root string) {
 	c := ui.Current()
 	ctx, cancel := context.WithCancel(context.Background())
 	q.cancelIndex = cancel
-	exclusions := q.exclusions
+	opts := workspace.SearchOptions{
+		Exclusions:           q.exclusions,
+		UseIgnoreFiles:       q.useIgnoreFiles,
+		UseGlobalIgnoreFiles: q.useGlobalIgnoreFiles,
+	}
 	go func() {
-		files, err := workspace.NewQuickIndexFiltered(ctx, root, exclusions)
+		files, err := workspace.NewQuickIndexForSearch(ctx, root, opts)
 		result := quickIndexResult{files: files}
 		if err != nil {
 			result.issue = err.Error()
@@ -127,16 +133,25 @@ func (q *quickOpenState) cancelJump() {
 func (a *app) quickOpenView() {
 	q := &a.quick
 	type scope struct {
-		root       string
-		exclusions *workspace.Exclusions
+		root                 string
+		exclusions           *workspace.Exclusions
+		useIgnoreFiles       bool
+		useGlobalIgnoreFiles bool
 	}
 	ui.Watch(func() scope {
-		return scope{a.root.Get(), a.prefs.searchExclusions.Get()}
+		return scope{
+			a.root.Get(),
+			a.prefs.searchExclusions.Get(),
+			a.prefs.get(searchUseIgnoreFiles, workspaceScope) == "true",
+			a.prefs.get(searchUseGlobalIgnoreFiles, workspaceScope) == "true",
+		}
 	}, func(next, prev scope) {
 		if next.root != prev.root {
 			q.open.Set(false)
 		}
 		q.exclusions = next.exclusions
+		q.useIgnoreFiles = next.useIgnoreFiles
+		q.useGlobalIgnoreFiles = next.useGlobalIgnoreFiles
 		q.resetIndex(next.root)
 		ui.OnCleanup(q.stopIndex)
 	})

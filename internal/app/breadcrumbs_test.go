@@ -15,7 +15,7 @@ func TestBreadcrumbFolderNavigation(t *testing.T) {
 	write(t, root, "root.go", "package root")
 	write(t, root, "src/a.go", "package main")
 	write(t, root, "src/nested/b.go", "package nested")
-	write(t, root, "src/node_modules/c.go", "package hidden")
+	write(t, root, "src/.svn/c.go", "package hidden")
 	a, tt := testApp(t, root)
 	until(t, tt, func() bool { return tt.HasExactText("src") })
 	click(t, tt, "src")
@@ -37,7 +37,7 @@ func TestBreadcrumbFolderNavigation(t *testing.T) {
 	if tt.HasExactText("..") {
 		t.Fatal("breadcrumb tree should not show .. navigation row")
 	}
-	if _, ok := tt.AccessByRole(ui.RoleTreeItem, "node_modules"); ok {
+	if _, ok := tt.AccessByRole(ui.RoleTreeItem, ".svn"); ok {
 		t.Fatal("ignored folder shown in breadcrumb")
 	}
 	nestedRow, ok := tt.AccessByRole(ui.RoleTreeItem, "nested")
@@ -241,5 +241,54 @@ export const h5Api = {
 	tt.Key(0, ui.KeyEscape)
 	if !d.edit.Focused() {
 		t.Fatal("Escape did not restore editor focus")
+	}
+}
+
+func TestBreadcrumbOpenWithSwitcher(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "doc.md", "# Title\n\nBody\n")
+	a, tt := testApp(t, root)
+	d := openPreferenceFile(t, a, tt, "doc.md")
+	tt.Frame()
+
+	// Breadcrumbs right side should show the editor switcher button with current editor label,
+	// and the redundant tab-bar Preview / Edit Source toggle buttons should not be shown.
+	if !tt.HasExactText(loc.EditorSwitchOpenWith()) {
+		t.Fatalf("missing breadcrumbs editor switcher button: %q", tt.Texts())
+	}
+	if tt.HasExactText(loc.FilesPreview()) || tt.HasExactText(loc.FilesEditSource()) {
+		t.Fatalf("redundant tab-bar preview/edit-source button should be removed: %q", tt.Texts())
+	}
+	if !tt.HasExactText(loc.EditorTextName()) {
+		t.Fatalf("expected current editor label %q in breadcrumbs: %q", loc.EditorTextName(), tt.Texts())
+	}
+
+	// Click switcher and switch to Markdown Preview.
+	click(t, tt, loc.EditorSwitchOpenWith())
+	tt.Frame()
+	if !tt.HasExactText(loc.EditorMarkdownPreviewName()) || !tt.HasExactText(loc.EditorSetDefaultFor("*.md")) {
+		t.Fatalf("missing switcher menu items: %q", tt.Texts())
+	}
+	click(t, tt, loc.EditorMarkdownPreviewName())
+	tt.Frame()
+	if d.peekKind() != editorMarkdownPreview {
+		t.Fatalf("expected switch to Markdown Preview, got %q", d.peekKind())
+	}
+	if !tt.HasExactText(loc.EditorMarkdownPreviewName()) {
+		t.Fatalf("switcher button did not update label to Markdown Preview: %q", tt.Texts())
+	}
+	if tt.HasExactText(loc.FilesEditSource()) {
+		t.Fatalf("tab-bar Edit Source button should not appear in Markdown Preview: %q", tt.Texts())
+	}
+
+	// Untitled documents do not show the switcher button.
+	a.newUntitled()
+	tt.Frame()
+	if tt.HasExactText(loc.EditorSwitchOpenWith()) {
+		t.Fatal("untitled document should not show breadcrumbs open-with switcher")
+	}
+
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
 	}
 }

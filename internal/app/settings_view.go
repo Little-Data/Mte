@@ -88,7 +88,11 @@ func (a *app) settingsView() {
 				icon(settingsIcon, 14)
 				ui.Text(loc.Settings()).Style(s.FontWeight(s.Semibold), s.TextColor(pickStrong))
 				ui.Box().Style(flex)
-				ui.Text(state.saveNote).Style(s.FontSize(12), s.TextColor(pickMuted), s.PaddingRight(8))
+				settingsTool(openSettingsJSONIcon, loc.OpenSettingsJSON(), func() {
+					a.openSettingsJSON(scope.Peek())
+				}).Disabled(func() bool {
+					return state.store.Dir == "" || (scope.Get() == workspaceScope && a.root.Get() == "")
+				})
 				ui.DynamicOn(large.Get, func(full bool) {
 					svg, title := expandIcon, loc.MaximizeSettings()
 					if full {
@@ -247,6 +251,18 @@ func preferenceSearchIndex(def preference) string {
 		terms = append(terms, "diff editor hide unchanged regions collapse fold git 差异 折叠 未更改 未修改 隐藏")
 	case filesExclude:
 		terms = append(terms, "忽略目录 排除 文件 文件夹 ignore glob")
+	case searchExclude:
+		terms = append(terms, "search exclude 忽略目录 排除 搜索 文件 文件夹 ignore glob")
+	case searchUseIgnoreFiles:
+		terms = append(terms, "search useIgnoreFiles gitignore ignore 忽略文件 自动忽略")
+	case searchUseGlobalIgnoreFiles:
+		terms = append(terms, "search useGlobalIgnoreFiles gitignore global ignore 全局忽略")
+	case searchSmartCase:
+		terms = append(terms, "search smartCase case sensitive 智能大小写 区分大小写")
+	case searchCollapseResults:
+		terms = append(terms, "search collapseResults expand collapse 折叠 展开 结果")
+	case searchMaxResults:
+		terms = append(terms, "search maxResults limit 最大结果数 上限 限制 数量")
 	case editorAssociations:
 		terms = append(terms, "open with default editor associations 打开方式 默认编辑器 关联")
 	case explorerAutoReveal:
@@ -457,7 +473,7 @@ func (a *app) preferenceRow(scope int, def preference, showBreadcrumb bool) {
 			ui.Box().Style(flex)
 			if scope == userScope && !isUserOnlyPreference(def.key) {
 				note := loc.WorkspaceOverride()
-				if def.key == filesExclude || def.key == localHistoryExclude || def.key == lspServers || def.key == formatPrefCommands || def.key == formatPrefOnSaveExclude || def.key == editorAssociations {
+				if def.key == filesExclude || def.key == searchExclude || def.key == localHistoryExclude || def.key == lspServers || def.key == formatPrefCommands || def.key == formatPrefOnSaveExclude || def.key == editorAssociations {
 					note = loc.ExcludeWorkspaceOverrides()
 				}
 				ui.Text(note).Style(single, s.FontSize(11), s.TextColor(pickMuted)).Hidden(func() bool { return p.layers[workspaceScope].Get()[def.key] == "" })
@@ -508,7 +524,7 @@ func (a *app) preferenceRow(scope int, def preference, showBreadcrumb bool) {
 				a.snippetEditor(scope)
 				return
 			}
-			if def.key == filesExclude || def.key == localHistoryExclude {
+			if def.key == filesExclude || def.key == searchExclude || def.key == localHistoryExclude {
 				ui.Text(def.description()).Style(s.LineHeight(1.45), s.TextColor(settingsDescription))
 				a.exclusionEditor(scope, def.key)
 				return
@@ -525,6 +541,9 @@ func (a *app) preferenceRow(scope int, def preference, showBreadcrumb bool) {
 				label := func(option string) string {
 					if def.key == autoSave && option == "off" {
 						return loc.AutoSaveOff()
+					}
+					if def.key == searchCollapseResults && option == searchCollapseAuto {
+						return loc.SearchCollapseAuto()
 					}
 					if def.key == gitAutofetch {
 						switch option {

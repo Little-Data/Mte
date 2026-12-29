@@ -217,6 +217,7 @@ func (v *searchView) openToSide(m workspace.ContentMatch) {
 		return
 	}
 	v.controls.preview.Set(nil)
+	v.controls.focusHighlight(m)
 	a := v.a
 	src := a.tabs.active.Peek()
 	path := filepath.Join(v.root, m.Path)

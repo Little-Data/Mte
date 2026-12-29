@@ -39,11 +39,42 @@ func (v *searchView) show(batch searchBatch) {
 		r.message = loc.SearchCount(len(r.files), len(r.hits))
 	}
 	if r.truncated && !r.query.paths {
-		r.message = loc.SearchTooMany(strconv.Itoa(resultLimit))
+		r.message = loc.SearchTooMany(strconv.Itoa(r.limit))
+	}
+	if r.complete && !r.query.paths && r.query.text != "" && len(r.groups) > 0 {
+		var focused workspace.ContentMatch
+		if prev := v.controls.highlights.Peek(); prev != nil && prev.root == v.root && prev.query == r.query.text && prev.focused.Line > 0 {
+			if slices.Contains(r.groups[prev.focused.Path], prev.focused) {
+				focused = prev.focused
+			}
+		}
+		v.controls.setHighlights(&searchHighlightState{
+			root:     v.root,
+			query:    r.query.text,
+			options:  r.query.options,
+			files:    r.groups,
+			versions: r.docVersions,
+			focused:  focused,
+		})
+	} else if !r.pending {
+		v.controls.clearHighlights()
 	}
 	v.results.Set(r)
 	if len(r.groups) > 0 {
-		v.expanded.Replace(r.files...)
+		expand := false
+		switch v.a.pref(searchCollapseResults) {
+		case searchCollapseExpand:
+			expand = true
+		case searchCollapseAlways:
+			expand = false
+		default:
+			expand = len(r.files) <= 10 && len(r.hits) <= 50
+		}
+		if expand {
+			v.expanded.Replace(r.files...)
+		} else {
+			v.expanded.Clear()
+		}
 	} else {
 		v.expanded.Clear()
 	}
@@ -82,6 +113,7 @@ func (v *searchView) open(m workspace.ContentMatch) {
 
 func (v *searchView) openSource(m workspace.ContentMatch) {
 	v.controls.preview.Set(nil)
+	v.controls.focusHighlight(m)
 	v.rememberSearch()
 	v.a.openFile(filepath.Join(v.root, m.Path), m.Line, m.Column)
 }

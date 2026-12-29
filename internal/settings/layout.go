@@ -19,10 +19,11 @@ type WorkbenchLayout struct {
 }
 
 func (s Store) layoutPath() string {
-	if s.Dir == "" {
+	dir := s.ProfileDir()
+	if dir == "" {
 		return ""
 	}
-	return filepath.Join(s.Dir, "workbench_layout.json")
+	return filepath.Join(dir, "workbench_layout.json")
 }
 
 // LoadWorkbenchLayout reads the saved dock layout, returning nil when none exists.

@@ -810,8 +810,8 @@ func (m *lspManager) reset(a *app) {
 			if d.edit != nil && d.diff == nil {
 				applyEditorDiagnostics(d, nil)
 				d.setLSPInlays(nil)
-				if len(d.edit.TextBackgrounds) > 0 || len(d.edit.SemanticTokens) > 0 {
-					d.edit.TextBackgrounds = nil
+				d.setLSPHighlights(nil)
+				if len(d.edit.SemanticTokens) > 0 {
 					d.edit.SemanticTokens = nil
 					d.edit.Refresh()
 				}

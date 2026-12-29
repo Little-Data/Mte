@@ -3,6 +3,7 @@ package languages
 import (
 	"cmp"
 	"slices"
+	"sync"
 	"time"
 
 	"ekesti.dev/limn"
@@ -59,15 +60,60 @@ func limnKindToEditor(k limn.TokenKind) editor.TokenKind {
 	return editor.TokenText
 }
 
-func newLazyLimnTokenizer(spec *limnBuiltinSpec) editor.Tokenizer {
+func newLazyLimnTokenizer(spec *limnBuiltinSpec, langName string) editor.Tokenizer {
 	kind := foldKindForLimn(spec.name)
 	return editor.HighlighterFunc(func(snap editor.Snapshot, _ func()) editor.Highlighter {
-		base := newLimnHighlighter(spec.registry(), spec.load(), spec.dynamicEmbeds, snap)
+		base := newLimnHighlighter(langName, spec.registry(), spec.load(), spec.dynamicEmbeds, snap)
 		if kind != foldNone {
 			return &foldingLimnHighlighter{limnHighlighter: base, kind: kind}
 		}
 		return base
 	})
+}
+
+const maxRecentLimnHighlighters = 32
+
+var (
+	limnRecentMu   sync.RWMutex
+	limnRecent     []*limnHighlighter
+	limnRecentNext int
+)
+
+func registerRecentLimnHighlighter(h *limnHighlighter) {
+	limnRecentMu.Lock()
+	if len(limnRecent) < maxRecentLimnHighlighters {
+		limnRecent = append(limnRecent, h)
+	} else {
+		limnRecent[limnRecentNext] = h
+		limnRecentNext = (limnRecentNext + 1) % maxRecentLimnHighlighters
+	}
+	limnRecentMu.Unlock()
+}
+
+func lookupLimnLineTokens(langName string, snap editor.Snapshot, line int, dst []editor.Token) ([]editor.Token, bool) {
+	limnRecentMu.RLock()
+	defer limnRecentMu.RUnlock()
+	ver, totalLen, lineCount := snap.Version(), snap.Len(), snap.LineCount()
+	for i := len(limnRecent) - 1; i >= 0; i-- {
+		h := limnRecent[i]
+		if h == nil {
+			continue
+		}
+		h.mu.RLock()
+		match := h.langName == langName &&
+			h.text.Version() == ver &&
+			h.text.Len() == totalLen &&
+			h.text.LineCount() == lineCount
+		if match {
+			if toks, ok := h.lineToks[line]; ok {
+				dst = append(dst, toks...)
+				h.mu.RUnlock()
+				return dst, true
+			}
+		}
+		h.mu.RUnlock()
+	}
+	return dst, false
 }
 
 type limnCP struct {
@@ -79,6 +125,8 @@ type limnCP struct {
 // limn's bytecode scanner and sparse line-start Checkpoints for O(changed lines)
 // incremental highlighting, including embedded languages (Vue, Astro, Markdown).
 type limnHighlighter struct {
+	mu          sync.RWMutex
+	langName    string
 	reg         *limn.Registry
 	dynKind     dynamicEmbedKind
 	grammar     *limn.Grammar
@@ -92,8 +140,9 @@ type limnHighlighter struct {
 	dirty       int                    // highest line index touched by an edit since last full sync (-1 if none)
 }
 
-func newLimnHighlighter(reg *limn.Registry, g *limn.Grammar, dynKind dynamicEmbedKind, snap editor.Snapshot) *limnHighlighter {
-	return &limnHighlighter{
+func newLimnHighlighter(langName string, reg *limn.Registry, g *limn.Grammar, dynKind dynamicEmbedKind, snap editor.Snapshot) *limnHighlighter {
+	h := &limnHighlighter{
+		langName: langName,
 		reg:      reg,
 		dynKind:  dynKind,
 		grammar:  g,
@@ -102,6 +151,8 @@ func newLimnHighlighter(reg *limn.Registry, g *limn.Grammar, dynKind dynamicEmbe
 		lineToks: make(map[int][]editor.Token),
 		dirty:    -1,
 	}
+	registerRecentLimnHighlighter(h)
+	return h
 }
 
 func (h *limnHighlighter) registryFor(text string) *limn.Registry {
@@ -112,6 +163,8 @@ func (h *limnHighlighter) registryFor(text string) *limn.Registry {
 }
 
 func (h *limnHighlighter) Edit(old, new editor.Snapshot, changes []editor.Change) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
 	h.text = new
 	h.restarts = new.Restarts()
 	newLines := new.LineCount()
@@ -358,6 +411,8 @@ func (h *limnHighlighter) segmentBounds(line, n int) (segStart, segEnd int) {
 }
 
 func (h *limnHighlighter) Highlight(last int, budget time.Duration) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
 	n := h.text.LineCount()
 	if n <= 0 {
 		return true
@@ -687,6 +742,8 @@ func appendOrMergeToken(dst []editor.Token, end int, kind editor.TokenKind) []ed
 }
 
 func (h *limnHighlighter) Tokens(i int, text string, dst []editor.Token) ([]editor.Token, bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
 	if i < 0 || i >= h.text.LineCount() || i >= h.frontier {
 		return dst, false
 	}

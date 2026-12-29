@@ -641,9 +641,22 @@ func (a *app) fileTreeIn(root string, showHeader bool, els map[workbenchViewID]u
 	actions.deleteConfirmation()
 }
 
+// focusOrAutoFocus moves keyboard focus to el immediately when it is visible,
+// or schedules AutoFocus for the start of the frame if an enclosing Collapsed
+// Split has not yet flushed its Hidden(false) update in the current batch.
+func focusOrAutoFocus(el ui.Element) {
+	if !el.Valid() {
+		return
+	}
+	el.Focus()
+	if !ui.Untrack(el.Focused) {
+		el.AutoFocus()
+	}
+}
+
 func (a *app) focusSearch() {
 	if in := a.searchInput; in != nil && in.Valid() {
 		in.SetTextSelection(0, utf8.RuneCountInString(a.query.Peek()))
-		in.Focus()
+		focusOrAutoFocus(in.Element)
 	}
 }

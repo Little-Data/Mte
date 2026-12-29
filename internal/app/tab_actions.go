@@ -57,6 +57,8 @@ func (a *app) tabMenu(d *document) func(*ui.Menu) {
 		a.scopedMenuItem(m, loc.Close(), "workbench.close").OnClick(func() { a.closeTab(d) })
 		a.scopedMenuItem(m, loc.CloseOthers(), "workbench.closeOthers").Disabled(!a.canCloseOthers(d)).OnClick(func() { a.closeOthers(d) })
 		a.scopedMenuItem(m, loc.CloseRight(), "workbench.closeRight").Disabled(!a.canCloseRight(d)).OnClick(func() { a.closeRight(d) })
+		a.scopedMenuItem(m, loc.CloseSaved(), "workbench.closeSaved").Disabled(!a.canCloseSaved(d)).OnClick(func() { a.closeSaved(d) })
+		a.scopedMenuItem(m, loc.CloseAll(), "workbench.closeAll").Disabled(!a.canCloseAll(d)).OnClick(func() { a.closeAll(d) })
 		m.Separator()
 		label := loc.PinTab()
 		if d.isPinned() {
@@ -116,10 +118,42 @@ func (a *app) closeTargets(keep *document, right bool) []*document {
 	return docs
 }
 
+func (a *app) closeSavedTargets(ref *document) []*document {
+	g, _ := a.tabs.locate(ref)
+	if g == nil {
+		return nil
+	}
+	var docs []*document
+	for _, d := range g.tabs.Get() {
+		if !d.isPinned() && !d.dirty() {
+			docs = append(docs, d)
+		}
+	}
+	return docs
+}
+
+func (a *app) closeAllTargets(ref *document) []*document {
+	g, _ := a.tabs.locate(ref)
+	if g == nil {
+		return nil
+	}
+	var docs []*document
+	for _, d := range g.tabs.Get() {
+		if !d.isPinned() {
+			docs = append(docs, d)
+		}
+	}
+	return docs
+}
+
 func (a *app) canCloseOthers(d *document) bool { return len(a.closeTargets(d, false)) != 0 }
 func (a *app) canCloseRight(d *document) bool  { return len(a.closeTargets(d, true)) != 0 }
+func (a *app) canCloseSaved(d *document) bool  { return len(a.closeSavedTargets(d)) != 0 }
+func (a *app) canCloseAll(d *document) bool    { return len(a.closeAllTargets(d)) != 0 }
 func (a *app) closeOthers(d *document)         { a.closeViews(a.closeTargets(d, false)) }
 func (a *app) closeRight(d *document)          { a.closeViews(a.closeTargets(d, true)) }
+func (a *app) closeSaved(d *document)          { a.closeViews(a.closeSavedTargets(d)) }
+func (a *app) closeAll(d *document)            { a.closeViews(a.closeAllTargets(d)) }
 
 // All targets belong to one group. Ask once before changing any tab or
 // selection. A file open in another group keeps its own view and edits.

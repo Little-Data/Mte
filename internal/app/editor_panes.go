@@ -57,6 +57,7 @@ func (textEditorPane) Mount(a *app, g *editorGroup, d *document) {
 			d.onEditorPointerMove(c, x, y)
 		}).Style(flex, s.Height(s.Fill))
 		a.bindEditorFileDrop(g.editor, g, d)
+		a.bindEditorLinkUnderlines(g.editor, d)
 		a.watchEditorBlur(g.editor, d)
 		if a.tabs.active.Peek() == g {
 			g.editor.Focus()
@@ -67,15 +68,7 @@ func (textEditorPane) Mount(a *app, g *editorGroup, d *document) {
 	})
 }
 
-func (textEditorPane) RenderActions(a *app, _ *editorGroup, d *document, narrow func(float32) bool) {
-	if d == nil || d.edit == nil {
-		return
-	}
-	if target := a.editorRegistry().quickPreviewFor(d.path); target != "" {
-		iconButton(previewIcon, loc.FilesPreview(), func() { a.reopenTabWithEditor(d, target, false) }).
-			Hidden(func() bool { return narrow(144) })
-	}
-}
+func (textEditorPane) RenderActions(_ *app, _ *editorGroup, _ *document, _ func(float32) bool) {}
 
 func (textEditorPane) RenderStatus(a *app, d *document) {
 	if d == nil || d.edit == nil {
@@ -107,6 +100,66 @@ func (textEditorPane) Clone(a *app, source *document) *document {
 
 func (textEditorPane) AllowSplit(_ *document) bool { return true }
 
+// --- CSV Table Editor Pane ---
+
+type csvEditorPane struct{}
+
+func (csvEditorPane) ID() editorID { return editorCSV }
+
+func (csvEditorPane) Mount(a *app, g *editorGroup, d *document) {
+	if d.edit == nil {
+		return
+	}
+	a.breadcrumbs(g, documentView{doc: d, kind: editorCSV, rendered: true})
+	a.csvEditorPage(g, d)
+}
+
+func (csvEditorPane) RenderActions(_ *app, _ *editorGroup, _ *document, _ func(float32) bool) {}
+
+func (csvEditorPane) RenderStatus(a *app, d *document) {
+	if d == nil || d.edit == nil {
+		return
+	}
+	fileSizeView(d)
+	ui.Text(func() string { return a.csvStatusText(d) }).Style(s.NoWrap(true))
+	ui.Box().Style(flex)
+	ui.Text(loc.Saving()).Hidden(func() bool { return !d.saving.Get() })
+	ui.Row().Style(fixedRow, s.Height(s.Fill)).Children(func() {
+		button := func(label string, run func()) ui.Element {
+			return ui.ButtonBase().Style(a.themeStyle(tpStatusAction)).
+				Label(label).Tooltip(label).KeepFocus().OnClick(run)
+		}
+		button(loc.StatusEncoding(), func() { a.encodingAction(d) }).Disabled(d.saving).Children(func() {
+			ui.Text(func() string { return string(d.encoding.Get()) }).Style(s.NoWrap(true))
+		})
+		button(loc.StatusEnding(), func() { a.pickEnding(d) }).Disabled(d.saving).Children(func() {
+			ui.Text(d.endingLabel).Style(s.NoWrap(true))
+		})
+	})
+	ui.Text(loc.EditorCSVName()).Style(s.NoWrap(true))
+}
+
+func (csvEditorPane) Focus(g *editorGroup, d *document) {
+	if d != nil && d.csv != nil && d.csv.focus() {
+		return
+	}
+	g.body.Focus()
+}
+
+func (csvEditorPane) Clone(a *app, source *document) *document {
+	view := *source
+	view.gitEdit = nil
+	view.preview = ui.NewSignal(false)
+	view.pinned = ui.NewSignal(false)
+	a.restoreTextView(&view, source)
+	if source.csv != nil {
+		view.csv = source.csv.cloneFor(&view)
+	}
+	return &view
+}
+
+func (csvEditorPane) AllowSplit(_ *document) bool { return true }
+
 // --- Markdown Preview Pane ---
 
 type markdownPreviewPane struct{}
@@ -124,17 +177,7 @@ func (markdownPreviewPane) Mount(a *app, g *editorGroup, d *document) {
 	}
 }
 
-func (markdownPreviewPane) RenderActions(a *app, _ *editorGroup, d *document, narrow func(float32) bool) {
-	if d == nil || d.edit == nil {
-		return
-	}
-	compact := func() bool { return narrow(242) }
-	ui.ButtonBase().Label(loc.FilesEditSource()).Style(action, s.Height(25), s.PaddingX(7), s.Gap(5)).
-		OnClick(func() { a.reopenTabWithEditor(d, editorText, false) }).Children(func() {
-		icon(codeIcon, 16)
-		ui.Text(loc.FilesEditSource()).Style(s.FontSize(12)).Hidden(compact)
-	})
-}
+func (markdownPreviewPane) RenderActions(_ *app, _ *editorGroup, _ *document, _ func(float32) bool) {}
 
 func (markdownPreviewPane) RenderStatus(_ *app, d *document) {
 	if d == nil || d.edit == nil {
@@ -188,17 +231,7 @@ func (imagePreviewPane) Mount(a *app, g *editorGroup, d *document) {
 	}
 }
 
-func (imagePreviewPane) RenderActions(a *app, _ *editorGroup, d *document, narrow func(float32) bool) {
-	if d == nil || d.edit == nil || d.isGitPreview() {
-		return
-	}
-	compact := func() bool { return narrow(242) }
-	ui.ButtonBase().Label(loc.FilesEditSource()).Style(action, s.Height(25), s.PaddingX(7), s.Gap(5)).
-		OnClick(func() { a.reopenTabWithEditor(d, editorText, false) }).Children(func() {
-		icon(codeIcon, 16)
-		ui.Text(loc.FilesEditSource()).Style(s.FontSize(12)).Hidden(compact)
-	})
-}
+func (imagePreviewPane) RenderActions(_ *app, _ *editorGroup, _ *document, _ func(float32) bool) {}
 
 func (imagePreviewPane) RenderStatus(a *app, d *document) {
 	if d == nil {
@@ -351,6 +384,62 @@ func (videoPreviewPane) Clone(_ *app, source *document) *document {
 }
 
 func (videoPreviewPane) AllowSplit(_ *document) bool { return true }
+
+// --- Audio Preview Pane ---
+
+type audioPreviewPane struct{}
+
+func (audioPreviewPane) ID() editorID { return editorAudioPreview }
+
+func (audioPreviewPane) Mount(a *app, g *editorGroup, d *document) {
+	a.breadcrumbs(g, documentView{doc: d, kind: editorAudioPreview, rendered: true})
+	a.audioPreviewPage(d)
+	if a.tabs.active.Peek() == g {
+		audioPreviewPane{}.Focus(g, d)
+	}
+}
+
+func (audioPreviewPane) RenderActions(_ *app, _ *editorGroup, _ *document, _ func(float32) bool) {}
+
+func (audioPreviewPane) RenderStatus(_ *app, d *document) {
+	if d == nil || d.audio == nil {
+		return
+	}
+	au := d.audio
+	if au.size >= 0 {
+		ui.Text(formatSize64(au.size)).Style(s.NoWrap(true))
+	}
+	ui.Show(func() bool { return au.duration.Get() > 0 }, func() {
+		ui.Text(func() string { return formatVideoDuration(au.duration.Get()) }).Style(s.NoWrap(true))
+	})
+	ui.Box().Style(flex)
+	ui.Row().Style(fixedRow, s.Gap(5)).Children(func() {
+		icon(lockIcon, 13)
+		ui.Text(loc.FilesAudioPreview())
+	})
+}
+
+func (audioPreviewPane) Focus(g *editorGroup, d *document) {
+	if d != nil && d.audio != nil && d.audio.focus() {
+		return
+	}
+	g.body.Focus()
+}
+
+func (audioPreviewPane) Clone(_ *app, source *document) *document {
+	view := *source
+	view.preview = ui.NewSignal(false)
+	view.pinned = ui.NewSignal(false)
+	view.editorKind = ui.NewSignal(editorAudioPreview)
+	if source.audio != nil {
+		au := newAudioPreview(source.audio.path, source.audio.size)
+		view.audio = au
+		view.custom = au
+	}
+	return &view
+}
+
+func (audioPreviewPane) AllowSplit(_ *document) bool { return true }
 
 // --- Binary / Unsupported Encoding Notice Pane ---
 

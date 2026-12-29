@@ -35,7 +35,7 @@ func TestDisplayLanguage(t *testing.T) {
 	click(t, tt, "工作台")
 	click(t, tt, "界面语言")
 	click(t, tt, "English")
-	until(t, tt, func() bool { return tt.HasExactText("Saved automatically") })
+	until(t, tt, func() bool { return a.prefs.saveNote.Peek() == "Saved automatically" && tt.HasExactText("Workbench") })
 	if !tt.HasExactText("Workbench") || !tt.HasExactText("Enable Preview") || tt.HasExactText("界面语言") {
 		t.Fatal(tt.Texts())
 	}
