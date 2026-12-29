@@ -17,6 +17,7 @@ import (
 // caret. Only mounted text views need providers. In particular, a change of
 // language or settings must invalidate the menu already open in each split.
 func (a *app) bindEditingAssist(d *document) {
+	c := ui.Current()
 	st := d.edit
 	st.HoverDelay = editorHoverDefaultDelay
 	st.RenderHover = func(panel ui.Element, h *editor.HoverCard) {
@@ -97,7 +98,7 @@ func (a *app) bindEditingAssist(d *document) {
 				st.ContextMenu = nil
 			}
 		}
-		if o.lspHover || o.gitBlame {
+		if o.lspHover || o.gitBlame || o.hover {
 			st.OnHover = func(req editor.HoverRequest) {
 				hc := d.ensureHoverController()
 				hc.cancelRearm()
@@ -107,9 +108,14 @@ func (a *app) bindEditingAssist(d *document) {
 				if o.gitBlame && a.showBlameHover(d, req) {
 					return
 				}
+				if a.showEditorImageHover(c, d, req) {
+					return
+				}
 				if o.lspHover {
 					a.requestLSPHover(d, req)
+					return
 				}
+				a.showEditorLinkHover(d, req)
 			}
 		}
 		if isMarkdownLanguage(o.language) {
@@ -127,7 +133,39 @@ func (a *app) bindEditingAssist(d *document) {
 				}
 			}
 		} else if o.lspDef || o.symbols {
-			st.OnDefinition = func(offset int) { a.goToLSPDefinition(d, offset, o.symbols) }
+			st.LinkAt = func(offset int) (int, int, bool) {
+				snap := d.buffer.Snapshot()
+				if start, end, _, ok := urlLinkAt(snap, offset); ok {
+					return start, end, true
+				}
+				if offset < 0 || offset >= snap.Len() {
+					return 0, 0, false
+				}
+				line := snap.LineOf(offset)
+				lineStart := snap.LineStart(line)
+				s, e := identifierSpanAtOffset(snap.Line(line), offset-lineStart)
+				if e > s {
+					return lineStart + s, lineStart + e, true
+				}
+				return 0, 0, false
+			}
+			st.OnDefinition = func(offset int) {
+				if _, _, dest, ok := urlLinkAt(d.buffer.Snapshot(), offset); ok {
+					ui.Current().OpenURL(dest)
+					return
+				}
+				a.goToLSPDefinition(d, offset, o.symbols)
+			}
+		} else {
+			st.LinkAt = func(offset int) (int, int, bool) {
+				start, end, _, ok := urlLinkAt(d.buffer.Snapshot(), offset)
+				return start, end, ok
+			}
+			st.OnDefinition = func(offset int) {
+				if _, _, dest, ok := urlLinkAt(d.buffer.Snapshot(), offset); ok {
+					ui.Current().OpenURL(dest)
+				}
+			}
 		}
 		if o.lspComp || o.words || o.keywords || o.snippets {
 			var templates []snippetTemplate
@@ -177,7 +215,6 @@ func (a *app) bindEditingAssist(d *document) {
 
 	// VS Code-aligned LSP editor decorations: Document Highlights on caret rest,
 	// Inlay Hints on visible viewport / edits, and Semantic Tokens on edits.
-	c := ui.Current()
 	var stopHighlight, stopInlay, stopSemantic func()
 	ui.OnCleanup(func() {
 		if stopHighlight != nil {

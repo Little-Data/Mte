@@ -868,5 +868,8 @@ func resolveFromMerged(id, name, typ string, semanticHighlighting bool, raw map[
 	if !r.editorBase.Tokens[editor.TokenText].Color.IsSet() {
 		r.editorBase.Tokens[editor.TokenText].Color = r.EditorFG
 	}
+	if !r.editorBase.Tokens[editor.TokenLink].Color.IsSet() {
+		r.editorBase.Tokens[editor.TokenLink].Color = r.Link
+	}
 	return r
 }

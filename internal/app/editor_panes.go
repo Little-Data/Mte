@@ -57,6 +57,7 @@ func (textEditorPane) Mount(a *app, g *editorGroup, d *document) {
 			d.onEditorPointerMove(c, x, y)
 		}).Style(flex, s.Height(s.Fill))
 		a.bindEditorFileDrop(g.editor, g, d)
+		a.bindEditorLinkUnderlines(g.editor, d)
 		a.watchEditorBlur(g.editor, d)
 		if a.tabs.active.Peek() == g {
 			g.editor.Focus()
