@@ -284,3 +284,44 @@ func TestDockReorderAndPersistence(t *testing.T) {
 		t.Fatalf("persisted bottom tab order did not restore: got %v want %v", got, wantBottom2)
 	}
 }
+
+func TestDockedTerminalFocusFromCollapsedSidebar(t *testing.T) {
+	root := t.TempDir()
+	a, tt := testApp(t, root)
+	sessions := fakeTerminals(a)
+
+	// Start a terminal and dock it into the secondary sidebar.
+	tt.Key(ui.Ctrl, ui.KeyBackquote)
+	if len(*sessions) != 1 {
+		t.Fatalf("expected 1 terminal session, got %d", len(*sessions))
+	}
+	a.moveViewToDock(viewTerminal, dockRight, -1)
+	tt.Frame()
+	pane := a.terminals.active.Peek()
+	if pane == nil {
+		t.Fatal("missing active terminal pane")
+	}
+
+	// Collapse secondary sidebar, then reveal terminal via onViewShown.
+	a.dock.rightVisible.Set(false)
+	tt.Frame()
+	a.revealView(viewTerminal)
+	tt.Frame()
+	if !a.dock.rightVisible.Peek() || !tt.Focused("Shell 1") {
+		t.Fatalf("revealView did not focus terminal in uncollapsed secondary sidebar: visible=%v focused=%v",
+			a.dock.rightVisible.Peek(), tt.Focused("Shell 1"))
+	}
+
+	// Collapse secondary sidebar again, then focus via selectTerminalPane.
+	a.dock.rightVisible.Set(false)
+	tt.Frame()
+	a.selectTerminalPane(pane)
+	tt.Frame()
+	if !a.dock.rightVisible.Peek() || !tt.Focused("Shell 1") {
+		t.Fatalf("selectTerminalPane did not focus terminal in uncollapsed secondary sidebar: visible=%v focused=%v",
+			a.dock.rightVisible.Peek(), tt.Focused("Shell 1"))
+	}
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Fatalf("unexpected untracked signal reads: %v", u)
+	}
+}

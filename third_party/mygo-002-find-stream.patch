@@ -1,24 +1,37 @@
 diff --git a/ui/editor/find.go b/ui/editor/find.go
-index 93712d1..8be0a91 100644
 --- a/ui/editor/find.go
 +++ b/ui/editor/find.go
-@@ -245,25 +245,59 @@ func (f *finder) search(ed *editor) {
- 			}
+@@ -254,37 +254,73 @@ func (f *finder) search(ed *editor) {
  		}
  	}
--	foldASCII := !f.regex && !f.caseSens && isASCII(f.query)
+ 	asciiQuery := !f.regex && !f.caseSens && isASCII(f.query)
 -	hasLower := f.lowerVer == ed.view.version && f.lower != ""
--	var text string
--	if foldASCII && hasLower && !f.wholeWord {
--		// Plain ASCII matching only needs the folded bytes and their offsets.
--		text = f.lower
--	} else {
--		text = ed.view.text.String()
--		if foldASCII && !hasLower {
--			f.lower, f.lowerVer = asciiLower(text), ed.view.version
+-	var text, lower string
+-	foldASCII := false
+-	switch {
+-	case asciiQuery && hasLower:
+-		foldASCII = f.canFoldASCII(f.query)
+-		if foldASCII {
+-			lower = f.lower
 -		}
+-		if foldASCII && !f.wholeWord {
+-			// Plain ASCII matching only needs the folded bytes and their offsets.
+-			text = f.lower
+-		} else {
+-			text = ed.view.text.String()
+-		}
+-	case asciiQuery:
+-		text = ed.view.text.String()
+-		f.lower, f.lowerHasFold = asciiLowerCheck(text)
+-		f.lowerVer = ed.view.version
+-		foldASCII = f.canFoldASCII(f.query)
+-		if foldASCII {
+-			lower = f.lower
+-		}
+-	default:
+-		text = ed.view.text.String()
 -	}
--	f.scan(ed, text, f.lower, 0, func(m diffRange, sub []int) bool {
+-	f.scan(ed, text, lower, foldASCII, 0, func(m diffRange, sub []int) bool {
 +	const (
 +		largeFindBytes       = 1 << 20
 +		largeFindWindowBytes = 256 << 10
@@ -33,7 +46,7 @@ index 93712d1..8be0a91 100644
 +	}
 +	if ed.view.text.Len() >= largeFindBytes {
 +		// Never cache a full-file lowered copy for large buffers.
-+		f.lower, f.lowerVer = "", 0
++		f.lower, f.lowerVer, f.lowerHasFold = "", 0, false
 +		singleLine := !strings.Contains(f.query, "\n") &&
 +			(!f.regex || (!strings.Contains(f.query, `\n`) && !strings.Contains(f.query, `\s`) && !strings.Contains(f.query, "(?s)")))
 +		if singleLine {
@@ -49,34 +62,48 @@ index 93712d1..8be0a91 100644
 +				if endLine+1 < n {
 +					winEnd = r.LineStart(endLine + 1)
 +				}
-+				f.scan(ed, r.Slice(winStart, winEnd), "", winStart, onMatch)
++				f.scan(ed, r.Slice(winStart, winEnd), "", asciiQuery, winStart, onMatch)
 +				if f.err != nil {
 +					break
 +				}
 +				line = endLine + 1
 +			}
 +		} else {
-+			f.scan(ed, ed.view.text.String(), "", 0, onMatch)
++			f.scan(ed, ed.view.text.String(), "", asciiQuery, 0, onMatch)
 +		}
 +	} else {
-+		foldASCII := !f.regex && !f.caseSens && isASCII(f.query)
 +		hasLower := f.lowerVer == ed.view.version && f.lower != ""
-+		var text string
-+		if foldASCII && hasLower && !f.wholeWord {
-+			// Plain ASCII matching only needs the folded bytes and their offsets.
-+			text = f.lower
-+		} else {
-+			text = ed.view.text.String()
-+			if foldASCII && !hasLower {
-+				f.lower, f.lowerVer = asciiLower(text), ed.view.version
++		var text, lower string
++		foldASCII := false
++		switch {
++		case asciiQuery && hasLower:
++			foldASCII = f.canFoldASCII(f.query)
++			if foldASCII {
++				lower = f.lower
 +			}
++			if foldASCII && !f.wholeWord {
++				// Plain ASCII matching only needs the folded bytes and their offsets.
++				text = f.lower
++			} else {
++				text = ed.view.text.String()
++			}
++		case asciiQuery:
++			text = ed.view.text.String()
++			f.lower, f.lowerHasFold = asciiLowerCheck(text)
++			f.lowerVer = ed.view.version
++			foldASCII = f.canFoldASCII(f.query)
++			if foldASCII {
++				lower = f.lower
++			}
++		default:
++			text = ed.view.text.String()
 +		}
-+		f.scan(ed, text, f.lower, 0, onMatch)
++		f.scan(ed, text, lower, foldASCII, 0, onMatch)
 +	}
  	if reanchor {
  		f.current = f.nearest(ed.primary().start())
  	} else {
-@@ -650,12 +684,23 @@ func (f *finder) replacer(ed *editor) func(int) string {
+@@ -957,12 +993,23 @@ func (f *finder) replacer(ed *editor) func(int) string {
  			pat = "(?i)" + pat
  		}
  		if re, err := regexp.Compile("(?m)" + pat); err == nil {

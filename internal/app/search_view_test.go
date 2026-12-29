@@ -234,3 +234,30 @@ func TestSidebarReplaceSelection(t *testing.T) {
 	}
 	checkBytes(t, d, "red red")
 }
+
+func TestSearchFocusFromCollapsedSidebar(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "file.txt", "hello world")
+	a, tt := testApp(t, root)
+
+	// Collapse sidebar while Explorer is active, then invoke Find in Files.
+	a.hidden.Set(true)
+	tt.Frame()
+	tt.Key(ui.Cmd|ui.Shift, ui.KeyF)
+	if a.hidden.Peek() || a.searchInput == nil || !ui.Untrack(a.searchInput.Focused) {
+		t.Fatalf("Find in Files did not focus search input when uncollapsing from Explorer: hidden=%v focused=%v",
+			a.hidden.Peek(), a.searchInput != nil && ui.Untrack(a.searchInput.Focused))
+	}
+
+	// Collapse sidebar while Search is already mounted, then invoke Find in Files again.
+	a.hidden.Set(true)
+	tt.Frame()
+	tt.Key(ui.Cmd|ui.Shift, ui.KeyF)
+	if a.hidden.Peek() || a.searchInput == nil || !ui.Untrack(a.searchInput.Focused) {
+		t.Fatalf("Find in Files did not focus mounted search input when uncollapsing sidebar: hidden=%v focused=%v",
+			a.hidden.Peek(), a.searchInput != nil && ui.Untrack(a.searchInput.Focused))
+	}
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Fatalf("unexpected untracked signal reads: %v", u)
+	}
+}

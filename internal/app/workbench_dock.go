@@ -798,7 +798,7 @@ func (a *app) onViewShown(id workbenchViewID) {
 			p.focusOnMount = true
 			if active.view.Valid() {
 				p.focusOnMount = false
-				active.view.Focus()
+				focusOrAutoFocus(active.view)
 			}
 		} else if p.pending == nil {
 			a.newTerminal()
