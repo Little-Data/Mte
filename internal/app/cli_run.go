@@ -37,10 +37,12 @@ type cliRuntimeDeps struct {
 	pollInterval time.Duration
 	unclaimedMax time.Duration
 	signals      <-chan os.Signal
-	installPATH          func() (string, error)
-	uninstallPATH        func() (string, error)
-	installContextMenu   func() (string, error)
-	uninstallContextMenu func() (string, error)
+	installPATH               func() (string, error)
+	uninstallPATH             func() (string, error)
+	installContextMenu        func() (string, error)
+	uninstallContextMenu      func() (string, error)
+	installFileAssociations   func(string) (string, error)
+	uninstallFileAssociations func() (string, error)
 }
 
 func defaultCLIRuntimeDeps() cliRuntimeDeps {
@@ -56,10 +58,12 @@ func defaultCLIRuntimeDeps() cliRuntimeDeps {
 		processAlive:         processAlive,
 		pollInterval:         cliWaitPollInterval,
 		unclaimedMax:         cliWaitUnclaimedTimeout,
-		installPATH:          installCLICommand,
-		uninstallPATH:        uninstallCLICommand,
-		installContextMenu:   installSystemContextMenu,
-		uninstallContextMenu: uninstallSystemContextMenu,
+		installPATH:               installCLICommand,
+		uninstallPATH:             uninstallCLICommand,
+		installContextMenu:        installSystemContextMenu,
+		uninstallContextMenu:      uninstallSystemContextMenu,
+		installFileAssociations:   installWindowsFileAssociations,
+		uninstallFileAssociations: uninstallWindowsFileAssociations,
 	}
 }
 
@@ -146,6 +150,32 @@ func runCLIIfNeeded(args []string) (handled bool, exitCode int) {
 		cleanup := attachCLIStreams()
 		defer cleanup()
 		msg, err := deps.uninstallContextMenu()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "%s: %v\n", cliCommandName, err)
+			return true, 1
+		}
+		if msg != "" {
+			fmt.Fprintln(os.Stdout, msg)
+		}
+		return true, 0
+	}
+	if req.installFileAssociations {
+		cleanup := attachCLIStreams()
+		defer cleanup()
+		msg, err := deps.installFileAssociations(req.installFileAssociationsRaw)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "%s: %v\n", cliCommandName, err)
+			return true, 1
+		}
+		if msg != "" {
+			fmt.Fprintln(os.Stdout, msg)
+		}
+		return true, 0
+	}
+	if req.uninstallFileAssociations {
+		cleanup := attachCLIStreams()
+		defer cleanup()
+		msg, err := deps.uninstallFileAssociations()
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "%s: %v\n", cliCommandName, err)
 			return true, 1
