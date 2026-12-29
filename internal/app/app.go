@@ -531,7 +531,7 @@ func (a *app) onClose(e *mygo.CloseEvent) {
 				a.win.Close()
 			}
 		})
-		if quit && a.manager != nil && !a.allowClose && !a.session.closing && !a.confirm.Peek() {
+		if quit && a.manager != nil && !a.allowClose && !a.session.closing && !a.confirm.Peek() && !hasSaving(a.tabs.Peek()) {
 			a.manager.onQuitCanceled()
 		}
 	})
