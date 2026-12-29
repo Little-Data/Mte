@@ -56,6 +56,7 @@ type document struct {
 	image           *imagePreview        // Raster images have no text buffer.
 	imageZoom       *imagePreviewZoom    // Per-view zoom and scroll state for image preview.
 	video           *videoPreview        // Native video preview player and playback state.
+	audio           *audioPreview        // Native audio preview player and playback state.
 	custom          any                  // Opaque payload owned by custom non-text editors.
 	binaryNotice    *binaryNoticeInfo    // Non-nil when displaying the binary file warning pane.
 	forcedBinary    bool                 // True when a binary file was forcibly opened as read-only text.
@@ -103,6 +104,9 @@ func (d *document) kind() editorID {
 	if d.video != nil {
 		return editorVideoPreview
 	}
+	if d.audio != nil {
+		return editorAudioPreview
+	}
 	if d.rendered != nil && d.rendered.Get() {
 		if isSVG(d.path) {
 			return editorImagePreview
@@ -136,6 +140,9 @@ func (d *document) releaseResources() {
 	}
 	if d.video != nil {
 		d.video.close()
+	}
+	if d.audio != nil {
+		d.audio.close()
 	}
 }
 

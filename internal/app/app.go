@@ -77,8 +77,9 @@ type app struct {
 	trust           *workspaceTrustManager
 	lsp             *lspManager
 	formatter       *formatterManager
-	markdownClient  *http.Client // Optional HTTP client override for tests.
-	openVideo       func(path string) (*ui.VideoPlayer, error) // Optional video opener override for tests.
+	markdownClient  *http.Client                                 // Optional HTTP client override for tests.
+	openVideo       func(path string) (*ui.VideoPlayer, error)   // Optional video opener override for tests.
+	openAudio       func(path string) (*audioOpenResult, error)  // Optional audio opener override for tests.
 	mdImages        *markdownImageStore
 	loading         *ui.Signal[bool]
 	cancelLoad      context.CancelFunc

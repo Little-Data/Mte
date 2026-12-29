@@ -325,6 +325,62 @@ func (videoPreviewPane) Clone(_ *app, source *document) *document {
 
 func (videoPreviewPane) AllowSplit(_ *document) bool { return true }
 
+// --- Audio Preview Pane ---
+
+type audioPreviewPane struct{}
+
+func (audioPreviewPane) ID() editorID { return editorAudioPreview }
+
+func (audioPreviewPane) Mount(a *app, g *editorGroup, d *document) {
+	a.breadcrumbs(g, documentView{doc: d, kind: editorAudioPreview, rendered: true})
+	a.audioPreviewPage(d)
+	if a.tabs.active.Peek() == g {
+		audioPreviewPane{}.Focus(g, d)
+	}
+}
+
+func (audioPreviewPane) RenderActions(_ *app, _ *editorGroup, _ *document, _ func(float32) bool) {}
+
+func (audioPreviewPane) RenderStatus(_ *app, d *document) {
+	if d == nil || d.audio == nil {
+		return
+	}
+	au := d.audio
+	if au.size >= 0 {
+		ui.Text(formatSize64(au.size)).Style(s.NoWrap(true))
+	}
+	ui.Show(func() bool { return au.duration.Get() > 0 }, func() {
+		ui.Text(func() string { return formatVideoDuration(au.duration.Get()) }).Style(s.NoWrap(true))
+	})
+	ui.Box().Style(flex)
+	ui.Row().Style(fixedRow, s.Gap(5)).Children(func() {
+		icon(lockIcon, 13)
+		ui.Text(loc.FilesAudioPreview())
+	})
+}
+
+func (audioPreviewPane) Focus(g *editorGroup, d *document) {
+	if d != nil && d.audio != nil && d.audio.focus() {
+		return
+	}
+	g.body.Focus()
+}
+
+func (audioPreviewPane) Clone(_ *app, source *document) *document {
+	view := *source
+	view.preview = ui.NewSignal(false)
+	view.pinned = ui.NewSignal(false)
+	view.editorKind = ui.NewSignal(editorAudioPreview)
+	if source.audio != nil {
+		au := newAudioPreview(source.audio.path, source.audio.size)
+		view.audio = au
+		view.custom = au
+	}
+	return &view
+}
+
+func (audioPreviewPane) AllowSplit(_ *document) bool { return true }
+
 // --- Binary / Unsupported Encoding Notice Pane ---
 
 type binaryNoticePane struct{}

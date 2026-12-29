@@ -22,6 +22,7 @@ const (
 	editorMarkdownPreview editorID = "mte.markdownPreview"
 	editorImagePreview    editorID = "mte.imagePreview"
 	editorVideoPreview    editorID = "mte.videoPreview"
+	editorAudioPreview    editorID = "mte.audioPreview"
 
 	// Built-in fallback view shown when a binary file is opened in the text editor.
 	editorBinaryNotice editorID = "mte.binaryNotice"
@@ -98,6 +99,7 @@ func newEditorRegistry() *editorRegistry {
 	r.registerPane(markdownPreviewPane{})
 	r.registerPane(imagePreviewPane{})
 	r.registerPane(videoPreviewPane{})
+	r.registerPane(audioPreviewPane{})
 	r.registerPane(binaryNoticePane{})
 	r.registerPane(diffEditorPane{})
 	r.registerPane(mergeEditorPane{})
@@ -157,6 +159,15 @@ func newEditorRegistry() *editorRegistry {
 		Matches:  isVideoPath,
 		CanOpen:  canOpenVideoPath,
 		Load:     loadVideoDocument,
+	})
+	r.registerFileEditor(fileEditorSpec{
+		ID:       editorAudioPreview,
+		Label:    loc.EditorAudioPreviewName,
+		Detail:   loc.EditorBuiltin,
+		Priority: editorPriorityDefault,
+		Matches:  isAudioPath,
+		CanOpen:  isAudioPath,
+		Load:     loadAudioDocument,
 	})
 	return r
 }

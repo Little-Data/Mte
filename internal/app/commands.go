@@ -118,6 +118,12 @@ func (a *app) availableCommands() commandList {
 		cmds.add(loc.View(), loc.VideoToggleMute(), "video mute unmute sound audio 静音 取消静音 视频", "", func() { v.toggleMute(); v.focus() })
 		cmds.add(loc.View(), loc.VideoToggleLoop(), "video loop repeat 循环播放 视频", "", func() { v.toggleLoop(); v.focus() })
 	}
+	if d != nil && d.kind() == editorAudioPreview && d.audio != nil {
+		au := d.audio
+		cmds.add(loc.View(), loc.AudioTogglePlay(), "audio music sound play pause 播放 暂停 音频", "", func() { au.togglePlay(); au.focus() })
+		cmds.add(loc.View(), loc.AudioToggleMute(), "audio music mute unmute sound 静音 取消静音 音频", "", func() { au.toggleMute(); au.focus() })
+		cmds.add(loc.View(), loc.AudioToggleLoop(), "audio music loop repeat 循环播放 音频", "", func() { au.toggleLoop(); au.focus() })
+	}
 	if d != nil && !d.showingPreview() {
 		if d.edit != nil {
 			a.documentCommands(&cmds, d)
