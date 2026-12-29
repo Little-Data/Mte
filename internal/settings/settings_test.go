@@ -1,14 +1,14 @@
 package settings
 
 import (
-	"crypto/sha256"
-	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+
+	"mte/internal/pathutil"
 )
 
 func TestPathsAndLazyCreation(t *testing.T) {
@@ -27,9 +27,9 @@ func TestPathsAndLazyCreation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := filepath.Join(s.Dir, "workspaces", fmt.Sprintf("%x.json", sha256.Sum256([]byte(abs))))
+	want := filepath.Join(pathutil.Spelling(abs), WorkspaceDirName, "settings.json")
 	if s.Path("./project") != want || s.Path(abs) != want {
-		t.Fatalf("unexpected workspace path: %s", s.Path("./project"))
+		t.Fatalf("unexpected workspace path: %s (want %s)", s.Path("./project"), want)
 	}
 	for _, root := range []string{"", abs} {
 		got, err := s.Load(root)
@@ -42,6 +42,9 @@ func TestPathsAndLazyCreation(t *testing.T) {
 	}
 	if _, err := os.Stat(s.Dir); !os.IsNotExist(err) {
 		t.Fatalf("unexpected settings directory, stat = %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(abs, WorkspaceDirName)); !os.IsNotExist(err) {
+		t.Fatalf("unexpected workspace .mte directory, stat = %v", err)
 	}
 }
 
@@ -69,7 +72,11 @@ func TestScopesAndReplacement(t *testing.T) {
 		}
 		if runtime.GOOS != "windows" {
 			path := s.Path(root)
-			for name, mode := range map[string]os.FileMode{path: 0o600, filepath.Dir(path): 0o700} {
+			wantFile, wantDir := os.FileMode(0o600), os.FileMode(0o700)
+			if root != "" {
+				wantFile, wantDir = 0o644, 0o755
+			}
+			for name, mode := range map[string]os.FileMode{path: wantFile, filepath.Dir(path): wantDir} {
 				info, err := os.Stat(name)
 				if err != nil || info.Mode().Perm() != mode {
 					t.Fatalf("expected %o for %s, got %v, %v", mode, name, info, err)
@@ -77,9 +84,8 @@ func TestScopesAndReplacement(t *testing.T) {
 			}
 		}
 		if root != "" {
-			files, err := os.ReadDir(root)
-			if err != nil || len(files) != 0 {
-				t.Fatalf("workspace changed: %v, %v", files, err)
+			if _, err := os.Stat(filepath.Join(root, WorkspaceDirName, "settings.json")); err != nil {
+				t.Fatalf("expected workspace settings under .mte/settings.json: %v", err)
 			}
 		}
 	}
@@ -92,38 +98,37 @@ func TestWorkspaceSpellingAndLegacySettings(t *testing.T) {
 	if err := os.Mkdir(root, 0755); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(alias); os.IsNotExist(err) {
-		if err := os.Mkdir(alias, 0755); err != nil {
-			t.Fatal(err)
-		}
-		if store.Path(root) == store.Path(alias) {
-			t.Fatal("merged separate projects")
-		}
-		return
-	}
-	if store.Path(alias) != store.Path(root) {
-		t.Fatal("workspace aliases split the configuration")
-	}
-	if err := writeJSON(store.workspacePath(alias), Values{"tabSize": "8"}); err != nil {
+	// Legacy workspace settings under <store.Dir>/workspaces/ still load as fallback.
+	if err := writeJSON(store.legacyWorkspacePath(pathutil.Spelling(root)), Values{"tabSize": "8"}); err != nil {
 		t.Fatal(err)
-	}
-	if got, err := store.Load(alias); err != nil || got["tabSize"] != "8" {
-		t.Fatalf("old settings: %v, %v", got, err)
 	}
 	if got, err := store.Load(root); err != nil || got["tabSize"] != "8" {
-		t.Fatalf("restored settings: %v, %v", got, err)
+		t.Fatalf("legacy fallback failed: %v, %v", got, err)
 	}
-	if err := store.Save(root, nil); err != nil {
-		t.Fatal(err)
-	}
-	if got, err := store.Load(alias); err != nil || len(got) != 0 {
-		t.Fatalf("reset restored the legacy value: %v, %v", got, err)
-	}
-	if err := store.Save(alias, Values{"tabSize": "4"}); err != nil {
+	// Saving writes to <root>/.mte/settings.json and overrides legacy.
+	if err := store.Save(root, Values{"tabSize": "4"}); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := store.Load(root); err != nil || got["tabSize"] != "4" {
-		t.Fatalf("shared settings: %v, %v", got, err)
+		t.Fatalf("saved project settings: %v, %v", got, err)
+	}
+	if _, err := os.Stat(filepath.Join(root, WorkspaceDirName, "settings.json")); err != nil {
+		t.Fatalf("missing .mte/settings.json: %v", err)
+	}
+	// Resetting to empty removes legacy fallback when .mte/settings.json is absent.
+	_ = os.Remove(store.Path(root))
+	if err := store.Save(root, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := store.Load(root); err != nil || len(got) != 0 {
+		t.Fatalf("reset resurrected legacy value: %v, %v", got, err)
+	}
+
+	// Case-insensitive filesystem alias resolves to the same .mte/settings.json.
+	if _, err := os.Stat(alias); !os.IsNotExist(err) {
+		if store.Path(alias) != store.Path(root) {
+			t.Fatalf("workspace aliases split configuration: %s vs %s", store.Path(alias), store.Path(root))
+		}
 	}
 }
 
@@ -296,5 +301,37 @@ func TestThemeCustomizationRoundTrip(t *testing.T) {
 		if got, err := s.Load(""); err != nil || len(got) != 0 {
 			t.Errorf("expected invalid colorCustomizations %s to be ignored, got %#v, %v", bad, got, err)
 		}
+	}
+}
+
+func TestNativeJSONBoolAndIntLiterals(t *testing.T) {
+	s := Store{Dir: t.TempDir()}
+	raw := `{
+		"editor.fontSize": 18,
+		"editor.tabSize": 4,
+		"editor.wordWrap": true,
+		"workbench.editor.enablePreview": false,
+		"files.autoSaveDelay": 500,
+		"git.autofetch": true,
+		"unknownNum": 42,
+		"unknownBool": true
+	}`
+	if err := os.WriteFile(s.Path(""), []byte(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Load("")
+	if err != nil {
+		t.Fatalf("Load failed: %v", err)
+	}
+	want := Values{
+		"editor.fontSize":                "18",
+		"editor.tabSize":                 "4",
+		"editor.wordWrap":                "true",
+		"workbench.editor.enablePreview": "false",
+		"files.autoSaveDelay":            "500",
+		"git.autofetch":                  "true",
+	}
+	if !maps.Equal(got, want) {
+		t.Fatalf("Load = %#v, want %#v", got, want)
 	}
 }

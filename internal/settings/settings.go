@@ -1,4 +1,5 @@
-// Package settings stores user and per-workspace preferences outside projects.
+// Package settings stores user preferences in the app config directory and
+// per-workspace preferences in <workspace>/.mte/settings.json.
 package settings
 
 import (
@@ -32,6 +33,69 @@ const Snippets = "editor.snippets"
 const ColorCustomizations = "workbench.colorCustomizations"
 const TokenColorCustomizations = "editor.tokenColorCustomizations"
 
+// knownBoolSettings lists built-in boolean preference keys that accept native
+// JSON boolean literals (true/false) in addition to legacy quoted strings.
+var knownBoolSettings = map[string]bool{
+	"window.showSidebar":                     true,
+	"window.restoreWindows":                  true,
+	"editor.wordWrap":                        true,
+	"diffEditor.hideUnchangedRegions.enabled": true,
+	"editor.minimap.enabled":                 true,
+	"editor.wordBasedSuggestions":            true,
+	"editor.suggest.showKeywords":            true,
+	"editor.suggest.showSnippets":            true,
+	"explorer.confirmDelete":                 true,
+	"explorer.autoReveal":                    true,
+	"workbench.localHistory.enabled":         true,
+	"workbench.editor.enablePreview":         true,
+	"breadcrumbs.enabled":                    true,
+	"outline.enabled":                        true,
+	"outline.followCursor":                   true,
+	"outline.filterOnType":                   true,
+	SearchUseIgnoreFiles:                     true,
+	SearchUseGlobalIgnoreFiles:               true,
+	SearchSmartCase:                          true,
+	"search.history.enabled":                 true,
+	"terminal.integrated.enableFileLinks":    true,
+	"scm.diffDecorations":                    true,
+	"git.blame.enabled":                      true,
+	"git.useIntegratedAskPass":               true,
+	"git.autofetch":                          true,
+	"git.autorefresh":                        true,
+	"git.confirmSync":                        true,
+	"merge-conflict.codeLens.enabled":        true,
+	"git.mergeEditor":                        true,
+	"lsp.enabled":                            true,
+	"lsp.autoStart":                          true,
+	"editor.hover.enabled":                   true,
+	"editor.inlayHints.enabled":              true,
+	"editor.findSameName":                    true,
+	FormatOnSave:                             true,
+	FormatFixOnSave:                          true,
+	"security.workspace.trust.enabled":       true,
+	"update.automaticChecks":                 true,
+	"update.automaticDownloads":              true,
+}
+
+// knownIntSettings lists built-in numeric preference keys that accept native
+// JSON integer literals in addition to legacy quoted strings.
+var knownIntSettings = map[string]bool{
+	"editor.fontSize":                       true,
+	"editor.tabSize":                        true,
+	"files.autoSaveDelay":                   true,
+	"workbench.localHistory.maxFileSize":    true,
+	"workbench.localHistory.maxFileEntries": true,
+	"workbench.localHistory.mergeWindow":    true,
+	"git.autofetchPeriod":                   true,
+	SearchMaxResults:                        true,
+}
+
+// IsBoolSetting reports whether key accepts boolean values.
+func IsBoolSetting(key string) bool { return knownBoolSettings[key] }
+
+// IsIntSetting reports whether key accepts integer values.
+func IsIntSetting(key string) bool { return knownIntSettings[key] }
+
 // Preference layers use comparable strings, including JSON for structured
 // values. A false pattern disables an inherited exclusion.
 func ParseExclusions(value string) (map[string]bool, error) {
@@ -64,7 +128,11 @@ func Default() (Store, error) {
 	return Store{Dir: filepath.Join(dir, "MTE")}, nil
 }
 
-// Path returns the user file for an empty root and a workspace file otherwise.
+// WorkspaceDirName is the project-local directory holding workspace settings.
+const WorkspaceDirName = ".mte"
+
+// Path returns the user file for an empty root and <root>/.mte/settings.json
+// for a workspace root.
 func (s Store) Path(root string) string {
 	if s.Dir == "" {
 		return ""
@@ -76,23 +144,57 @@ func (s Store) Path(root string) string {
 	if err != nil {
 		return ""
 	}
-	return s.workspacePath(pathutil.Spelling(abs))
+	return filepath.Join(pathutil.Spelling(abs), WorkspaceDirName, "settings.json")
 }
 
-func (s Store) workspacePath(abs string) string {
+func (s Store) workspaceHashName(root string) string {
+	abs, err := filepath.Abs(root)
+	if err != nil {
+		return ""
+	}
+	return fmt.Sprintf("%x.json", sha256.Sum256([]byte(pathutil.Spelling(abs))))
+}
+
+// TODO(remove-legacy-workspace-settings): Temporary read-only compatibility
+// fallback for workspace settings previously stored under <s.Dir>/workspaces/.
+// All new reads/writes target <workspace>/.mte/settings.json; remove this
+// helper and its call sites in Load/Save in a future release.
+func (s Store) legacyWorkspacePath(abs string) string {
+	if s.Dir == "" || abs == "" {
+		return ""
+	}
 	name := fmt.Sprintf("%x.json", sha256.Sum256([]byte(abs)))
 	return filepath.Join(s.Dir, "workspaces", name)
+}
+
+func (s Store) legacyWorkspacePaths(root string) []string {
+	if s.Dir == "" || root == "" {
+		return nil
+	}
+	abs, err := filepath.Abs(root)
+	if err != nil {
+		return nil
+	}
+	spelled := pathutil.Spelling(abs)
+	paths := []string{s.legacyWorkspacePath(spelled)}
+	if abs != spelled {
+		paths = append(paths, s.legacyWorkspacePath(abs))
+	}
+	return paths
 }
 
 func (s Store) Load(root string) (Values, error) {
 	path := s.Path(root)
 	data, err := readData(path)
-	// Previous versions hashed the spelling entered by the user.
-	var legacy string
+	// TODO(remove-legacy-workspace-settings): Temporary fallback to legacy
+	// <s.Dir>/workspaces/<hash>.json when <workspace>/.mte/settings.json does
+	// not exist yet. Remove once legacy migration window closes.
 	if os.IsNotExist(err) && root != "" {
-		if abs, e := filepath.Abs(root); e == nil && s.workspacePath(abs) != path {
-			legacy = s.workspacePath(abs)
+		for _, legacy := range s.legacyWorkspacePaths(root) {
 			data, err = readData(legacy)
+			if !os.IsNotExist(err) {
+				break
+			}
 		}
 	}
 	if os.IsNotExist(err) {
@@ -153,16 +255,15 @@ func (s Store) Load(root string) (Values, error) {
 			}
 			continue
 		}
-		if key == FormatOnSave || key == FormatFixOnSave || key == SearchUseIgnoreFiles || key == SearchUseGlobalIgnoreFiles || key == SearchSmartCase {
+		if knownBoolSettings[key] {
 			var b bool
 			if err := json.Unmarshal(data, &b); err == nil {
 				values[key] = strconv.FormatBool(b)
 				continue
 			}
 		}
-		if key == SearchMaxResults {
-			trimmed := strings.TrimSpace(string(data))
-			if trimmed == "null" {
+		if knownIntSettings[key] {
+			if key == SearchMaxResults && strings.TrimSpace(string(data)) == "null" {
 				values[key] = "0"
 				continue
 			}
@@ -200,12 +301,6 @@ func (s Store) Load(root string) (Values, error) {
 		}
 		values[key] = *value
 	}
-	if legacy != "" {
-		// Publish the validated settings without clobbering a concurrent
-		// save. Later atomic replacements leave the old file untouched.
-		// A read-only config directory must still allow the settings to load.
-		_ = os.Link(legacy, path)
-	}
 	return values, nil
 }
 
@@ -235,6 +330,13 @@ func (s Store) Save(root string, values Values) error {
 	}
 	if len(values) == 0 {
 		if _, err := os.Stat(path); os.IsNotExist(err) {
+			// TODO(remove-legacy-workspace-settings): Remove legacy file cleanup
+			// together with legacyWorkspacePaths fallback in Load.
+			if root != "" {
+				for _, legacy := range s.legacyWorkspacePaths(root) {
+					_ = os.Remove(legacy)
+				}
+			}
 			return nil
 		} else if err != nil {
 			return err
@@ -288,10 +390,18 @@ func (s Store) Save(root string, values Values) error {
 			object[k] = v
 		}
 	}
-	return writeJSON(path, object)
+	dirMode, fileMode := os.FileMode(0o700), os.FileMode(0o600)
+	if root != "" {
+		dirMode, fileMode = 0o755, 0o644
+	}
+	return writeJSONWithMode(path, object, dirMode, fileMode)
 }
 
 func writeJSON(path string, value any) error {
+	return writeJSONWithMode(path, value, 0o700, 0o600)
+}
+
+func writeJSONWithMode(path string, value any, dirMode, fileMode os.FileMode) error {
 	data, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
 		return err
@@ -301,7 +411,7 @@ func writeJSON(path string, value any) error {
 		return errTooLarge
 	}
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return err
 	}
 	// CreateTemp uses 0600. Keep the replacement on the same filesystem.
@@ -311,6 +421,9 @@ func writeJSON(path string, value any) error {
 	}
 	defer os.Remove(tmp.Name())
 	_, err = tmp.Write(data)
+	if err == nil && fileMode != 0o600 {
+		_ = tmp.Chmod(fileMode)
+	}
 	if closeErr := tmp.Close(); err == nil {
 		err = closeErr
 	}
