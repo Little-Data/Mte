@@ -453,15 +453,12 @@ func (a *app) imagePreviewPage(d *document) {
 	})
 
 	vp.OnScroll(func(ev ui.ScrollEvent) bool {
-		if ev.Mods&(ui.Cmd|ui.Ctrl) == 0 {
-			return false
-		}
 		nat := d.peekImageNaturalSize()
 		if nat.Width <= 0 || nat.Height <= 0 {
 			return false
 		}
 		if ev.DY == 0 {
-			return true
+			return ev.Mods&(ui.Cmd|ui.Ctrl) != 0
 		}
 		cur := z.peekEffectiveScale(nat)
 		var next float32
