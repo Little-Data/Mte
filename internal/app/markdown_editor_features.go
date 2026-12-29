@@ -10,11 +10,13 @@ import (
 	"strings"
 	"unicode"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
 	"mte/internal/languages"
+	"mte/internal/loc"
 	"mte/internal/pathutil"
 	"mte/internal/workspace"
 )
@@ -235,12 +237,44 @@ type explorerFileDrag struct {
 	paths   []string
 }
 
+// editorDropOffsetAt maps window pointer coordinates at to a byte offset in ed.
+// When the pointer sits in the margin or below the last line of text, it falls
+// back cleanly to the clamped line/EOF offset instead of losing the drop point.
+func editorDropOffsetAt(ed *editor.State, el ui.Element, at ui.Point) (int, bool) {
+	if ed == nil || ed.Buffer == nil {
+		return 0, false
+	}
+	b := el.Bounds()
+	local := ui.Point{X: at.X - b.X, Y: at.Y - b.Y}
+	if off, ok := ed.OffsetAt(local); ok {
+		return off, true
+	}
+	if b.W > 2 && b.H > 2 {
+		clamped := ui.Point{
+			X: min(max(local.X, 1), b.W-2),
+			Y: min(max(local.Y, 1), b.H-2),
+		}
+		if off, ok := ed.OffsetAt(clamped); ok {
+			return off, true
+		}
+	}
+	snap := ed.Buffer.Snapshot()
+	if snap.Len() == 0 || local.Y <= 0 {
+		return 0, true
+	}
+	if lr, ok := ed.Rect(snap.Len()); ok && local.Y >= lr.Y {
+		return snap.Len(), true
+	}
+	return 0, false
+}
+
 func (a *app) bindEditorFileDrop(el ui.Element, g *editorGroup, d *document) {
 	if d == nil || d.edit == nil {
 		return
 	}
 	c := ui.Current()
 	var (
+		externalHover    bool
 		dropActive       bool
 		dropOffset       int
 		hasOffset        bool
@@ -254,10 +288,23 @@ func (a *app) bindEditorFileDrop(el ui.Element, g *editorGroup, d *document) {
 			el.Repaint()
 		}
 	}
+	clearAll := func() {
+		changed := externalHover || dropActive || hasOffset || explorerDragging || explorerSide != dropNone
+		externalHover = false
+		dropActive, hasOffset = false, false
+		explorerDragging = false
+		explorerSide = dropNone
+		if changed {
+			el.Repaint()
+		}
+	}
+	ui.Watch(c.WindowActive().Get, func(active, _ bool) {
+		if !active {
+			clearAll()
+		}
+	})
 	updateCaretAt := func(at ui.Point) bool {
-		b := el.Bounds()
-		local := ui.Point{X: at.X - b.X, Y: at.Y - b.Y}
-		if off, ok := d.edit.OffsetAt(local); ok {
+		if off, ok := editorDropOffsetAt(d.edit, el, at); ok {
 			if !dropActive || !hasOffset || dropOffset != off {
 				dropActive, hasOffset, dropOffset = true, true, off
 				el.Repaint()
@@ -289,12 +336,26 @@ func (a *app) bindEditorFileDrop(el ui.Element, g *editorGroup, d *document) {
 	}
 	el.OnDataDragOver(func(_ transfer.Offer, over bool) {
 		if !over {
+			if externalHover {
+				externalHover = false
+				el.Repaint()
+			}
 			clearDrop()
+			return
+		}
+		if !externalHover {
+			externalHover = true
+			el.Repaint()
 		}
 	})
 	el.OnDataDragMove(func(_ transfer.Offer, at ui.Point) {
+		if !externalHover {
+			externalHover = true
+			el.Repaint()
+		}
 		if !canInsertMarkdown() {
 			clearDrop()
+			el.Repaint()
 			return
 		}
 		updateCaretAt(at)
@@ -328,19 +389,57 @@ func (a *app) bindEditorFileDrop(el ui.Element, g *editorGroup, d *document) {
 		updateExplorerHover(at)
 	})
 	el.DrawOver(func(p *ui.Painter, r ui.Rect) {
-		if dropActive && hasOffset {
-			cr, ok := d.edit.Rect(dropOffset)
-			if !ok {
+		drawDropPill := func(label string) {
+			if label == "" || r.W < 80 || r.H < 40 {
 				return
 			}
-			x := r.X + cr.X
-			y := r.Y + cr.Y
-			h := max(float32(14), cr.H)
-			p.Fill(ui.Rect{X: x - 1, Y: y, W: 2, H: h}, blue, 1)
+			layout := p.ShapeText(label, s.Of(s.FontSize(12), s.FontWeight(s.Medium)), max(0, r.W-36))
+			pillW := layout.Width + 20
+			pillH := layout.Height + 10
+			pillX := r.X + max(8, (r.W-pillW)/2)
+			pillY := r.Y + 10
+			pillRect := ui.Rect{X: pillX, Y: pillY, W: pillW, H: pillH}
+			pal := ui.Untrack(a.currentPalette)
+			pillBG := pal.tooltipBG
+			pillBorder := pal.tooltipBorder
+			if !pillBG.IsSet() {
+				pillBG = pal.panelBG
+			}
+			p.Fill(pillRect, pillBG, 6)
+			if pillBorder.IsSet() {
+				p.Border(pillRect, pillBorder, 1, 6)
+			}
+			p.Text(layout, pillX+10, pillY+5, ink)
+		}
+		if dropActive && hasOffset {
+			if cr, ok := d.edit.Rect(dropOffset); ok {
+				x := r.X + cr.X
+				y := r.Y + cr.Y
+				h := max(float32(14), cr.H)
+				p.Fill(ui.Rect{X: x - 1, Y: y, W: 2, H: h}, blue, 1)
+				p.Fill(ui.Rect{X: x - 3, Y: y - 1, W: 6, H: 2}, blue, 1)
+				p.Fill(ui.Rect{X: x - 3, Y: y + h - 1, W: 6, H: 2}, blue, 1)
+			}
+			drawDropPill(loc.EditorDropInsertLink())
+			return
+		}
+		if externalHover {
+			p.Fill(r, blue.Alpha(0.06), 0)
+			if r.W > 4 && r.H > 4 {
+				p.Border(ui.Rect{X: r.X + 1, Y: r.Y + 1, W: r.W - 2, H: r.H - 2}, blue.Alpha(0.55), 1.5, 4)
+			}
+			if isMarkdownDocument(d) && !d.edit.ReadOnly {
+				drawDropPill(loc.EditorDropOpenOrInsert())
+			} else {
+				drawDropPill(loc.EditorDropOpenFile())
+			}
 			return
 		}
 		if explorerDragging && explorerSide != dropNone {
 			p.Fill(explorerSide.preview(r), blue.Alpha(0.2), 0)
+			if isMarkdownDocument(d) && !d.edit.ReadOnly {
+				drawDropPill(loc.EditorDropOpenOrInsert())
+			}
 		}
 	})
 	el.OnDrop(func(drag explorerFileDrag, at ui.Point) {
@@ -352,21 +451,22 @@ func (a *app) bindEditorFileDrop(el ui.Element, g *editorGroup, d *document) {
 			return
 		}
 		if canInsertMarkdown() {
-			b := el.Bounds()
-			local := ui.Point{X: at.X - b.X, Y: at.Y - b.Y}
-			off, ok := d.edit.OffsetAt(local)
+			off, ok := editorDropOffsetAt(d.edit, el, at)
 			a.insertDroppedMarkdownFiles(d, drag.paths, off, ok)
 			return
 		}
 		a.openFilesInGroup(g, explorerDropAt(el.Bounds(), at), drag.paths)
 	})
 	el.OnDataDrop(transfer.DropOptions{
-		Formats:    []transfer.Format{transfer.FileList},
-		Operations: transfer.Copy | transfer.Move,
+		Formats:         []transfer.Format{transfer.FileList},
+		Operations:      transfer.Copy,
+		HideSystemBadge: true,
 	}, func(drop transfer.Drop) {
 		insertAt := dropOffset
 		useOffset := hasOffset
+		externalHover = false
 		clearDrop()
+		el.Repaint()
 		files, err := drop.Data.Files()
 		if err != nil || len(files) == 0 {
 			return

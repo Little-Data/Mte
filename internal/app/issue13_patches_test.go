@@ -93,3 +93,40 @@ func TestDiffSplitDragPreservesCumulativeDeltaWithWrap(t *testing.T) {
 		t.Fatalf("diff split drag lost or distorted delta: start=%.2f end=%.2f delta=%.2f", startPct, diff.SplitPercent, delta)
 	}
 }
+
+func TestEditorDropOffsetAtEdgeFallbacks(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "note.md", "# Title\n\nSecond line\n")
+
+	a, tt := testApp(t, root)
+	until(t, tt, func() bool { return tt.HasExactText("note.md") })
+	click(t, tt, "note.md")
+	until(t, tt, func() bool { return a.current() != nil && a.current().title() == "note.md" })
+	d := a.current()
+	d.preview.Set(false)
+	tt.Frame()
+
+	edEl := a.activeEditor()
+	b := edEl.Bounds()
+
+	// Pointer well below the last line should resolve to EOF rather than failing.
+	below := ui.Point{X: b.X + b.W/2, Y: b.Y + b.H - 12}
+	off, ok := editorDropOffsetAt(d.edit, edEl, below)
+	if !ok || off != d.buffer.Len() {
+		t.Fatalf("editorDropOffsetAt(below last line) = (%d, %v), want (%d, true)", off, ok, d.buffer.Len())
+	}
+
+	// Pointer above the top edge should clamp cleanly to offset 0.
+	above := ui.Point{X: b.X + 40, Y: b.Y - 4}
+	off, ok = editorDropOffsetAt(d.edit, edEl, above)
+	if !ok || off != 0 {
+		t.Fatalf("editorDropOffsetAt(above top) = (%d, %v), want (0, true)", off, ok)
+	}
+
+	if issues := tt.Untracked(); len(issues) != 0 {
+		t.Fatalf("untracked reactive reads: %v", issues)
+	}
+	if issues := tt.StaticEffects(); len(issues) != 0 {
+		t.Fatalf("static effects: %v", issues)
+	}
+}

@@ -1494,5 +1494,8 @@
   "profileImportFailed": "导入配置文件失败：{error}",
   "profileManageTooltip": "管理（配置文件：{name}）",
   "profileCreateButton": "创建",
-  "profileRenameButton": "重命名"
+  "profileRenameButton": "重命名",
+  "editorDropOpenFile": "松开以打开文件",
+  "editorDropOpenOrInsert": "松开以打开文件，按住 Shift 插入到当前位置",
+  "editorDropInsertLink": "松开以插入文件链接"
 }

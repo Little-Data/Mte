@@ -17985,3 +17985,39 @@ func ProfileRenameButton() string {
 func (msgs Messages) ProfileRenameButton() string {
 	return Catalog.Format(msgs.locale, "profileRenameButton", nil)
 }
+
+// EditorDropOpenFile says "松开以打开文件"
+// in the language the app shows.
+func EditorDropOpenFile() string {
+	return Catalog.Say("editorDropOpenFile", nil)
+}
+
+// EditorDropOpenFile says "松开以打开文件"
+// in the language of msgs.
+func (msgs Messages) EditorDropOpenFile() string {
+	return Catalog.Format(msgs.locale, "editorDropOpenFile", nil)
+}
+
+// EditorDropOpenOrInsert says "松开以打开文件，按住 Shift 插入到当前位置"
+// in the language the app shows.
+func EditorDropOpenOrInsert() string {
+	return Catalog.Say("editorDropOpenOrInsert", nil)
+}
+
+// EditorDropOpenOrInsert says "松开以打开文件，按住 Shift 插入到当前位置"
+// in the language of msgs.
+func (msgs Messages) EditorDropOpenOrInsert() string {
+	return Catalog.Format(msgs.locale, "editorDropOpenOrInsert", nil)
+}
+
+// EditorDropInsertLink says "松开以插入文件链接"
+// in the language the app shows.
+func EditorDropInsertLink() string {
+	return Catalog.Say("editorDropInsertLink", nil)
+}
+
+// EditorDropInsertLink says "松开以插入文件链接"
+// in the language of msgs.
+func (msgs Messages) EditorDropInsertLink() string {
+	return Catalog.Format(msgs.locale, "editorDropInsertLink", nil)
+}
