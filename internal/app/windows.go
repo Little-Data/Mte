@@ -555,6 +555,7 @@ func (m *windowManager) onClosed(a *app) {
 		<-a.session.pending
 	}
 	a.searchOptions.history.wait()
+	a.dock.waitSave()
 	a.prefs.wait()
 	m.syncMenu()
 	if m.active != nil {
@@ -591,6 +592,7 @@ func (m *windowManager) onQuit() {
 			<-w.session.pending
 		}
 		w.prefs.wait()
+		w.dock.waitSave()
 		w.searchOptions.history.wait()
 		w.lsp.reset(nil)
 	}

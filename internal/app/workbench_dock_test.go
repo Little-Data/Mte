@@ -1,9 +1,11 @@
 package app
 
 import (
+	"os"
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -249,6 +251,17 @@ func TestDockReorderAndPersistence(t *testing.T) {
 	a := newConfiguredApp(root, store)
 	fakeTerminals(a)
 	tt := ui.NewTester(a.view, 1200, 720)
+	t.Cleanup(tt.Close)
+
+	// Initial mount alone must not schedule a spurious layout write.
+	tt.Advance(500 * time.Millisecond)
+	tt.Frame()
+	if a.dock.savePending != nil {
+		t.Fatal("initial mount unexpectedly scheduled workbench layout save")
+	}
+	if _, err := os.Stat(filepath.Join(store.Dir, "workbench_layout.json")); !os.IsNotExist(err) {
+		t.Fatalf("unexpected workbench_layout.json written on startup: %v", err)
+	}
 
 	// Open bottom panel and reorder Terminal before Problems.
 	a.showBottomTab(bottomTabProblems)

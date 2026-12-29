@@ -22,8 +22,8 @@ func preferenceApp(t *testing.T, root string, store settings.Store) (*app, *ui.T
 		a.view()
 	}, 1050, 680)
 	t.Cleanup(func() {
-		a.prefs.wait()
 		tt.Close()
+		a.prefs.wait()
 	})
 	return a, tt, c
 }

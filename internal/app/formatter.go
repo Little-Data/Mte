@@ -35,9 +35,10 @@ type formatterManager struct {
 	approval *ui.Signal[*formatApprovalRequest]
 	revision *ui.Signal[int]
 
-	epoch  uint64
-	gen    uint64
-	cancel context.CancelFunc
+	epoch         uint64
+	gen           uint64
+	cancel        context.CancelFunc
+	policyPending chan struct{}
 }
 
 func newFormatterManager(store settings.Store) *formatterManager {
@@ -123,12 +124,27 @@ func (m *formatterManager) approve(plan formatPlan) {
 		snapshot := m.policy.Clone()
 		store := m.store
 		if store.Dir != "" {
+			prev := m.policyPending
+			done := make(chan struct{})
+			m.policyPending = done
 			go func() {
+				if prev != nil {
+					<-prev
+				}
 				_ = store.SaveFormatPolicy(snapshot)
+				close(done)
 			}()
 		}
 		m.bump()
 	}
+}
+
+func (m *formatterManager) wait() {
+	if m == nil || m.policyPending == nil {
+		return
+	}
+	<-m.policyPending
+	m.policyPending = nil
 }
 
 func (m *formatterManager) isApproved(plan formatPlan) bool {

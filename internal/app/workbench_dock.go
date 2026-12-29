@@ -920,15 +920,15 @@ func (a *app) watchDockPersistence() {
 		return
 	}
 	c := ui.Current()
-	ui.Watch(a.dock.rightWidth.Get, func(_, _ float32) {
-		if a.dock.reloading {
+	ui.Watch(a.dock.rightWidth.Get, func(_, prev float32) {
+		if prev == 0 || a.dock.reloading {
 			return
 		}
 		cancel := c.After(400*time.Millisecond, a.saveWorkbenchLayout)
 		ui.OnCleanup(cancel)
 	})
-	ui.Watch(a.dock.gitTimelineHeight.Get, func(_, _ float32) {
-		if a.dock.reloading {
+	ui.Watch(a.dock.gitTimelineHeight.Get, func(_, prev float32) {
+		if prev == 0 || a.dock.reloading {
 			return
 		}
 		cancel := c.After(400*time.Millisecond, a.saveWorkbenchLayout)

@@ -21,7 +21,7 @@ func TestProfileLifecycleLiveReloadAndManageBadge(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := store.SaveKeybindings(settings.Keybindings{
-		"workbench.save": {"Cmd+F6"},
+		"workbench.save": {keyOf(ui.Cmd, ui.KeyF6).accelerator()},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +191,7 @@ func TestProfileExportAndImportFlows(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := store.SaveKeybindings(settings.Keybindings{
-		"workbench.save": {"Cmd+F7"},
+		"workbench.save": {keyOf(ui.Cmd, ui.KeyF7).accelerator()},
 	}); err != nil {
 		t.Fatal(err)
 	}

@@ -80,6 +80,9 @@ func (a *app) view() {
 		a.formatter.bind(nil)
 		a.output.bind(nil)
 		a.trust.wait()
+		a.lsp.waitPolicy()
+		a.formatter.wait()
+		a.dock.waitSave()
 		a.history.wait()
 		if a.cancelLoad != nil {
 			a.cancelLoad()
