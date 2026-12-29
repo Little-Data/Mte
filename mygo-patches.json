@@ -11,6 +11,7 @@
     "third_party/mygo-006-minimap-selection.patch",
     "third_party/mygo-007-editor-link-at.patch",
     "third_party/mygo-008-data-drag-move.patch",
-    "third_party/mygo-009-editor-scope-headerer.patch"
+    "third_party/mygo-009-editor-scope-headerer.patch",
+    "third_party/mygo-010-diff-split-resize.patch"
   ]
 }
