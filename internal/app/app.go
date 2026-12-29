@@ -466,6 +466,7 @@ func (a *app) menu(goos string) *mygo.Menu {
 		item(loc.SaveAs(), "workbench.saveAs"), item(loc.SaveAll(), "workbench.saveAll"), auto,
 		mygo.Separator(), item(loc.CloseTab(), "workbench.close"),
 		item(loc.CloseOthers(), "workbench.closeOthers"), item(loc.CloseRight(), "workbench.closeRight"),
+		item(loc.CloseSaved(), "workbench.closeSaved"), item(loc.CloseAll(), "workbench.closeAll"),
 		item(loc.CloseFolder(), "workbench.closeFolder"),
 		item(loc.CmdCloseWindow(), "workbench.closeWindow"),
 	)

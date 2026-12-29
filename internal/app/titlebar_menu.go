@@ -237,6 +237,8 @@ func (a *app) buildFileMenu(m *ui.Menu) {
 	item(loc.CloseTab(), "workbench.close")
 	item(loc.CloseOthers(), "workbench.closeOthers")
 	item(loc.CloseRight(), "workbench.closeRight")
+	item(loc.CloseSaved(), "workbench.closeSaved")
+	item(loc.CloseAll(), "workbench.closeAll")
 	item(loc.ReopenClosed(), "workbench.reopenClosed")
 	item(loc.CloseFolder(), "workbench.closeFolder")
 	item(loc.CmdCloseWindow(), "workbench.closeWindow")

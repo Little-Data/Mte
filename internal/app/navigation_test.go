@@ -165,6 +165,55 @@ func TestTabPinCloseAndReopen(t *testing.T) {
 	}
 }
 
+func TestCloseSavedAndCloseAllTabs(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{"pinned.txt", "clean1.txt", "dirty.txt", "clean2.txt"} {
+		write(t, root, name, "init")
+	}
+	a, tt, _ := preferenceApp(t, root, settings.Store{})
+	pinned := openPreferenceFile(t, a, tt, "pinned.txt")
+	historyKey(t, a, tt, "workbench.pin")
+	openPreferenceFile(t, a, tt, "clean1.txt")
+	tt.Key(ui.Cmd, ui.KeyS) // promote from preview
+	dirty := openPreferenceFile(t, a, tt, "dirty.txt")
+	tt.Type("edited ")
+	clean2 := openPreferenceFile(t, a, tt, "clean2.txt")
+	tt.Key(ui.Cmd, ui.KeyS)
+	tt.Frame()
+
+	// Hide sidebar so tab title lookup unambiguously targets the tab bar.
+	tt.Key(ui.Cmd, ui.KeyB)
+	menu := explorerMenu(t, tt, clean2.title())
+	if !slices.Contains(menu, loc.CloseSaved()) || !slices.Contains(menu, loc.CloseAll()) {
+		t.Fatalf("tab menu missing Close Saved / Close All: %q", menu)
+	}
+	chooseExplorerItem(t, tt, loc.CloseSaved())
+	tt.Frame()
+	if !slices.Equal(a.tabs.Peek(), []*document{pinned, dirty}) {
+		t.Fatalf("Close Saved should keep pinned and dirty tabs only, got %v", a.tabs.Peek())
+	}
+	if a.canCloseSaved(dirty) || !a.canCloseAll(dirty) {
+		t.Fatalf("unexpected availability after Close Saved: canCloseSaved=%v canCloseAll=%v",
+			a.canCloseSaved(dirty), a.canCloseAll(dirty))
+	}
+
+	// Close All prompts for the remaining dirty tab and keeps the pinned tab.
+	explorerMenu(t, tt, dirty.title())
+	chooseExplorerItem(t, tt, loc.CloseAll())
+	tt.Frame()
+	if !a.confirm.Peek() {
+		t.Fatal("Close All should prompt for dirty tab")
+	}
+	click(t, tt, "不保存")
+	tt.Frame()
+	if !slices.Equal(a.tabs.Peek(), []*document{pinned}) {
+		t.Fatalf("Close All should close unpinned tabs and keep pinned tab, got %v", a.tabs.Peek())
+	}
+	if a.canCloseAll(pinned) {
+		t.Fatal("Close All should be disabled when only pinned tabs remain")
+	}
+}
+
 func TestBulkCloseGuardAndSharedViews(t *testing.T) {
 	root := t.TempDir()
 	for _, name := range []string{"first.txt", "second.txt", "last.txt"} {
