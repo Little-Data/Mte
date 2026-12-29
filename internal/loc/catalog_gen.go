@@ -16846,6 +16846,210 @@ func (msgs Messages) VideoToggleLoop() string {
 	return Catalog.Format(msgs.locale, "videoToggleLoop", nil)
 }
 
+// EditorFollowLink says "打开链接"
+// in the language the app shows.
+func EditorFollowLink() string {
+	return Catalog.Say("editorFollowLink", nil)
+}
+
+// EditorFollowLink says "打开链接"
+// in the language of msgs.
+func (msgs Messages) EditorFollowLink() string {
+	return Catalog.Format(msgs.locale, "editorFollowLink", nil)
+}
+
+// EditorLinkShortcutMac says "⌘ + 单击"
+// in the language the app shows.
+func EditorLinkShortcutMac() string {
+	return Catalog.Say("editorLinkShortcutMac", nil)
+}
+
+// EditorLinkShortcutMac says "⌘ + 单击"
+// in the language of msgs.
+func (msgs Messages) EditorLinkShortcutMac() string {
+	return Catalog.Format(msgs.locale, "editorLinkShortcutMac", nil)
+}
+
+// EditorLinkShortcutOther says "Ctrl + 单击"
+// in the language the app shows.
+func EditorLinkShortcutOther() string {
+	return Catalog.Say("editorLinkShortcutOther", nil)
+}
+
+// EditorLinkShortcutOther says "Ctrl + 单击"
+// in the language of msgs.
+func (msgs Messages) EditorLinkShortcutOther() string {
+	return Catalog.Format(msgs.locale, "editorLinkShortcutOther", nil)
+}
+
+// EditorImageHoverLoading says "正在加载图片预览…"
+// in the language the app shows.
+func EditorImageHoverLoading() string {
+	return Catalog.Say("editorImageHoverLoading", nil)
+}
+
+// EditorImageHoverLoading says "正在加载图片预览…"
+// in the language of msgs.
+func (msgs Messages) EditorImageHoverLoading() string {
+	return Catalog.Format(msgs.locale, "editorImageHoverLoading", nil)
+}
+
+// EditorImageHoverBlocked says "受限模式下已阻止远程图片预览"
+// in the language the app shows.
+func EditorImageHoverBlocked() string {
+	return Catalog.Say("editorImageHoverBlocked", nil)
+}
+
+// EditorImageHoverBlocked says "受限模式下已阻止远程图片预览"
+// in the language of msgs.
+func (msgs Messages) EditorImageHoverBlocked() string {
+	return Catalog.Format(msgs.locale, "editorImageHoverBlocked", nil)
+}
+
+// EditorImageHoverFailed says "无法预览此图片"
+// in the language the app shows.
+func EditorImageHoverFailed() string {
+	return Catalog.Say("editorImageHoverFailed", nil)
+}
+
+// EditorImageHoverFailed says "无法预览此图片"
+// in the language of msgs.
+func (msgs Messages) EditorImageHoverFailed() string {
+	return Catalog.Format(msgs.locale, "editorImageHoverFailed", nil)
+}
+
+// EditorSwitchOpenWith says "切换打开方式"
+// in the language the app shows.
+func EditorSwitchOpenWith() string {
+	return Catalog.Say("editorSwitchOpenWith", nil)
+}
+
+// EditorSwitchOpenWith says "切换打开方式"
+// in the language of msgs.
+func (msgs Messages) EditorSwitchOpenWith() string {
+	return Catalog.Format(msgs.locale, "editorSwitchOpenWith", nil)
+}
+
+// EditorSetDefaultFor says "为“{pattern}”设置默认值"
+// in the language the app shows.
+func EditorSetDefaultFor(pattern string) string {
+	return Catalog.Say("editorSetDefaultFor", map[string]any{"pattern": pattern})
+}
+
+// EditorSetDefaultFor says "为“{pattern}”设置默认值"
+// in the language of msgs.
+func (msgs Messages) EditorSetDefaultFor(pattern string) string {
+	return Catalog.Format(msgs.locale, "editorSetDefaultFor", map[string]any{"pattern": pattern})
+}
+
+// EditorAudioPreviewName says "音频预览"
+// in the language the app shows.
+func EditorAudioPreviewName() string {
+	return Catalog.Say("editorAudioPreviewName", nil)
+}
+
+// EditorAudioPreviewName says "音频预览"
+// in the language of msgs.
+func (msgs Messages) EditorAudioPreviewName() string {
+	return Catalog.Format(msgs.locale, "editorAudioPreviewName", nil)
+}
+
+// FilesAudioPreview says "音频预览"
+// in the language the app shows.
+func FilesAudioPreview() string {
+	return Catalog.Say("filesAudioPreview", nil)
+}
+
+// FilesAudioPreview says "音频预览"
+// in the language of msgs.
+func (msgs Messages) FilesAudioPreview() string {
+	return Catalog.Format(msgs.locale, "filesAudioPreview", nil)
+}
+
+// FilesInvalidAudio says "无法读取此音频文件。"
+// in the language the app shows.
+func FilesInvalidAudio() string {
+	return Catalog.Say("filesInvalidAudio", nil)
+}
+
+// FilesInvalidAudio says "无法读取此音频文件。"
+// in the language of msgs.
+func (msgs Messages) FilesInvalidAudio() string {
+	return Catalog.Format(msgs.locale, "filesInvalidAudio", nil)
+}
+
+// AudioLoading says "正在加载音频…"
+// in the language the app shows.
+func AudioLoading() string {
+	return Catalog.Say("audioLoading", nil)
+}
+
+// AudioLoading says "正在加载音频…"
+// in the language of msgs.
+func (msgs Messages) AudioLoading() string {
+	return Catalog.Format(msgs.locale, "audioLoading", nil)
+}
+
+// AudioPlaybackFailed says "无法播放此音频"
+// in the language the app shows.
+func AudioPlaybackFailed() string {
+	return Catalog.Say("audioPlaybackFailed", nil)
+}
+
+// AudioPlaybackFailed says "无法播放此音频"
+// in the language of msgs.
+func (msgs Messages) AudioPlaybackFailed() string {
+	return Catalog.Format(msgs.locale, "audioPlaybackFailed", nil)
+}
+
+// AudioUnsupportedFormat says "不支持的音频格式或文件已损坏。"
+// in the language the app shows.
+func AudioUnsupportedFormat() string {
+	return Catalog.Say("audioUnsupportedFormat", nil)
+}
+
+// AudioUnsupportedFormat says "不支持的音频格式或文件已损坏。"
+// in the language of msgs.
+func (msgs Messages) AudioUnsupportedFormat() string {
+	return Catalog.Format(msgs.locale, "audioUnsupportedFormat", nil)
+}
+
+// AudioTogglePlay says "播放/暂停音频"
+// in the language the app shows.
+func AudioTogglePlay() string {
+	return Catalog.Say("audioTogglePlay", nil)
+}
+
+// AudioTogglePlay says "播放/暂停音频"
+// in the language of msgs.
+func (msgs Messages) AudioTogglePlay() string {
+	return Catalog.Format(msgs.locale, "audioTogglePlay", nil)
+}
+
+// AudioToggleMute says "切换音频静音"
+// in the language the app shows.
+func AudioToggleMute() string {
+	return Catalog.Say("audioToggleMute", nil)
+}
+
+// AudioToggleMute says "切换音频静音"
+// in the language of msgs.
+func (msgs Messages) AudioToggleMute() string {
+	return Catalog.Format(msgs.locale, "audioToggleMute", nil)
+}
+
+// AudioToggleLoop says "切换音频循环"
+// in the language the app shows.
+func AudioToggleLoop() string {
+	return Catalog.Say("audioToggleLoop", nil)
+}
+
+// AudioToggleLoop says "切换音频循环"
+// in the language of msgs.
+func (msgs Messages) AudioToggleLoop() string {
+	return Catalog.Format(msgs.locale, "audioToggleLoop", nil)
+}
+
 // SearchExclude says "搜索排除"
 // in the language the app shows.
 func SearchExclude() string {
