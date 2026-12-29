@@ -2038,6 +2038,162 @@ func (msgs Messages) CloseSettings() string {
 	return Catalog.Format(msgs.locale, "closeSettings", nil)
 }
 
+// OpenSettingsJSON says "打开设置 (JSON)"
+// in the language the app shows.
+func OpenSettingsJSON() string {
+	return Catalog.Say("openSettingsJSON", nil)
+}
+
+// OpenSettingsJSON says "打开设置 (JSON)"
+// in the language of msgs.
+func (msgs Messages) OpenSettingsJSON() string {
+	return Catalog.Format(msgs.locale, "openSettingsJSON", nil)
+}
+
+// OpenUserSettingsJSON says "打开用户设置 (JSON)"
+// in the language the app shows.
+func OpenUserSettingsJSON() string {
+	return Catalog.Say("openUserSettingsJSON", nil)
+}
+
+// OpenUserSettingsJSON says "打开用户设置 (JSON)"
+// in the language of msgs.
+func (msgs Messages) OpenUserSettingsJSON() string {
+	return Catalog.Format(msgs.locale, "openUserSettingsJSON", nil)
+}
+
+// OpenWorkspaceSettingsJSON says "打开工作区设置 (JSON)"
+// in the language the app shows.
+func OpenWorkspaceSettingsJSON() string {
+	return Catalog.Say("openWorkspaceSettingsJSON", nil)
+}
+
+// OpenWorkspaceSettingsJSON says "打开工作区设置 (JSON)"
+// in the language of msgs.
+func (msgs Messages) OpenWorkspaceSettingsJSON() string {
+	return Catalog.Format(msgs.locale, "openWorkspaceSettingsJSON", nil)
+}
+
+// SettingsDefaultValue says "默认值: {value}"
+// in the language the app shows.
+func SettingsDefaultValue(value string) string {
+	return Catalog.Say("settingsDefaultValue", map[string]any{"value": value})
+}
+
+// SettingsDefaultValue says "默认值: {value}"
+// in the language of msgs.
+func (msgs Messages) SettingsDefaultValue(value string) string {
+	return Catalog.Format(msgs.locale, "settingsDefaultValue", map[string]any{"value": value})
+}
+
+// SettingsAllowedValues says "可选值: {values}"
+// in the language the app shows.
+func SettingsAllowedValues(values string) string {
+	return Catalog.Say("settingsAllowedValues", map[string]any{"values": values})
+}
+
+// SettingsAllowedValues says "可选值: {values}"
+// in the language of msgs.
+func (msgs Messages) SettingsAllowedValues(values string) string {
+	return Catalog.Format(msgs.locale, "settingsAllowedValues", map[string]any{"values": values})
+}
+
+// SettingsUserOnlyNotice says "此设置仅在用户设置中生效，在工作区设置中会被忽略。"
+// in the language the app shows.
+func SettingsUserOnlyNotice() string {
+	return Catalog.Say("settingsUserOnlyNotice", nil)
+}
+
+// SettingsUserOnlyNotice says "此设置仅在用户设置中生效，在工作区设置中会被忽略。"
+// in the language of msgs.
+func (msgs Messages) SettingsUserOnlyNotice() string {
+	return Catalog.Format(msgs.locale, "settingsUserOnlyNotice", nil)
+}
+
+// SettingsUnknownKey says "未知的配置项“{key}”。"
+// in the language the app shows.
+func SettingsUnknownKey(key string) string {
+	return Catalog.Say("settingsUnknownKey", map[string]any{"key": key})
+}
+
+// SettingsUnknownKey says "未知的配置项“{key}”。"
+// in the language of msgs.
+func (msgs Messages) SettingsUnknownKey(key string) string {
+	return Catalog.Format(msgs.locale, "settingsUnknownKey", map[string]any{"key": key})
+}
+
+// SettingsDuplicateKey says "重复的配置项“{key}”。"
+// in the language the app shows.
+func SettingsDuplicateKey(key string) string {
+	return Catalog.Say("settingsDuplicateKey", map[string]any{"key": key})
+}
+
+// SettingsDuplicateKey says "重复的配置项“{key}”。"
+// in the language of msgs.
+func (msgs Messages) SettingsDuplicateKey(key string) string {
+	return Catalog.Format(msgs.locale, "settingsDuplicateKey", map[string]any{"key": key})
+}
+
+// SettingsInvalidValue says "无效的配置值。"
+// in the language the app shows.
+func SettingsInvalidValue() string {
+	return Catalog.Say("settingsInvalidValue", nil)
+}
+
+// SettingsInvalidValue says "无效的配置值。"
+// in the language of msgs.
+func (msgs Messages) SettingsInvalidValue() string {
+	return Catalog.Format(msgs.locale, "settingsInvalidValue", nil)
+}
+
+// SettingsExpectedRange says "取值范围应为 {min} 到 {max}。"
+// in the language the app shows.
+func SettingsExpectedRange(min string, max string) string {
+	return Catalog.Say("settingsExpectedRange", map[string]any{"min": min, "max": max})
+}
+
+// SettingsExpectedRange says "取值范围应为 {min} 到 {max}。"
+// in the language of msgs.
+func (msgs Messages) SettingsExpectedRange(min string, max string) string {
+	return Catalog.Format(msgs.locale, "settingsExpectedRange", map[string]any{"min": min, "max": max})
+}
+
+// SettingsTrailingComma says "JSON 中不允许尾随逗号。"
+// in the language the app shows.
+func SettingsTrailingComma() string {
+	return Catalog.Say("settingsTrailingComma", nil)
+}
+
+// SettingsTrailingComma says "JSON 中不允许尾随逗号。"
+// in the language of msgs.
+func (msgs Messages) SettingsTrailingComma() string {
+	return Catalog.Format(msgs.locale, "settingsTrailingComma", nil)
+}
+
+// SettingsJSONSyntaxError says "JSON 语法错误: {err}"
+// in the language the app shows.
+func SettingsJSONSyntaxError(err string) string {
+	return Catalog.Say("settingsJSONSyntaxError", map[string]any{"err": err})
+}
+
+// SettingsJSONSyntaxError says "JSON 语法错误: {err}"
+// in the language of msgs.
+func (msgs Messages) SettingsJSONSyntaxError(err string) string {
+	return Catalog.Format(msgs.locale, "settingsJSONSyntaxError", map[string]any{"err": err})
+}
+
+// SettingsRootObject says "settings.json 顶层必须是一个 JSON 对象。"
+// in the language the app shows.
+func SettingsRootObject() string {
+	return Catalog.Say("settingsRootObject", nil)
+}
+
+// SettingsRootObject says "settings.json 顶层必须是一个 JSON 对象。"
+// in the language of msgs.
+func (msgs Messages) SettingsRootObject() string {
+	return Catalog.Format(msgs.locale, "settingsRootObject", nil)
+}
+
 // SearchSettings says "搜索设置"
 // in the language the app shows.
 func SearchSettings() string {
@@ -11024,6 +11180,30 @@ func CloseRight() string {
 // in the language of msgs.
 func (msgs Messages) CloseRight() string {
 	return Catalog.Format(msgs.locale, "closeRight", nil)
+}
+
+// CloseSaved says "关闭已保存"
+// in the language the app shows.
+func CloseSaved() string {
+	return Catalog.Say("closeSaved", nil)
+}
+
+// CloseSaved says "关闭已保存"
+// in the language of msgs.
+func (msgs Messages) CloseSaved() string {
+	return Catalog.Format(msgs.locale, "closeSaved", nil)
+}
+
+// CloseAll says "关闭全部"
+// in the language the app shows.
+func CloseAll() string {
+	return Catalog.Say("closeAll", nil)
+}
+
+// CloseAll says "关闭全部"
+// in the language of msgs.
+func (msgs Messages) CloseAll() string {
+	return Catalog.Format(msgs.locale, "closeAll", nil)
 }
 
 // ReopenClosed says "重新打开已关闭的编辑器"
