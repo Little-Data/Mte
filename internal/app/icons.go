@@ -152,8 +152,9 @@ const (
 	replaceHitIcon      uiIcon = "replace-hit"
 	regexSearchIcon     uiIcon = "regex-search"
 
-	settingsIcon uiIcon = "settings"
-	expandIcon   uiIcon = "expand"
+	settingsIcon         uiIcon = "settings"
+	openSettingsJSONIcon uiIcon = "open-settings-json"
+	expandIcon           uiIcon = "expand"
 	shrinkIcon   uiIcon = "shrink"
 	filterIcon   uiIcon = "filter"
 

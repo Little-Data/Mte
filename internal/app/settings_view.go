@@ -88,7 +88,11 @@ func (a *app) settingsView() {
 				icon(settingsIcon, 14)
 				ui.Text(loc.Settings()).Style(s.FontWeight(s.Semibold), s.TextColor(pickStrong))
 				ui.Box().Style(flex)
-				ui.Text(state.saveNote).Style(s.FontSize(12), s.TextColor(pickMuted), s.PaddingRight(8))
+				settingsTool(openSettingsJSONIcon, loc.OpenSettingsJSON(), func() {
+					a.openSettingsJSON(scope.Peek())
+				}).Disabled(func() bool {
+					return state.store.Dir == "" || (scope.Get() == workspaceScope && a.root.Get() == "")
+				})
 				ui.DynamicOn(large.Get, func(full bool) {
 					svg, title := expandIcon, loc.MaximizeSettings()
 					if full {

@@ -1,7 +1,10 @@
 package app
 
 import (
+	"errors"
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 
@@ -10,6 +13,7 @@ import (
 
 	"mte/internal/languages"
 	"mte/internal/loc"
+	"mte/internal/pathutil"
 	"mte/internal/settings"
 	"mte/internal/textfile"
 	"mte/internal/theme"
@@ -449,18 +453,7 @@ func newPreferences(store settings.Store, root string, langs *languages.Registry
 	return p
 }
 
-func (p *preferenceState) load(scope int, root string) {
-	v := settings.Values{}
-	p.loadErr[scope] = nil
-	if p.store.Dir != "" && (scope == userScope || root != "") {
-		p.wait()
-		var err error
-		v, err = p.store.Load(root)
-		p.loadErr[scope] = err
-		if err != nil {
-			v = settings.Values{}
-		}
-	}
+func (p *preferenceState) sanitizeValues(v settings.Values) {
 	// Ignore unknown values without changing the user's configuration file.
 	for _, def := range preferences {
 		if def.key == filesExclude || def.key == searchExclude || def.key == snippetTemplates || def.key == localHistoryExclude || def.key == lspServers || def.key == editorAssociations {
@@ -485,6 +478,21 @@ func (p *preferenceState) load(scope int, root string) {
 			}
 		}
 	}
+}
+
+func (p *preferenceState) load(scope int, root string) {
+	v := settings.Values{}
+	p.loadErr[scope] = nil
+	if p.store.Dir != "" && (scope == userScope || root != "") {
+		p.wait()
+		var err error
+		v, err = p.store.Load(root)
+		p.loadErr[scope] = err
+		if err != nil {
+			v = settings.Values{}
+		}
+	}
+	p.sanitizeValues(v)
 	p.layers[scope] = ui.NewSignalFunc(v, maps.Equal[settings.Values])
 	if scope == workspaceScope {
 		p.refreshExclusions()
@@ -643,6 +651,136 @@ func (a *app) applyRemoteUserPreference(key string, next settings.Values) {
 		a.formatter.bump()
 	} else if !isUserOnlyPreference(key) && a.pref(key) != before {
 		a.applyPreference(key)
+	}
+}
+
+func (a *app) openSettingsJSON(scope int) {
+	p := a.prefs
+	if p == nil || p.store.Dir == "" {
+		ui.Current().Toast(loc.SessionOnly())
+		return
+	}
+	root := ""
+	if scope == workspaceScope {
+		root = a.root.Peek()
+		if root == "" {
+			return
+		}
+	}
+	p.wait()
+	path := p.store.Path(root)
+	if path == "" {
+		return
+	}
+	created := false
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+		created = true
+		if vals := p.layers[scope].Peek(); len(vals) > 0 {
+			if err := p.store.Save(root, vals); err != nil {
+				ui.Current().Toast(loc.SettingsSaveError(err.Error()))
+				return
+			}
+		} else {
+			dirMode, fileMode := os.FileMode(0o700), os.FileMode(0o600)
+			if scope == workspaceScope {
+				dirMode, fileMode = 0o755, 0o644
+			}
+			if err := os.MkdirAll(filepath.Dir(path), dirMode); err != nil {
+				ui.Current().Toast(loc.SettingsSaveError(err.Error()))
+				return
+			}
+			if err := os.WriteFile(path, []byte("{}\n"), fileMode); err != nil {
+				ui.Current().Toast(loc.SettingsSaveError(err.Error()))
+				return
+			}
+		}
+	}
+	p.open.Set(false)
+	if created && scope == workspaceScope {
+		a.reload()
+	}
+	a.showFile(path, fileOpen{editorID: editorText})
+}
+
+func (a *app) reloadSettingsIfMatch(savedPath string) {
+	if a == nil || a.prefs == nil || a.prefs.store.Dir == "" || savedPath == "" {
+		return
+	}
+	if userPath := a.prefs.store.Path(""); userPath != "" && pathutil.Same(savedPath, userPath) {
+		a.reloadSettingsScope(userScope, "")
+		return
+	}
+	if root := a.root.Peek(); root != "" {
+		if wsPath := a.prefs.store.Path(root); wsPath != "" && pathutil.Same(savedPath, wsPath) {
+			a.reloadSettingsScope(workspaceScope, root)
+		}
+	}
+}
+
+func (a *app) reloadSettingsScope(scope int, root string) {
+	p := a.prefs
+	v, err := p.store.Load(root)
+	if err != nil {
+		ui.Current().AddToast(ui.Toast{Title: loc.SettingsReadFailure(err.Error()), Type: "error"})
+		return
+	}
+	p.sanitizeValues(v)
+
+	prevLayer := p.layers[scope].Peek()
+	prevEff := make(map[string]string, len(preferences)+2)
+	for _, def := range preferences {
+		prevEff[def.key] = a.pref(def.key)
+	}
+	prevColors := prevLayer[settings.ColorCustomizations]
+	prevTokens := prevLayer[settings.TokenColorCustomizations]
+
+	p.loadErr[scope] = nil
+	p.layers[scope].Set(v)
+	p.refreshExclusions()
+
+	themeChanged := a.pref(colorTheme) != prevEff[colorTheme] ||
+		v[settings.ColorCustomizations] != prevColors ||
+		v[settings.TokenColorCustomizations] != prevTokens
+	if themeChanged {
+		a.applyTheme()
+	}
+	if a.pref(lspServers) != prevEff[lspServers] || a.pref(lspEnabled) != prevEff[lspEnabled] {
+		a.lsp.reset(a)
+		a.lsp.reconcile(a)
+	}
+	if a.pref(lspAutoStart) != prevEff[lspAutoStart] {
+		a.lsp.onAutoStartChanged(a)
+	}
+	if a.pref(workspaceTrustEnabled) != prevEff[workspaceTrustEnabled] {
+		a.trust.bump()
+		a.lsp.onWorkspaceTrustChanged(a)
+	}
+	if a.pref(formatPrefCommands) != prevEff[formatPrefCommands] ||
+		a.pref(formatPrefOnSave) != prevEff[formatPrefOnSave] ||
+		a.pref(formatPrefFixOnSave) != prevEff[formatPrefFixOnSave] ||
+		a.pref(formatPrefOnSaveExclude) != prevEff[formatPrefOnSaveExclude] {
+		a.formatter.bump()
+	}
+	for _, def := range preferences {
+		if def.key == colorTheme {
+			continue
+		}
+		if a.pref(def.key) != prevEff[def.key] {
+			a.applyPreference(def.key)
+		}
+	}
+	if scope == userScope && a.manager != nil {
+		for _, def := range preferences {
+			if v[def.key] != prevLayer[def.key] {
+				a.manager.syncUserPreference(a, def.key, v)
+			}
+		}
+		if v[settings.ColorCustomizations] != prevColors {
+			a.manager.syncUserPreference(a, settings.ColorCustomizations, v)
+		}
+		if v[settings.TokenColorCustomizations] != prevTokens {
+			a.manager.syncUserPreference(a, settings.TokenColorCustomizations, v)
+		}
 	}
 }
 

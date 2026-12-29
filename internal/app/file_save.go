@@ -243,6 +243,7 @@ func (a *app) writeVersion(d *document, enc textfile.Encoding, target string, do
 				a.lsp.reconcile(a)
 			}
 			a.lsp.notifySaved(a, d)
+			a.reloadSettingsIfMatch(d.path)
 			if done != nil {
 				done()
 			}

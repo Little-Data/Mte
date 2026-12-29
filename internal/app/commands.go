@@ -29,6 +29,12 @@ func (a *app) availableCommands() commandList {
 	var cmds commandList
 	d := a.current()
 	cmds.add(loc.CmdPreferences(), loc.CmdSettings(), "settings preferences", a.keys.text("workbench.settings"), a.openSettings)
+	if a.prefs != nil && a.prefs.store.Dir != "" {
+		cmds.add(loc.CmdPreferences(), loc.OpenUserSettingsJSON(), "open user settings json 打开用户设置", "", func() { a.openSettingsJSON(userScope) })
+		if a.root.Get() != "" {
+			cmds.add(loc.CmdPreferences(), loc.OpenWorkspaceSettingsJSON(), "open workspace settings json 打开工作区设置", "", func() { a.openSettingsJSON(workspaceScope) })
+		}
+	}
 	cmds.add(loc.CmdPreferences(), loc.KeyboardShortcuts(), "keyboard shortcuts keybindings", a.keys.text("workbench.keys"), a.openKeybindings)
 	cmds.add(loc.CmdPreferences(), loc.ConfigureSnippets(), "Configure Snippets 自定义代码片段", "", a.configureSnippets)
 	cmds.add(loc.CmdPreferences(), loc.LspConfigureServers(), "Configure Language Servers LSP 语言服务器配置", "", func() { a.openSettingsAt(lspServers) })

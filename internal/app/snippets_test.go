@@ -34,7 +34,7 @@ func TestSnippetTemplateSettings(t *testing.T) {
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("pair(${1:key}, ${2:value}, $1)$0")
 	click(t, tt, loc.Save())
-	until(t, tt, func() bool { return tt.HasExactText("pair") && tt.HasExactText(loc.Saved()) })
+	until(t, tt, func() bool { return tt.HasExactText("pair") && a.prefs.saveNote.Peek() == loc.Saved() })
 	tt.Key(0, ui.KeyEscape)
 	c.Post(func() { a.activeEditor().Focus() })
 	tt.Frame()
