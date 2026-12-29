@@ -209,8 +209,11 @@ func (a *app) writeVersion(d *document, enc textfile.Encoding, target string, do
 				a.adoptSavePath(d, target, file)
 				a.reload()
 			} else {
-				if filepath.Base(d.path) == ".gitignore" {
-					a.scm.rescan()
+				if base := filepath.Base(d.path); base == ".gitignore" || base == ".ignore" {
+					a.quick.resetIndex(a.root.Peek())
+					if base == ".gitignore" {
+						a.scm.rescan()
+					}
 				}
 				a.reloadContents()
 			}

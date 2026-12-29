@@ -112,11 +112,13 @@ type themePalette struct {
 	secondaryButtonBG    s.Color
 	secondaryButtonHover s.Color
 
-	badgeBG         s.Color
-	badgeFG         s.Color
-	matchBG         s.Color
-	matchFG         s.Color
-	searchRemovedBG s.Color
+	badgeBG            s.Color
+	badgeFG            s.Color
+	matchBG            s.Color
+	matchFG            s.Color
+	searchMatchBG      s.Color
+	searchMatchOtherBG s.Color
+	searchRemovedBG    s.Color
 	searchRemovedFG s.Color
 	searchAddedBG   s.Color
 	searchAddedFG   s.Color
@@ -186,6 +188,22 @@ func pairColor(l, d s.Color) s.Color {
 }
 
 func buildThemePalette(mode mygo.ThemeSource, light, dark *theme.Resolved) *themePalette {
+	lightMatch := light.EditorTheme().Match
+	if !lightMatch.IsSet() {
+		lightMatch = s.RGBA(255, 200, 0, 0.30)
+	}
+	darkMatch := dark.EditorTheme().Match
+	if !darkMatch.IsSet() {
+		darkMatch = s.RGBA(255, 210, 60, 0.22)
+	}
+	lightCurrent := light.EditorTheme().CurrentMatch
+	if !lightCurrent.IsSet() {
+		lightCurrent = s.RGBA(255, 140, 0, 0.45)
+	}
+	darkCurrent := dark.EditorTheme().CurrentMatch
+	if !darkCurrent.IsSet() {
+		darkCurrent = s.RGBA(255, 160, 40, 0.50)
+	}
 	p := &themePalette{
 		mode:                 mode,
 		light:                light,
@@ -253,11 +271,13 @@ func buildThemePalette(mode mygo.ThemeSource, light, dark *theme.Resolved) *them
 		secondaryButtonBG:    pairColor(light.SecondaryButtonBG, dark.SecondaryButtonBG),
 		secondaryButtonHover: pairColor(light.SecondaryButtonHover, dark.SecondaryButtonHover),
 
-		badgeBG:         pairColor(light.BadgeBG, dark.BadgeBG),
-		badgeFG:         pairColor(light.BadgeFG, dark.BadgeFG),
-		matchBG:         pairColor(light.MatchBG, dark.MatchBG),
-		matchFG:         pairColor(light.MatchFG, dark.MatchFG),
-		searchRemovedBG: pairColor(light.SearchRemovedBG, dark.SearchRemovedBG),
+		badgeBG:            pairColor(light.BadgeBG, dark.BadgeBG),
+		badgeFG:            pairColor(light.BadgeFG, dark.BadgeFG),
+		matchBG:            pairColor(light.MatchBG, dark.MatchBG),
+		matchFG:            pairColor(light.MatchFG, dark.MatchFG),
+		searchMatchBG:      pairColor(lightCurrent, darkCurrent),
+		searchMatchOtherBG: pairColor(lightMatch, darkMatch),
+		searchRemovedBG:    pairColor(light.SearchRemovedBG, dark.SearchRemovedBG),
 		searchRemovedFG: pairColor(light.SearchRemovedFG, dark.SearchRemovedFG),
 		searchAddedBG:   pairColor(light.SearchAddedBG, dark.SearchAddedBG),
 		searchAddedFG:   pairColor(light.SearchAddedFG, dark.SearchAddedFG),
@@ -776,7 +796,7 @@ func (a *app) refreshThemedViews(p *themePalette) {
 			if p.semanticHighlighting && a.lsp != nil && a.currentViewOf(d) != nil {
 				a.requestLSPSemanticTokens(d)
 			}
-			if len(d.edit.TextBackgrounds) > 0 && a.lsp != nil && a.currentViewOf(d) != nil {
+			if len(d.lspHighlights) > 0 && a.lsp != nil && a.currentViewOf(d) != nil {
 				a.requestLSPDocumentHighlights(d)
 			}
 		}

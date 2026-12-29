@@ -147,6 +147,7 @@ const (
 	collapseResultsIcon uiIcon = "collapse-results"
 	expandResultsIcon   uiIcon = "expand-results"
 	searchMoreIcon      uiIcon = "search-more"
+	searchExcludeIcon   uiIcon = "search-exclude"
 	replaceAllIcon      uiIcon = "replace-all"
 	replaceHitIcon      uiIcon = "replace-hit"
 	regexSearchIcon     uiIcon = "regex-search"

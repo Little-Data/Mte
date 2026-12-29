@@ -1399,5 +1399,21 @@
   "videoRetry": "重新加载",
   "videoTogglePlay": "播放/暂停视频",
   "videoToggleMute": "切换视频静音",
-  "videoToggleLoop": "切换视频循环"
+  "videoToggleLoop": "切换视频循环",
+  "searchExclude": "搜索排除",
+  "searchExcludeDescription": "使用 glob 模式在全文搜索和快速打开中排除文件或目录。会继承 files.exclude 中的全部模式。\n在模式前加 ! 可重新包含匹配项，例如 !dist/keep.js。",
+  "searchUseIgnoreFiles": "使用忽略文件",
+  "searchUseIgnoreFilesDescription": "控制在搜索文件时是否使用 .gitignore 和 .ignore 文件。",
+  "searchMaxResults": "最大结果数",
+  "searchMaxResultsDescription": "控制搜索面板返回的最大结果数。设为 0 表示不限制结果数量。",
+  "searchUseExcludeSettings": "使用“排除设置”与“忽略文件”",
+  "searchUseGlobalIgnoreFiles": "使用全局忽略文件",
+  "searchUseGlobalIgnoreFilesDescription": "控制在搜索文件时是否使用全局 Git 忽略文件（core.excludesFile 或 ~/.config/git/ignore）。",
+  "searchSmartCase": "智能大小写",
+  "searchSmartCaseDescription": "未手动开启区分大小写时，全小写关键词忽略大小写，包含大写字母时自动区分大小写。",
+  "searchCollapseResults": "结果展开方式",
+  "searchCollapseResultsDescription": "控制搜索结果列表默认展开还是折叠。",
+  "searchCollapseAuto": "自动（少量结果展开）",
+  "searchCollapseExpand": "始终展开",
+  "searchCollapseAlways": "始终折叠"
 }

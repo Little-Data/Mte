@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 
@@ -337,6 +338,7 @@ func (a *app) switchWorkspace(path string) {
 	a.searchOptions.folder.Set("")
 	a.searchOptions.exclude.Set("")
 	a.searchOptions.replace.Set("")
+	a.searchOptions.clearHighlights()
 	a.git.Set(nil)
 	a.gitError.Set(nil)
 	a.gitHint = false
@@ -363,8 +365,32 @@ func (a *app) showPanel(p panel) {
 }
 
 func (a *app) find(mode int) {
+	if mode == 1 {
+		if seed := a.selectedSearchSeed(); seed != "" {
+			a.query.Set(seed)
+		}
+	}
 	a.mode.Set(mode)
 	a.revealView(viewSearch)
+}
+
+func (a *app) selectedSearchSeed() string {
+	g := a.tabs.active.Peek()
+	if g == nil || !g.editor.Valid() || !ui.Untrack(g.editor.Focused) {
+		return ""
+	}
+	d := g.current()
+	if d == nil || d.edit == nil || d.peekKind() != editorText {
+		return ""
+	}
+	sel := d.edit.SelectedText()
+	if sel == "" || len(sel) > 256 || strings.ContainsAny(sel, "\r\n") {
+		return ""
+	}
+	if a.searchOptions.regex.Peek() {
+		return regexp.QuoteMeta(sel)
+	}
+	return sel
 }
 
 func (a *app) toggleSidebar() { a.hidden.Set(!a.hidden.Peek()) }

@@ -15,11 +15,12 @@ func TestFilesExcludeExplorerAndRecent(t *testing.T) {
 	root := t.TempDir()
 	write(t, root, "src/note.txt", "saved")
 	write(t, root, "src/keep.txt", "keep")
+	write(t, root, ".svn/meta.txt", "svn")
 	write(t, root, "node_modules/lib.js", "lib")
 	write(t, root, "vendor/tool.txt", "vendor")
 	a, tt, c := preferenceApp(t, root, settings.Store{})
-	set := func(value string) {
-		c.Post(func() { a.changePreference(workspaceScope, filesExclude, value) })
+	set := func(key, value string) {
+		c.Post(func() { a.changePreference(workspaceScope, key, value) })
 		tt.Frame()
 	}
 	visible := func(name string) bool {
@@ -27,13 +28,14 @@ func TestFilesExcludeExplorerAndRecent(t *testing.T) {
 		return ok
 	}
 	until(t, tt, func() bool { return visible("src") })
-	if visible("node_modules") || !visible("vendor") {
+	if visible(".svn") || !visible("node_modules") || !visible("vendor") {
 		t.Fatal("wrong explorer defaults", tt.Texts())
 	}
 	click(t, tt, "src")
 	until(t, tt, func() bool { return visible("note.txt") })
-	set(`{"**/note.txt":true,"**/node_modules":false}`)
-	until(t, tt, func() bool { return visible("node_modules") && visible("keep.txt") && !visible("note.txt") })
+	set(filesExclude, `{"**/note.txt":true,"**/.svn":false}`)
+	set(searchExclude, `{"**/node_modules":false}`)
+	until(t, tt, func() bool { return visible(".svn") && visible("keep.txt") && !visible("note.txt") })
 
 	// Opening an excluded file explicitly still works, including edits.
 	open := func(path string) {
@@ -59,10 +61,11 @@ func TestFilesExcludeExplorerAndRecent(t *testing.T) {
 	if inPicker(rel) || !inPicker(external) || !tt.HasExactText(loc.QuickRecent()) || inPicker(filepath.Join("vendor", "tool.txt")) {
 		t.Fatal("quick open leaked a hidden path or lost external history", tt.Texts())
 	}
-	set("")
+	set(filesExclude, "")
+	set(searchExclude, "")
 	until(t, tt, func() bool { return a.quick.cancelIndex == nil && inPicker(rel) && !inPicker(lib) })
 	tt.Key(0, ui.KeyEscape)
-	until(t, tt, func() bool { return visible("note.txt") && !visible("node_modules") })
+	until(t, tt, func() bool { return visible("note.txt") && !visible(".svn") })
 	if a.current() != d || d.edit.Buffer.String() != "draft saved" || !d.modified() ||
 		!slices.Equal(history, a.history.recent.Peek()) || !slices.Equal(recent, a.quick.recent) {
 		t.Fatal("changing exclusions modified the active file or history")

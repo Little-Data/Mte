@@ -12,14 +12,16 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 
 	"mte/internal/loc"
+	"mte/internal/workspace"
 )
 
 func init() {
 	// Keep UI tests deterministic and identical between developer machines and
-	// CI: do not auto-start host LSP binaries or mount live OS file watchers
-	// unless a test explicitly configures a.lsp.envFunc or a.watchFiles.
+	// CI: do not auto-start host LSP binaries, mount live OS file watchers, or
+	// read host Git global ignore files unless a test explicitly configures them.
 	defaultLSPEnv = func() []string { return []string{"PATH="} }
 	defaultWatchFiles = nil
+	workspace.GlobalIgnorePath = func() string { return "" }
 }
 
 func testApp(t *testing.T, root string) (*app, *ui.Tester) {

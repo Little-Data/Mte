@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"unicode/utf8"
 
 	"mte/internal/loc"
@@ -20,6 +21,12 @@ import (
 type Values map[string]string
 
 const FilesExclude = "files.exclude"
+const SearchExclude = "search.exclude"
+const SearchUseIgnoreFiles = "search.useIgnoreFiles"
+const SearchUseGlobalIgnoreFiles = "search.useGlobalIgnoreFiles"
+const SearchSmartCase = "search.smartCase"
+const SearchCollapseResults = "search.collapseResults"
+const SearchMaxResults = "search.maxResults"
 const HistoryExclude = "workbench.localHistory.exclude"
 const Snippets = "editor.snippets"
 const ColorCustomizations = "workbench.colorCustomizations"
@@ -146,14 +153,26 @@ func (s Store) Load(root string) (Values, error) {
 			}
 			continue
 		}
-		if key == FormatOnSave || key == FormatFixOnSave {
+		if key == FormatOnSave || key == FormatFixOnSave || key == SearchUseIgnoreFiles || key == SearchUseGlobalIgnoreFiles || key == SearchSmartCase {
 			var b bool
 			if err := json.Unmarshal(data, &b); err == nil {
 				values[key] = strconv.FormatBool(b)
 				continue
 			}
 		}
-		if key == FilesExclude || key == HistoryExclude {
+		if key == SearchMaxResults {
+			trimmed := strings.TrimSpace(string(data))
+			if trimmed == "null" {
+				values[key] = "0"
+				continue
+			}
+			var n int
+			if err := json.Unmarshal(data, &n); err == nil {
+				values[key] = strconv.Itoa(n)
+				continue
+			}
+		}
+		if key == FilesExclude || key == SearchExclude || key == HistoryExclude {
 			rules, err := ParseExclusions(string(data))
 			if err != nil {
 				continue
@@ -225,7 +244,7 @@ func (s Store) Save(root string, values Values) error {
 	object := make(map[string]any, len(values))
 	for k, v := range values {
 		switch k {
-		case FilesExclude, HistoryExclude:
+		case FilesExclude, SearchExclude, HistoryExclude:
 			rules, err := ParseExclusions(v)
 			if err != nil {
 				return err

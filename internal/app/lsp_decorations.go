@@ -19,11 +19,7 @@ const (
 )
 
 func (a *app) clearLSPDocumentHighlights(d *document) {
-	if d == nil || d.edit == nil || len(d.edit.TextBackgrounds) == 0 {
-		return
-	}
-	d.edit.TextBackgrounds = nil
-	d.edit.Refresh()
+	d.setLSPHighlights(nil)
 }
 
 // requestLSPDocumentHighlights queries textDocument/documentHighlight at the
@@ -83,11 +79,7 @@ func (a *app) requestLSPDocumentHighlights(d *document) {
 			if a.currentViewOf(d) == nil || d.edit.Buffer.Version() != ver || d.edit.Cursor() != offset {
 				return
 			}
-			if slices.Equal(d.edit.TextBackgrounds, bgs) {
-				return
-			}
-			d.edit.TextBackgrounds = bgs
-			d.edit.Refresh()
+			d.setLSPHighlights(bgs)
 		})
 	}()
 }

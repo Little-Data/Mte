@@ -116,7 +116,7 @@ func (f searchFilter) matches(name string) bool {
 
 // Open-file search uses the supplied snapshots even if a file was deleted
 // on disk. Keep outside-workspace paths and ignored subtrees out of scope.
-func walkBuffers(ctx context.Context, buffers map[string]func() string, rules *Exclusions, visit func(string, func() string) error) error {
+func walkBuffers(ctx context.Context, buffers map[string]func() string, rules *Exclusions, ignore *ignoreMatcher, visit func(string, func() string) error) error {
 	var names []string
 	for name, snapshot := range buffers {
 		if err := ctx.Err(); err != nil {
@@ -125,11 +125,15 @@ func walkBuffers(ctx context.Context, buffers map[string]func() string, rules *E
 		if snapshot == nil || name == "" || name == "." || rules.Hidden(name, false) {
 			continue
 		}
+		slash := filepath.ToSlash(name)
 		if rules == nil {
-			parts := strings.Split(filepath.ToSlash(name), "/")
+			parts := strings.Split(slash, "/")
 			if slices.ContainsFunc(parts[:len(parts)-1], ignoredDir) {
 				continue
 			}
+		}
+		if ignore != nil && ignore.ignoredPath(slash, false) {
+			continue
 		}
 		names = append(names, name)
 	}

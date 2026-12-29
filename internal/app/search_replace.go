@@ -78,7 +78,7 @@ func (a *app) planSearchReplacements(ctx context.Context, root, query, replaceme
 	if ctx.Err() != nil {
 		return
 	}
-	if root == "" || query == "" || len(hits) == 0 || len(hits) > resultLimit {
+	if root == "" || query == "" || len(hits) == 0 {
 		done(nil, errSearchStale)
 		return
 	}
@@ -211,7 +211,7 @@ func (a *app) prepareSearchReplacement(ctx context.Context, root, query, replace
 	}
 	trial := editor.NewBuffer(original)
 	text := trial.String()
-	edits, _, err := workspace.ReplacementEdits(ctx, text, query, replacement, opts, resultLimit)
+	edits, _, err := workspace.ReplacementEdits(ctx, text, query, replacement, opts, -1)
 	if errors.Is(err, workspace.ErrReplacementTooLarge) {
 		return errors.New(loc.SearchReplaceTooLarge())
 	}

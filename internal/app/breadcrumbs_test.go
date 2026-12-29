@@ -15,7 +15,7 @@ func TestBreadcrumbFolderNavigation(t *testing.T) {
 	write(t, root, "root.go", "package root")
 	write(t, root, "src/a.go", "package main")
 	write(t, root, "src/nested/b.go", "package nested")
-	write(t, root, "src/node_modules/c.go", "package hidden")
+	write(t, root, "src/.svn/c.go", "package hidden")
 	a, tt := testApp(t, root)
 	until(t, tt, func() bool { return tt.HasExactText("src") })
 	click(t, tt, "src")
@@ -37,7 +37,7 @@ func TestBreadcrumbFolderNavigation(t *testing.T) {
 	if tt.HasExactText("..") {
 		t.Fatal("breadcrumb tree should not show .. navigation row")
 	}
-	if _, ok := tt.AccessByRole(ui.RoleTreeItem, "node_modules"); ok {
+	if _, ok := tt.AccessByRole(ui.RoleTreeItem, ".svn"); ok {
 		t.Fatal("ignored folder shown in breadcrumb")
 	}
 	nestedRow, ok := tt.AccessByRole(ui.RoleTreeItem, "nested")

@@ -14,8 +14,20 @@ const gitMetadata = "**/.git"
 
 var defaultFileExclusions = []string{
 	gitMetadata, "**/.svn", "**/.hg", "**/.jj",
-	"**/.DS_Store", "**/Thumbs.db", "**/node_modules",
+	"**/.DS_Store", "**/Thumbs.db",
 }
+
+// Built-in patterns owned by search.exclude. Defaults already present in
+// defaultFileExclusions are inherited from files.exclude.
+var defaultSearchOnlyExclusions = func() []string {
+	var out []string
+	for _, pattern := range workspace.DefaultSearchExclusions() {
+		if !slices.Contains(defaultFileExclusions, pattern) {
+			out = append(out, pattern)
+		}
+	}
+	return out
+}()
 
 func (p *preferenceState) exclusionLayer(scope int, key string) map[string]bool {
 	// Structural validation is done at the settings file boundary.
@@ -27,6 +39,17 @@ func (p *preferenceState) exclusionLayer(scope int, key string) map[string]bool 
 	return map[string]bool{}
 }
 
+func (p *preferenceState) searchOnlyExclusionMap(scope int) map[string]bool {
+	m := make(map[string]bool)
+	for _, pattern := range defaultSearchOnlyExclusions {
+		m[pattern] = true
+	}
+	for i := userScope; i <= scope; i++ {
+		maps.Copy(m, p.exclusionLayer(i, searchExclude))
+	}
+	return m
+}
+
 // The user and workspace each store only their overrides. Setting a key
 // to false disables that inherited pattern without freezing the rest.
 func (p *preferenceState) exclusionMap(scope int, search bool) map[string]bool {
@@ -34,13 +57,11 @@ func (p *preferenceState) exclusionMap(scope int, search bool) map[string]bool {
 	for _, pattern := range defaultFileExclusions {
 		m[pattern] = true
 	}
-	if search {
-		for _, pattern := range workspace.DefaultSearchExclusions() {
-			m[pattern] = true
-		}
-	}
 	for i := userScope; i <= scope; i++ {
 		maps.Copy(m, p.exclusionLayer(i, filesExclude))
+	}
+	if search {
+		maps.Copy(m, p.searchOnlyExclusionMap(scope))
 	}
 	m[gitMetadata] = true
 	return m
@@ -49,14 +70,15 @@ func (p *preferenceState) exclusionMap(scope int, search bool) map[string]bool {
 // JSON object order has no meaning. Keep the defaults in their familiar
 // order and evaluate exceptions last, regardless of the order on disk.
 func orderedPatterns(rules map[string]bool) []string {
+	defaults := slices.Concat(defaultFileExclusions, defaultSearchOnlyExclusions)
 	var patterns, other, exceptions []string
-	for _, pattern := range defaultFileExclusions {
+	for _, pattern := range defaults {
 		if rules[pattern] {
 			patterns = append(patterns, pattern)
 		}
 	}
 	for pattern, enabled := range rules {
-		if !enabled || slices.Contains(defaultFileExclusions, pattern) {
+		if !enabled || slices.Contains(defaults, pattern) {
 			continue
 		}
 		if strings.HasPrefix(pattern, "!") {
@@ -92,14 +114,18 @@ func (p *preferenceState) refreshExclusions() {
 }
 
 func (p *preferenceState) patternsFor(scope int, key string) map[string]bool {
-	if key == filesExclude {
+	switch key {
+	case filesExclude:
 		return p.exclusionMap(scope, false)
+	case searchExclude:
+		return p.searchOnlyExclusionMap(scope)
+	default:
+		m := map[string]bool{}
+		for i := userScope; i <= scope; i++ {
+			maps.Copy(m, p.exclusionLayer(i, key))
+		}
+		return m
 	}
-	m := map[string]bool{}
-	for i := userScope; i <= scope; i++ {
-		maps.Copy(m, p.exclusionLayer(i, key))
-	}
-	return m
 }
 
 func (a *app) editExclusion(scope int, previous, next string) {

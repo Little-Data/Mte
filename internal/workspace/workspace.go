@@ -87,7 +87,12 @@ type ContentMatch struct {
 	snapshot [sha256.Size]byte
 }
 
-var searchIgnoredDirs = [...]string{"node_modules", "vendor", ".venv", "__pycache__", "dist", "build", "target", "out", ".next"}
+var searchIgnoredDirs = [...]string{
+	"node_modules", "bower_components", "vendor", ".venv", "__pycache__",
+	"dist", "build", "target", "out", ".next",
+	".nuxt", ".svelte-kit", ".turbo", ".cache", "coverage",
+	".pytest_cache", ".mypy_cache", ".ruff_cache", ".gradle", ".dart_tool", ".mygo",
+}
 
 func ignoredDir(name string) bool { return slices.Contains(searchIgnoredDirs[:], name) }
 
@@ -96,7 +101,7 @@ func DefaultSearchExclusions() []string {
 	patterns := make([]string, len(searchIgnoredDirs))
 	for i, name := range searchIgnoredDirs {
 		patterns[i] = "**/" + name
-		if name != "node_modules" { // Also part of the explorer defaults.
+		if name != "node_modules" && name != "bower_components" {
 			patterns[i] += "/"
 		}
 	}
@@ -106,10 +111,13 @@ func DefaultSearchExclusions() []string {
 // walkFiles shares the same traversal and exclusion rules across searches.
 // The callback receives slash-separated paths relative to the root.
 func walkFiles(ctx context.Context, r *os.Root, rules *Exclusions, visit func(string) error) error {
-	return walkFilesIn(ctx, r, ".", rules, visit)
+	return walkFilesIn(ctx, r, ".", rules, nil, visit)
 }
 
-func walkFilesIn(ctx context.Context, r *os.Root, start string, rules *Exclusions, visit func(string) error) error {
+func walkFilesIn(ctx context.Context, r *os.Root, start string, rules *Exclusions, ignore *ignoreMatcher, visit func(string) error) error {
+	if ignore != nil && !ignore.enterStart(start) {
+		return nil
+	}
 	return fs.WalkDir(r.FS(), start, func(path string, item fs.DirEntry, walkErr error) error {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -125,13 +133,16 @@ func walkFilesIn(ctx context.Context, r *os.Root, start string, rules *Exclusion
 		if rules != nil {
 			hidden = rules.hidden(strings.Split(path, "/"), item.IsDir())
 		}
-		if !visible(item) || hidden {
+		if !visible(item) || hidden || (ignore != nil && ignore.ignoredInWalk(path, item.IsDir())) {
 			if item.IsDir() {
 				return fs.SkipDir
 			}
 			return nil
 		}
 		if item.IsDir() {
+			if ignore != nil {
+				ignore.enterDir(path)
+			}
 			return nil
 		}
 		return visit(path)
@@ -177,9 +188,19 @@ func SearchPathsFiltered(ctx context.Context, root, query string, limit int, rul
 	return searchMatches(ctx, root, query, searchPaths, SearchOptions{Exclusions: rules}, limit, nil)
 }
 
+// SearchPathsWithOptions finds paths using the supplied exclusion and ignore options.
+func SearchPathsWithOptions(ctx context.Context, root, query string, opts SearchOptions, limit int) ([]ContentMatch, bool, error) {
+	return searchMatches(ctx, root, query, searchPaths, opts, limit, nil)
+}
+
 // SearchContentFiltered applies workspace exclusions to Quick Open's text search.
 func SearchContentFiltered(ctx context.Context, root, query string, limit int, buffers map[string]func() string, rules *Exclusions) ([]ContentMatch, bool, error) {
 	return searchMatches(ctx, root, query, searchOccurrences, SearchOptions{Exclusions: rules}, limit, buffers)
+}
+
+// SearchContentWithOptions applies workspace exclusions and ignore files to Quick Open's text search.
+func SearchContentWithOptions(ctx context.Context, root, query string, opts SearchOptions, limit int, buffers map[string]func() string) ([]ContentMatch, bool, error) {
+	return searchMatches(ctx, root, query, searchOccurrences, opts, limit, buffers)
 }
 
 // SearchWithOptions searches content in workspace order, applying path filters
@@ -224,6 +245,7 @@ func search(ctx context.Context, root, query string, mode searchMode, opts Searc
 		}
 	}
 	var r *os.Root
+	var ignore *ignoreMatcher
 	if !opts.OpenFilesOnly {
 		r, err = os.OpenRoot(root)
 		if err != nil {
@@ -235,15 +257,30 @@ func search(ctx context.Context, root, query string, mode searchMode, opts Searc
 				return false, err
 			}
 		}
+		if opts.UseIgnoreFiles || opts.UseGlobalIgnoreFiles {
+			ignore = newIgnoreMatcher(r, opts.UseIgnoreFiles, opts.UseGlobalIgnoreFiles)
+		}
+	} else if (opts.UseIgnoreFiles || opts.UseGlobalIgnoreFiles) && root != "" {
+		if opened, openErr := os.OpenRoot(root); openErr == nil {
+			r = opened
+			defer r.Close()
+			ignore = newIgnoreMatcher(r, opts.UseIgnoreFiles, opts.UseGlobalIgnoreFiles)
+			if start != "." && ignore.ignoredPath(start, true) {
+				return false, nil
+			}
+		}
 	}
 	truncated := false
+	unlimited := limit < 0
 	add := func(m ContentMatch) error {
-		if limit <= 0 {
-			truncated = true
-			return fs.SkipAll
+		if !unlimited {
+			if limit <= 0 {
+				truncated = true
+				return fs.SkipAll
+			}
+			limit--
 		}
 		emit(m)
-		limit--
 		return nil
 	}
 	var buf []byte
@@ -284,9 +321,9 @@ func search(ctx context.Context, root, query string, mode searchMode, opts Searc
 		})
 	}
 	if opts.OpenFilesOnly {
-		err = walkBuffers(ctx, buffers, opts.Exclusions, visit)
+		err = walkBuffers(ctx, buffers, opts.Exclusions, ignore, visit)
 	} else {
-		err = walkFilesIn(ctx, r, start, opts.Exclusions, func(path string) error {
+		err = walkFilesIn(ctx, r, start, opts.Exclusions, ignore, func(path string) error {
 			return visit(path, buffers[filepath.FromSlash(path)])
 		})
 	}

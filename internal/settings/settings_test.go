@@ -227,6 +227,44 @@ func TestExcludeObjectRoundTrip(t *testing.T) {
 	}
 }
 
+func TestSearchSettingsRoundTrip(t *testing.T) {
+	s := Store{Dir: t.TempDir()}
+	data := []byte(`{"search.exclude":{"**/dist/":false,"**/*.min.js":true},"search.useIgnoreFiles":false,"search.useGlobalIgnoreFiles":false,"search.smartCase":true,"search.collapseResults":"alwaysCollapse","search.maxResults":5000}`)
+	if err := os.WriteFile(s.Path(""), data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	v, err := s.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v[SearchUseIgnoreFiles] != "false" || v[SearchUseGlobalIgnoreFiles] != "false" || v[SearchSmartCase] != "true" || v[SearchCollapseResults] != "alwaysCollapse" || v[SearchMaxResults] != "5000" {
+		t.Fatalf("unexpected search settings: %#v", v)
+	}
+	rules, err := ParseExclusions(v[SearchExclude])
+	if err != nil || !maps.Equal(rules, map[string]bool{"**/dist/": false, "**/*.min.js": true}) {
+		t.Fatalf("unexpected search.exclude: %#v %v", rules, err)
+	}
+	if err := s.Save("", v); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(s.Path(""))
+	if err != nil || !strings.Contains(string(raw), `"search.exclude": {`) {
+		t.Fatalf("expected structured search.exclude in saved JSON: %s (%v)", raw, err)
+	}
+	reloaded, err := s.Load("")
+	if err != nil || !maps.Equal(v, reloaded) {
+		t.Fatalf("round-trip mismatch: got %#v want %#v (%v)", reloaded, v, err)
+	}
+
+	// VS Code style null for search.maxResults maps to "0" (unlimited).
+	if err := os.WriteFile(s.Path(""), []byte(`{"search.maxResults":null}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Load(""); err != nil || got[SearchMaxResults] != "0" {
+		t.Fatalf("expected null search.maxResults to load as \"0\", got %#v (%v)", got, err)
+	}
+}
+
 func TestThemeCustomizationRoundTrip(t *testing.T) {
 	s := Store{Dir: t.TempDir()}
 	data := []byte(`{

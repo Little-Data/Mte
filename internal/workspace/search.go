@@ -17,7 +17,7 @@ import (
 )
 
 type SearchOptions struct {
-	MatchCase, WholeWord, Regex bool
+	MatchCase, SmartCase, WholeWord, Regex bool
 	// PreserveCase affects only replacement, never which results match.
 	PreserveCase     bool
 	Include, Exclude string
@@ -26,6 +26,10 @@ type SearchOptions struct {
 	Folder string
 	// OpenFilesOnly uses just the supplied workspace-relative snapshots.
 	OpenFilesOnly bool
+	// UseIgnoreFiles respects .gitignore, .ignore, and .git/info/exclude files.
+	UseIgnoreFiles bool
+	// UseGlobalIgnoreFiles respects Git's global excludesFile (~/.config/git/ignore).
+	UseGlobalIgnoreFiles bool
 	// Exclusions overrides the default search exclusions when non-nil.
 	Exclusions *Exclusions
 }
@@ -42,11 +46,12 @@ type searchPattern struct {
 }
 
 func compileSearch(query string, opts SearchOptions) (searchPattern, error) {
+	caseSensitive := opts.MatchCase || (opts.SmartCase && hasUppercaseQuery(query, opts.Regex))
 	if !opts.Regex {
 		query = regexp.QuoteMeta(query)
 	}
 	// Fold in the regexp so byte offsets always refer to the original text.
-	if !opts.MatchCase {
+	if !caseSensitive {
 		query = "(?i)" + query
 	}
 	re, err := regexp.Compile(query)
@@ -68,6 +73,58 @@ func compileSearch(query string, opts SearchOptions) (searchPattern, error) {
 		}
 	}
 	return p, nil
+}
+
+func hasUppercaseQuery(query string, regex bool) bool {
+	if !regex {
+		for _, r := range query {
+			if unicode.IsUpper(r) {
+				return true
+			}
+		}
+		return false
+	}
+	for i := 0; i < len(query); {
+		r, w := utf8.DecodeRuneInString(query[i:])
+		i += w
+		if r == '\\' && i < len(query) {
+			esc, ew := utf8.DecodeRuneInString(query[i:])
+			i += ew
+			switch esc {
+			case 'Q':
+				end := strings.Index(query[i:], `\E`)
+				literal := query[i:]
+				if end >= 0 {
+					literal = query[i : i+end]
+					i += end + 2
+				} else {
+					i = len(query)
+				}
+				if hasUppercaseQuery(literal, false) {
+					return true
+				}
+			case 'p', 'P':
+				if i < len(query) && query[i] == '{' {
+					if closeIdx := strings.IndexByte(query[i:], '}'); closeIdx >= 0 {
+						i += closeIdx + 1
+					}
+				}
+			case 'x':
+				if i < len(query) && query[i] == '{' {
+					if closeIdx := strings.IndexByte(query[i:], '}'); closeIdx >= 0 {
+						i += closeIdx + 1
+					}
+				} else if i+2 <= len(query) {
+					i += 2
+				}
+			}
+			continue
+		}
+		if unicode.IsUpper(r) {
+			return true
+		}
+	}
+	return false
 }
 
 // next returns byte indices in the original line, including capture groups
@@ -182,6 +239,31 @@ func (p searchPattern) scan(ctx context.Context, text []byte, mode searchMode, c
 	}
 }
 
+// MatchBuffer finds occurrences of query in a single in-memory text buffer
+// using the same matching rules as SearchWithOptions. A negative limit
+// disables truncation.
+func MatchBuffer(text, query string, opts SearchOptions, limit int) ([]ContentMatch, error) {
+	if query == "" {
+		return nil, nil
+	}
+	p, err := compileSearch(query, opts)
+	if err != nil {
+		return nil, err
+	}
+	var hits []ContentMatch
+	err = p.scan(context.Background(), []byte(text), searchOccurrences, false, func(m ContentMatch, _ int, _ []byte, _ []int) error {
+		if limit >= 0 && len(hits) >= limit {
+			return fs.SkipAll
+		}
+		hits = append(hits, m)
+		return nil
+	})
+	if err == fs.SkipAll {
+		return hits, nil
+	}
+	return hits, err
+}
+
 // SearchEdit replaces text[Start:End] in the original snapshot. Match carries
 // the same preview and position as SearchWithOptions, with its Path left empty.
 type SearchEdit struct {
@@ -213,7 +295,7 @@ func ReplacementEdits(ctx context.Context, text, query, replacement string, opts
 	}
 	remaining := maxBytes
 	err = p.scan(ctx, []byte(text), searchReplaceable, template != nil, func(m ContentMatch, offset int, line []byte, pos []int) error {
-		if len(edits) >= limit {
+		if limit >= 0 && len(edits) >= limit {
 			return fs.SkipAll
 		}
 		value := replacement

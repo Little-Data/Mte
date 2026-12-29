@@ -71,7 +71,13 @@ const (
 	localHistoryWindow     = "workbench.localHistory.mergeWindow"
 	localHistoryExclude    = settings.HistoryExclude
 	localHistoryEnabled    = "workbench.localHistory.enabled"
-	searchHistoryEnabled   = "search.history.enabled"
+	searchExclude              = settings.SearchExclude
+	searchUseIgnoreFiles       = settings.SearchUseIgnoreFiles
+	searchUseGlobalIgnoreFiles = settings.SearchUseGlobalIgnoreFiles
+	searchSmartCase            = settings.SearchSmartCase
+	searchCollapseResults      = settings.SearchCollapseResults
+	searchMaxResults           = settings.SearchMaxResults
+	searchHistoryEnabled       = "search.history.enabled"
 	autoSave               = "files.autoSave"
 	autoSaveDelay          = "files.autoSaveDelay"
 	fileEncoding           = "files.encoding"
@@ -89,6 +95,12 @@ const (
 	editorAssociations     = settings.EditorAssociations
 	sidebarVisible         = "window.showSidebar"
 	restoreWindows         = "window.restoreWindows"
+)
+
+const (
+	searchCollapseAuto   = "auto"
+	searchCollapseExpand = "alwaysExpand"
+	searchCollapseAlways = "alwaysCollapse"
 )
 
 func isUserOnlyPreference(key string) bool {
@@ -227,6 +239,12 @@ var preferences = []preference{
 	{outlineFollowCursor, sectionWorkbenchOutline, false, loc.Messages.OutlineFollowCursor, loc.OutlineFollowCursorDescription, "true", nil},
 	{outlineFilterOnType, sectionWorkbenchOutline, false, loc.Messages.OutlineFilterOnType, loc.OutlineFilterOnTypeDescription, "true", nil},
 	{outlineSortOrder, sectionWorkbenchOutline, false, loc.Messages.OutlineSortOrder, loc.OutlineSortOrderDescription, outlineSortPosition, []string{outlineSortPosition, outlineSortName, outlineSortCategory}},
+	{searchExclude, sectionFeaturesSearch, false, loc.Messages.SearchExclude, loc.SearchExcludeDescription, "", nil},
+	{searchUseIgnoreFiles, sectionFeaturesSearch, false, loc.Messages.SearchUseIgnoreFiles, loc.SearchUseIgnoreFilesDescription, "true", nil},
+	{searchUseGlobalIgnoreFiles, sectionFeaturesSearch, false, loc.Messages.SearchUseGlobalIgnoreFiles, loc.SearchUseGlobalIgnoreFilesDescription, "true", nil},
+	{searchSmartCase, sectionFeaturesSearch, false, loc.Messages.SearchSmartCase, loc.SearchSmartCaseDescription, "false", nil},
+	{searchCollapseResults, sectionFeaturesSearch, false, loc.Messages.SearchCollapseResults, loc.SearchCollapseResultsDescription, searchCollapseAuto, []string{searchCollapseAuto, searchCollapseExpand, searchCollapseAlways}},
+	{searchMaxResults, sectionFeaturesSearch, false, loc.Messages.SearchMaxResults, loc.SearchMaxResultsDescription, strconv.Itoa(defaultSearchMaxResults), nil},
 	{searchHistoryEnabled, sectionFeaturesSearch, false, loc.Messages.SearchHistoryEnabled, loc.SearchHistoryEnabledDescription, "true", nil},
 	{terminalDefaultProfile, sectionFeaturesTerminal, false, loc.Messages.TerminalDefaultProfile, loc.TerminalDefaultProfileDescription, "auto", []string{"auto"}},
 	{terminalLinksEnabled, sectionFeaturesTerminal, false, loc.Messages.TerminalLinks, loc.TerminalLinksDescription, "true", nil},
@@ -329,6 +347,8 @@ func historyBounds(key string) (int, int, bool) {
 		return 0, 86400, true
 	case gitAutofetchPeriod:
 		return 10, 86400, true
+	case searchMaxResults:
+		return 0, maxSearchMaxResults, true
 	default:
 		return 0, 0, false
 	}
@@ -399,6 +419,10 @@ func preferenceName(v string) string {
 		return loc.LspGotoModeGotoAndPeek()
 	case "goto":
 		return loc.LspGotoModeGoto()
+	case searchCollapseExpand:
+		return loc.SearchCollapseExpand()
+	case searchCollapseAlways:
+		return loc.SearchCollapseAlways()
 	}
 	return v
 }
@@ -439,7 +463,7 @@ func (p *preferenceState) load(scope int, root string) {
 	}
 	// Ignore unknown values without changing the user's configuration file.
 	for _, def := range preferences {
-		if def.key == filesExclude || def.key == snippetTemplates || def.key == localHistoryExclude || def.key == lspServers || def.key == editorAssociations {
+		if def.key == filesExclude || def.key == searchExclude || def.key == snippetTemplates || def.key == localHistoryExclude || def.key == lspServers || def.key == editorAssociations {
 			continue // Structured settings have their own editors.
 		}
 		if x, ok := v[def.key]; ok {
@@ -523,7 +547,7 @@ func (a *app) changePreference(scope int, key, value string) {
 		next[key] = value
 	}
 	p.layers[scope].Set(next)
-	if key == filesExclude {
+	if key == filesExclude || key == searchExclude {
 		// Pattern objects merge by key, so a user edit can still affect a
 		// workspace that has its own exclusions.
 		p.refreshExclusions()
@@ -603,7 +627,7 @@ func (a *app) applyRemoteUserPreference(key string, next settings.Values) {
 	}
 	before := a.pref(key)
 	p.layers[userScope].Set(next)
-	if key == filesExclude {
+	if key == filesExclude || key == searchExclude {
 		p.refreshExclusions()
 	} else if key == settings.ColorCustomizations || key == settings.TokenColorCustomizations {
 		a.applyTheme()
@@ -641,7 +665,7 @@ func (a *app) switchPreferences(root string) {
 
 func (a *app) applyPreference(key string) {
 	switch key {
-	case localHistorySize, localHistoryCount, localHistoryWindow, localHistoryExclude, localHistoryEnabled, editorAssociations, gitIntegratedAskPass, gitAutofetch, gitAutofetchPeriod, gitAutofetchPrompt, gitAutorefresh, gitConfirmSync, lspHoverEnabled, lspInlayHintsEnabled, gotoMultipleDefinitions, gotoMultipleTypeDefinitions, gotoMultipleReferences, formatPrefOnSave, formatPrefFixOnSave, formatPrefOnSaveExclude, formatPrefCommands:
+	case localHistorySize, localHistoryCount, localHistoryWindow, localHistoryExclude, localHistoryEnabled, searchExclude, searchUseIgnoreFiles, searchUseGlobalIgnoreFiles, searchSmartCase, searchCollapseResults, searchMaxResults, editorAssociations, gitIntegratedAskPass, gitAutofetch, gitAutofetchPeriod, gitAutofetchPrompt, gitAutorefresh, gitConfirmSync, lspHoverEnabled, lspInlayHintsEnabled, gotoMultipleDefinitions, gotoMultipleTypeDefinitions, gotoMultipleReferences, formatPrefOnSave, formatPrefFixOnSave, formatPrefOnSaveExclude, formatPrefCommands:
 		return
 	case minimapEnabled, minimapSide, autoSave, autoSaveDelay, mergeByDefault, outlineFollowCursor, outlineFilterOnType, outlineSortOrder, explorerAutoReveal:
 		return // The editor and file observers bind these directly.

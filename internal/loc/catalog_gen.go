@@ -16845,3 +16845,195 @@ func VideoToggleLoop() string {
 func (msgs Messages) VideoToggleLoop() string {
 	return Catalog.Format(msgs.locale, "videoToggleLoop", nil)
 }
+
+// SearchExclude says "搜索排除"
+// in the language the app shows.
+func SearchExclude() string {
+	return Catalog.Say("searchExclude", nil)
+}
+
+// SearchExclude says "搜索排除"
+// in the language of msgs.
+func (msgs Messages) SearchExclude() string {
+	return Catalog.Format(msgs.locale, "searchExclude", nil)
+}
+
+// SearchExcludeDescription says "使用 glob 模式在全文搜索和快速打开中排除文件或目录。会继承 files.exclude …"
+// in the language the app shows.
+func SearchExcludeDescription() string {
+	return Catalog.Say("searchExcludeDescription", nil)
+}
+
+// SearchExcludeDescription says "使用 glob 模式在全文搜索和快速打开中排除文件或目录。会继承 files.exclude …"
+// in the language of msgs.
+func (msgs Messages) SearchExcludeDescription() string {
+	return Catalog.Format(msgs.locale, "searchExcludeDescription", nil)
+}
+
+// SearchUseIgnoreFiles says "使用忽略文件"
+// in the language the app shows.
+func SearchUseIgnoreFiles() string {
+	return Catalog.Say("searchUseIgnoreFiles", nil)
+}
+
+// SearchUseIgnoreFiles says "使用忽略文件"
+// in the language of msgs.
+func (msgs Messages) SearchUseIgnoreFiles() string {
+	return Catalog.Format(msgs.locale, "searchUseIgnoreFiles", nil)
+}
+
+// SearchUseIgnoreFilesDescription says "控制在搜索文件时是否使用 .gitignore 和 .ignore 文件。"
+// in the language the app shows.
+func SearchUseIgnoreFilesDescription() string {
+	return Catalog.Say("searchUseIgnoreFilesDescription", nil)
+}
+
+// SearchUseIgnoreFilesDescription says "控制在搜索文件时是否使用 .gitignore 和 .ignore 文件。"
+// in the language of msgs.
+func (msgs Messages) SearchUseIgnoreFilesDescription() string {
+	return Catalog.Format(msgs.locale, "searchUseIgnoreFilesDescription", nil)
+}
+
+// SearchMaxResults says "最大结果数"
+// in the language the app shows.
+func SearchMaxResults() string {
+	return Catalog.Say("searchMaxResults", nil)
+}
+
+// SearchMaxResults says "最大结果数"
+// in the language of msgs.
+func (msgs Messages) SearchMaxResults() string {
+	return Catalog.Format(msgs.locale, "searchMaxResults", nil)
+}
+
+// SearchMaxResultsDescription says "控制搜索面板返回的最大结果数。设为 0 表示不限制结果数量。"
+// in the language the app shows.
+func SearchMaxResultsDescription() string {
+	return Catalog.Say("searchMaxResultsDescription", nil)
+}
+
+// SearchMaxResultsDescription says "控制搜索面板返回的最大结果数。设为 0 表示不限制结果数量。"
+// in the language of msgs.
+func (msgs Messages) SearchMaxResultsDescription() string {
+	return Catalog.Format(msgs.locale, "searchMaxResultsDescription", nil)
+}
+
+// SearchUseExcludeSettings says "使用“排除设置”与“忽略文件”"
+// in the language the app shows.
+func SearchUseExcludeSettings() string {
+	return Catalog.Say("searchUseExcludeSettings", nil)
+}
+
+// SearchUseExcludeSettings says "使用“排除设置”与“忽略文件”"
+// in the language of msgs.
+func (msgs Messages) SearchUseExcludeSettings() string {
+	return Catalog.Format(msgs.locale, "searchUseExcludeSettings", nil)
+}
+
+// SearchUseGlobalIgnoreFiles says "使用全局忽略文件"
+// in the language the app shows.
+func SearchUseGlobalIgnoreFiles() string {
+	return Catalog.Say("searchUseGlobalIgnoreFiles", nil)
+}
+
+// SearchUseGlobalIgnoreFiles says "使用全局忽略文件"
+// in the language of msgs.
+func (msgs Messages) SearchUseGlobalIgnoreFiles() string {
+	return Catalog.Format(msgs.locale, "searchUseGlobalIgnoreFiles", nil)
+}
+
+// SearchUseGlobalIgnoreFilesDescription says "控制在搜索文件时是否使用全局 Git 忽略文件（core.excludesFile 或 ~/.config/git/ignore）。"
+// in the language the app shows.
+func SearchUseGlobalIgnoreFilesDescription() string {
+	return Catalog.Say("searchUseGlobalIgnoreFilesDescription", nil)
+}
+
+// SearchUseGlobalIgnoreFilesDescription says "控制在搜索文件时是否使用全局 Git 忽略文件（core.excludesFile 或 ~/.config/git/ignore）。"
+// in the language of msgs.
+func (msgs Messages) SearchUseGlobalIgnoreFilesDescription() string {
+	return Catalog.Format(msgs.locale, "searchUseGlobalIgnoreFilesDescription", nil)
+}
+
+// SearchSmartCase says "智能大小写"
+// in the language the app shows.
+func SearchSmartCase() string {
+	return Catalog.Say("searchSmartCase", nil)
+}
+
+// SearchSmartCase says "智能大小写"
+// in the language of msgs.
+func (msgs Messages) SearchSmartCase() string {
+	return Catalog.Format(msgs.locale, "searchSmartCase", nil)
+}
+
+// SearchSmartCaseDescription says "未手动开启区分大小写时，全小写关键词忽略大小写，包含大写字母时自动区分大小写。"
+// in the language the app shows.
+func SearchSmartCaseDescription() string {
+	return Catalog.Say("searchSmartCaseDescription", nil)
+}
+
+// SearchSmartCaseDescription says "未手动开启区分大小写时，全小写关键词忽略大小写，包含大写字母时自动区分大小写。"
+// in the language of msgs.
+func (msgs Messages) SearchSmartCaseDescription() string {
+	return Catalog.Format(msgs.locale, "searchSmartCaseDescription", nil)
+}
+
+// SearchCollapseResults says "结果展开方式"
+// in the language the app shows.
+func SearchCollapseResults() string {
+	return Catalog.Say("searchCollapseResults", nil)
+}
+
+// SearchCollapseResults says "结果展开方式"
+// in the language of msgs.
+func (msgs Messages) SearchCollapseResults() string {
+	return Catalog.Format(msgs.locale, "searchCollapseResults", nil)
+}
+
+// SearchCollapseResultsDescription says "控制搜索结果列表默认展开还是折叠。"
+// in the language the app shows.
+func SearchCollapseResultsDescription() string {
+	return Catalog.Say("searchCollapseResultsDescription", nil)
+}
+
+// SearchCollapseResultsDescription says "控制搜索结果列表默认展开还是折叠。"
+// in the language of msgs.
+func (msgs Messages) SearchCollapseResultsDescription() string {
+	return Catalog.Format(msgs.locale, "searchCollapseResultsDescription", nil)
+}
+
+// SearchCollapseAuto says "自动（少量结果展开）"
+// in the language the app shows.
+func SearchCollapseAuto() string {
+	return Catalog.Say("searchCollapseAuto", nil)
+}
+
+// SearchCollapseAuto says "自动（少量结果展开）"
+// in the language of msgs.
+func (msgs Messages) SearchCollapseAuto() string {
+	return Catalog.Format(msgs.locale, "searchCollapseAuto", nil)
+}
+
+// SearchCollapseExpand says "始终展开"
+// in the language the app shows.
+func SearchCollapseExpand() string {
+	return Catalog.Say("searchCollapseExpand", nil)
+}
+
+// SearchCollapseExpand says "始终展开"
+// in the language of msgs.
+func (msgs Messages) SearchCollapseExpand() string {
+	return Catalog.Format(msgs.locale, "searchCollapseExpand", nil)
+}
+
+// SearchCollapseAlways says "始终折叠"
+// in the language the app shows.
+func SearchCollapseAlways() string {
+	return Catalog.Say("searchCollapseAlways", nil)
+}
+
+// SearchCollapseAlways says "始终折叠"
+// in the language of msgs.
+func (msgs Messages) SearchCollapseAlways() string {
+	return Catalog.Format(msgs.locale, "searchCollapseAlways", nil)
+}

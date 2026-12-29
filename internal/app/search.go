@@ -13,13 +13,31 @@ import (
 	"mte/internal/workspace"
 )
 
-const resultLimit = 300
+const (
+	resultLimit             = 300
+	defaultSearchMaxResults = 20000
+	maxSearchMaxResults     = 1000000
+)
+
+// A non-nil empty exclusion set disables files.exclude and search.exclude
+// while keeping .git metadata protected.
+var noSearchExclusions = &workspace.Exclusions{}
+
+func (a *app) searchMaxResults() int {
+	n, err := strconv.Atoi(a.prefs.get(searchMaxResults, workspaceScope))
+	if err != nil || n < 0 {
+		return defaultSearchMaxResults
+	}
+	return n
+}
 
 type searchQuery struct {
-	text    string
-	paths   bool
-	quick   bool
-	options workspace.SearchOptions
+	text        string
+	paths       bool
+	quick       bool
+	limit       int
+	useExcludes bool
+	options     workspace.SearchOptions
 }
 
 type searchRequest struct {
@@ -31,6 +49,8 @@ type searchRequest struct {
 type searchBatch struct {
 	hits               []workspace.ContentMatch
 	message            string
+	limit              int
+	docVersions        map[string]uint64
 	pending, truncated bool
 	complete           bool
 	cancel             context.CancelFunc // Only available while the search is pending.
@@ -38,12 +58,16 @@ type searchBatch struct {
 
 func (q searchQuery) find(ctx context.Context, root string, buffers map[string]func() string) ([]workspace.ContentMatch, bool, error) {
 	if q.paths {
-		return workspace.SearchPathsFiltered(ctx, root, q.text, resultLimit, q.options.Exclusions)
+		return workspace.SearchPathsWithOptions(ctx, root, q.text, q.options, resultLimit)
 	}
 	if q.quick {
-		return workspace.SearchContentFiltered(ctx, root, q.text, resultLimit, buffers, q.options.Exclusions)
+		return workspace.SearchContentWithOptions(ctx, root, q.text, q.options, resultLimit, buffers)
 	}
-	return workspace.SearchWithOptions(ctx, root, q.text, q.options, resultLimit, buffers)
+	limit := q.limit
+	if limit <= 0 {
+		limit = -1
+	}
+	return workspace.SearchWithOptions(ctx, root, q.text, q.options, limit, buffers)
 }
 
 // The sidebar and Quick Open share debounce, cancellation and live buffers.
@@ -53,7 +77,27 @@ func watchSearch(a *app, root string, query func() searchQuery, show func(search
 	c := ui.Current()
 	ui.WatchFunc(func() searchRequest {
 		q := searchRequest{searchQuery: query(), refresh: a.refresh.Get()}
-		q.options.Exclusions = a.prefs.searchExclusions.Get()
+		useIgnore := a.prefs.get(searchUseIgnoreFiles, workspaceScope) == "true"
+		useGlobal := a.prefs.get(searchUseGlobalIgnoreFiles, workspaceScope) == "true"
+		smartCase := a.prefs.get(searchSmartCase, workspaceScope) == "true"
+		if q.paths || q.quick {
+			q.limit = resultLimit
+			q.options.Exclusions = a.prefs.searchExclusions.Get()
+			q.options.UseIgnoreFiles = useIgnore
+			q.options.UseGlobalIgnoreFiles = useGlobal
+		} else {
+			q.limit = a.searchMaxResults()
+			q.options.SmartCase = smartCase
+			if q.useExcludes {
+				q.options.Exclusions = a.prefs.searchExclusions.Get()
+				q.options.UseIgnoreFiles = useIgnore
+				q.options.UseGlobalIgnoreFiles = useGlobal
+			} else {
+				q.options.Exclusions = noSearchExclusions
+				q.options.UseIgnoreFiles = false
+				q.options.UseGlobalIgnoreFiles = false
+			}
+		}
 		if !q.paths && q.text != "" {
 			q.versions = make(map[*document]uint64)
 			for _, d := range a.tabs.Get() {
@@ -96,6 +140,17 @@ func watchSearch(a *app, root string, query func() searchQuery, show func(search
 				}
 				buffers[a.relative(d.path)] = snap.String
 			}
+			var docVersions map[string]uint64
+			if !q.paths && !q.quick {
+				tabs := a.tabs.Peek()
+				docVersions = make(map[string]uint64, len(tabs))
+				for _, d := range tabs {
+					if d.edit == nil || d.isUntitled() {
+						continue
+					}
+					docVersions[a.relative(d.path)] = d.edit.Buffer.Version()
+				}
+			}
 			go func() {
 				rows, more, err := q.find(ctx, root, buffers)
 				c.Post(func() {
@@ -113,7 +168,7 @@ func watchSearch(a *app, root string, query func() searchQuery, show func(search
 						show(searchBatch{message: message})
 						return
 					}
-					batch := searchBatch{hits: rows, truncated: more, complete: true}
+					batch := searchBatch{hits: rows, limit: q.limit, docVersions: docVersions, truncated: more, complete: true}
 					if q.quick || q.paths {
 						batch.message = loc.QuickResultCount(len(rows))
 						if more {

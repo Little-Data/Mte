@@ -39,11 +39,13 @@ type document struct {
 	gitEdit    *gitEditor // Mounted text view only.
 	lspPeek     *lspPeek               // Mounted text view inline peek (definitions/references).
 	hover       *editorHoverController // Mounted text view hover lifecycle controller.
-	hasBlocks   bool
-	blameInlays []editor.Inlay
-	lspInlays   []editor.Inlay
-	hasInlays   bool
-	blame       *ui.Signal[*gitBlameData]
+	hasBlocks        bool
+	blameInlays      []editor.Inlay
+	lspInlays        []editor.Inlay
+	hasInlays        bool
+	lspHighlights    []editor.TextBackground
+	searchHighlights []editor.TextBackground
+	blame            *ui.Signal[*gitBlameData]
 	blameOwner *gitBlameOwner
 	merge      *ui.Signal[*mergeEditor]
 	indent   *ui.Signal[editor.Indentation]
@@ -232,6 +234,54 @@ func (d *document) syncEditorInlays() {
 	}
 	d.hasInlays = len(merged) > 0
 	d.edit.SetInlays(merged)
+	d.edit.Refresh()
+}
+
+func (d *document) setLSPHighlights(bgs []editor.TextBackground) {
+	if d == nil || d.edit == nil || slices.Equal(d.lspHighlights, bgs) {
+		return
+	}
+	d.lspHighlights = bgs
+	d.syncEditorTextBackgrounds()
+}
+
+func (d *document) setSearchHighlights(bgs []editor.TextBackground, marks []editor.ScrollMark) {
+	if d == nil || d.edit == nil {
+		return
+	}
+	bgChanged := !slices.Equal(d.searchHighlights, bgs)
+	marksChanged := !slices.Equal(d.edit.ScrollMarks, marks)
+	if !bgChanged && !marksChanged {
+		return
+	}
+	d.searchHighlights = bgs
+	d.edit.ScrollMarks = marks
+	if bgChanged {
+		d.syncEditorTextBackgrounds()
+	} else {
+		d.edit.Refresh()
+	}
+}
+
+func (d *document) syncEditorTextBackgrounds() {
+	if d == nil || d.edit == nil {
+		return
+	}
+	if len(d.lspHighlights) == 0 && len(d.searchHighlights) == 0 {
+		if len(d.edit.TextBackgrounds) == 0 {
+			return
+		}
+		d.edit.TextBackgrounds = nil
+		d.edit.Refresh()
+		return
+	}
+	merged := make([]editor.TextBackground, 0, len(d.lspHighlights)+len(d.searchHighlights))
+	merged = append(merged, d.lspHighlights...)
+	merged = append(merged, d.searchHighlights...)
+	if slices.Equal(d.edit.TextBackgrounds, merged) {
+		return
+	}
+	d.edit.TextBackgrounds = merged
 	d.edit.Refresh()
 }
 

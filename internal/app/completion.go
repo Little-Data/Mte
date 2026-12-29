@@ -173,6 +173,7 @@ func (a *app) bindEditingAssist(d *document) {
 		a.lsp.notifyBufferChanged(a, d)
 		a.maybeAutoTriggerSignatureHelp(d)
 	})
+	a.watchSearchHighlights(d)
 
 	// VS Code-aligned LSP editor decorations: Document Highlights on caret rest,
 	// Inlay Hints on visible viewport / edits, and Semantic Tokens on edits.
