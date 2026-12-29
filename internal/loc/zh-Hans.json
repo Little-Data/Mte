@@ -489,6 +489,7 @@
   "quickRecent": "最近打开",
   "emptyHistory": "暂无历史记录",
   "clearHistory": "清除历史记录",
+  "removeFromRecent": "从最近打开中移除",
   "quickWorkspaceFiles": "工作区文件",
   "quickResults": "快速打开结果",
   "quickNoFolder": "请先打开文件夹",

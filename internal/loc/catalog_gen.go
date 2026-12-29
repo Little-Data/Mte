@@ -5914,6 +5914,18 @@ func (msgs Messages) ClearHistory() string {
 	return Catalog.Format(msgs.locale, "clearHistory", nil)
 }
 
+// RemoveFromRecent says "从最近打开中移除"
+// in the language the app shows.
+func RemoveFromRecent() string {
+	return Catalog.Say("removeFromRecent", nil)
+}
+
+// RemoveFromRecent says "从最近打开中移除"
+// in the language of msgs.
+func (msgs Messages) RemoveFromRecent() string {
+	return Catalog.Format(msgs.locale, "removeFromRecent", nil)
+}
+
 // QuickWorkspaceFiles says "工作区文件"
 // in the language the app shows.
 func QuickWorkspaceFiles() string {

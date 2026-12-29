@@ -489,6 +489,7 @@
   "quickRecent": "Recent",
   "emptyHistory": "No recent files or folders",
   "clearHistory": "Clear History",
+  "removeFromRecent": "Remove from Recently Opened",
   "quickWorkspaceFiles": "Workspace Files",
   "quickResults": "Quick Open Results",
   "quickNoFolder": "Open a folder first",

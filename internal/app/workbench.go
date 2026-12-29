@@ -630,6 +630,8 @@ func (a *app) recentList() {
 					if a.manager != nil {
 						m.Item(loc.OpenInNewWindow()).OnClick(func() { a.openInNewWindow(path) })
 					}
+					m.Separator()
+					m.Item(loc.RemoveFromRecent()).OnClick(func() { a.removeHistoryEntry(path) })
 				}).
 				Style(action, s.Height(44), s.PaddingX(10), s.Gap(10), a.fg(tpLink)).Children(func() {
 				if item.Dir {

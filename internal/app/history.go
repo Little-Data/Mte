@@ -104,6 +104,34 @@ func (h *openHistory) relocate(from, to string) {
 	h.update(h.lastDir, uniquePaths(paths), false)
 }
 
+func (h *openHistory) remove(path string) {
+	if path == "" {
+		return
+	}
+	cur := h.recent.Peek()
+	next := make([]settings.RecentPath, 0, len(cur))
+	for _, entry := range cur {
+		if pathutil.Same(entry.Path, path) {
+			continue
+		}
+		next = append(next, entry)
+	}
+	h.update(h.lastDir, next, false)
+}
+
+func (a *app) removeHistoryEntry(path string) {
+	if path == "" {
+		return
+	}
+	a.quick.recent = slices.DeleteFunc(a.quick.recent, func(p string) bool {
+		return pathutil.Same(p, path)
+	})
+	a.history.remove(path)
+	if a.manager != nil {
+		a.manager.syncMenu()
+	}
+}
+
 func (a *app) clearHistory() {
 	a.quick.recent = nil
 	a.history.update(a.history.lastDir, nil, false)
