@@ -2,6 +2,8 @@ package languages
 
 import (
 	"maps"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui/editor"
@@ -402,5 +404,115 @@ func TestNonSectionLanguagesDoNotOverrideMyGoFolder(t *testing.T) {
 		if _, isFolder := hl.(editor.Folder); isFolder {
 			t.Fatalf("%q (%s) should not override MyGo's default folder", filename, lang.Name)
 		}
+	}
+}
+
+
+func TestScopeHeadersMarkdownHierarchyAndExclusions(t *testing.T) {
+	lang := Default().For("guide.md")
+	fn := lang.Tokenizer.(editor.HighlighterFunc)
+	src := strings.Join([]string{
+		"# Top",          // 0
+		"intro",          // 1
+		"## Sub A",       // 2
+		"```go",          // 3 (fenced code block must not become a sticky header)
+		"# not heading",  // 4
+		"func f() {}",    // 5
+		"```",            // 6
+		"- list item",    // 7 (list must not become a sticky header)
+		"  - nested",     // 8
+		"### Deep",       // 9
+		"body",           // 10
+		"",               // 11 (trailing blank line stays inside ### Deep, no flicker)
+		"## Sub B",       // 12
+		"Setext Title",   // 13
+		"------------",   // 14
+		"after setext",   // 15
+		"# Second Top",   // 16
+		"end",            // 17
+	}, "\n")
+	buf := editor.NewBuffer(src)
+	hl := fn(buf.Snapshot(), func() {})
+	sh, ok := hl.(editor.ScopeHeaderer)
+	if !ok {
+		t.Fatal("Markdown highlighter does not implement editor.ScopeHeaderer")
+	}
+
+	cases := []struct {
+		line int
+		want []int
+	}{
+		{0, nil},
+		{1, []int{0}},
+		{2, []int{0}},
+		{5, []int{2, 0}},     // inside code fence: only real headings, not ```go or # not heading
+		{8, []int{2, 0}},     // inside nested list: only headings
+		{9, []int{2, 0}},     // heading line itself only reports enclosing parents
+		{10, []int{9, 2, 0}}, // innermost first
+		{11, []int{9, 2, 0}}, // trailing blank line before ## Sub B stays in ### Deep
+		{12, []int{0}},       // ## Sub B closes ## Sub A and ### Deep
+		{15, []int{13, 0}},   // Setext H2 closes ## Sub B, pins title line 13
+		{16, nil},            // # Second Top closes # Top
+		{17, []int{16}},
+	}
+	for _, tc := range cases {
+		got := sh.ScopeHeaders(tc.line)
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("ScopeHeaders(%d) = %v, want %v", tc.line, got, tc.want)
+		}
+	}
+}
+
+func TestScopeHeadersOtherSectionLanguages(t *testing.T) {
+	// TOML nested tables.
+	tomlSrc := "[server]\nhost = 'a'\n[server.tls]\nenabled = true\n[db]\nurl = 'x'\n"
+	tomlHL := Default().For("config.toml").Tokenizer.(editor.HighlighterFunc)(editor.NewBuffer(tomlSrc).Snapshot(), func() {})
+	tomlSH := tomlHL.(editor.ScopeHeaderer)
+	if got := tomlSH.ScopeHeaders(3); !slices.Equal(got, []int{2, 0}) {
+		t.Fatalf("TOML ScopeHeaders(3) = %v, want [2 0]", got)
+	}
+	if got := tomlSH.ScopeHeaders(5); !slices.Equal(got, []int{4}) {
+		t.Fatalf("TOML ScopeHeaders(5) = %v, want [4]", got)
+	}
+
+	// RST overline heading should pin title line (1), not adornment line (0).
+	rstSrc := "=====\nTitle\n=====\n\nbody\n"
+	rstHL := Default().For("doc.rst").Tokenizer.(editor.HighlighterFunc)(editor.NewBuffer(rstSrc).Snapshot(), func() {})
+	rstSH := rstHL.(editor.ScopeHeaderer)
+	if got := rstSH.ScopeHeaders(4); !slices.Equal(got, []int{1}) {
+		t.Fatalf("RST ScopeHeaders(4) = %v, want [1]", got)
+	}
+
+	// LaTeX section hierarchy.
+	texSrc := "\\begin{document}\n\\section{Intro}\ntext\n\\subsection{Details}\nmore\n\\end{document}\n"
+	texHL := Default().For("paper.tex").Tokenizer.(editor.HighlighterFunc)(editor.NewBuffer(texSrc).Snapshot(), func() {})
+	texSH := texHL.(editor.ScopeHeaderer)
+	if got := texSH.ScopeHeaders(4); !slices.Equal(got, []int{3, 1}) {
+		t.Fatalf("LaTeX ScopeHeaders(4) = %v, want [3 1]", got)
+	}
+}
+
+func TestScopeHeadersUpdateAfterEdit(t *testing.T) {
+	lang := Default().For("notes.md")
+	fn := lang.Tokenizer.(editor.HighlighterFunc)
+	buf := editor.NewBuffer("# H1\nbody\n")
+	oldSnap := buf.Snapshot()
+	hl := fn(oldSnap, func() {})
+	sh := hl.(editor.ScopeHeaderer)
+	if got := sh.ScopeHeaders(1); !slices.Equal(got, []int{0}) {
+		t.Fatalf("initial ScopeHeaders(1) = %v, want [0]", got)
+	}
+
+	inserted := "## H2\nchild\n"
+	pos := buf.Len()
+	buf.Edit(editor.Edit{Start: pos, End: pos, Text: inserted})
+	newSnap := buf.Snapshot()
+	hl.Edit(oldSnap, newSnap, []editor.Change{{
+		OldStart: pos, OldEnd: pos,
+		NewStart: pos, NewEnd: pos + len(inserted),
+	}})
+
+	if got := sh.ScopeHeaders(3); !slices.Equal(got, []int{2, 0}) {
+		t.Fatalf("after edit ScopeHeaders(3) = %v, want [2 0]", got)
 	}
 }

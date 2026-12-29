@@ -52,29 +52,40 @@ func foldKindForLimn(name string) foldKind {
 	}
 }
 
-// foldingLimnHighlighter wraps limnHighlighter to implement editor.Folder for
-// heading- and section-based languages (Markdown, MDX, Org, AsciiDoc, Typst,
-// reStructuredText, Wikitext, LaTeX, TOML, INI) where MyGo's default bracket
-// and indentation folding cannot detect hierarchical document sections.
+// foldingLimnHighlighter wraps limnHighlighter to implement editor.Folder and
+// editor.ScopeHeaderer for heading- and section-based languages (Markdown, MDX,
+// Org, AsciiDoc, Typst, reStructuredText, Wikitext, LaTeX, TOML, INI) where
+// MyGo's default bracket and indentation rules cannot detect hierarchical
+// document sections.
 type foldingLimnHighlighter struct {
 	*limnHighlighter
-	kind     foldKind
-	computed bool
-	version  uint64
-	foldEnds []int
+	kind         foldKind
+	computed     bool
+	version      uint64
+	foldEnds     []int
+	scopes       []headingScope
+	scopeParents []int
 }
 
-var _ editor.Folder = (*foldingLimnHighlighter)(nil)
+type headingScope struct {
+	line int // title line shown in sticky scroll
+	end  int // inclusive last line covered by this heading/section
+}
+
+var (
+	_ editor.Folder        = (*foldingLimnHighlighter)(nil)
+	_ editor.ScopeHeaderer = (*foldingLimnHighlighter)(nil)
+)
 
 func (h *foldingLimnHighlighter) Edit(old, new editor.Snapshot, changes []editor.Change) {
 	h.limnHighlighter.Edit(old, new, changes)
 	h.computed = false
 }
 
-func (h *foldingLimnHighlighter) FoldEnd(line int) (int, bool) {
+func (h *foldingLimnHighlighter) ensureComputed() bool {
 	n := h.text.LineCount()
-	if line < 0 || line >= n-1 || n > maxFoldScanLines || len(h.restarts) > 0 {
-		return 0, false
+	if n == 0 || n > maxFoldScanLines || len(h.restarts) > 0 {
+		return false
 	}
 	if !h.computed || h.version != h.text.Version() || len(h.foldEnds) != n {
 		if cap(h.foldEnds) >= n {
@@ -83,41 +94,122 @@ func (h *foldingLimnHighlighter) FoldEnd(line int) (int, bool) {
 		} else {
 			h.foldEnds = make([]int, n)
 		}
-		computeFoldEnds(h.kind, h.text, h.foldEnds)
+		h.scopes = h.scopes[:0]
+		computeFoldEnds(h.kind, h.text, h.foldEnds, &h.scopes)
+		buildScopeParents(&h.scopes, &h.scopeParents)
 		h.version = h.text.Version()
 		h.computed = true
+	}
+	return true
+}
+
+func (h *foldingLimnHighlighter) FoldEnd(line int) (int, bool) {
+	n := h.text.LineCount()
+	if line < 0 || line >= n-1 || !h.ensureComputed() {
+		return 0, false
 	}
 	end := h.foldEnds[line]
 	return end, end > line
 }
 
-func computeFoldEnds(kind foldKind, snap editor.Snapshot, ends []int) {
+// ScopeHeaders returns the heading or section lines enclosing line, innermost
+// first, for sticky scroll.
+func (h *foldingLimnHighlighter) ScopeHeaders(line int) []int {
+	if line <= 0 || line >= h.text.LineCount() || !h.ensureComputed() || len(h.scopes) == 0 {
+		return nil
+	}
+	hi, _ := slices.BinarySearchFunc(h.scopes, line, func(s headingScope, target int) int {
+		return s.line - target
+	})
+	cur := hi - 1
+	for cur >= 0 && h.scopes[cur].end < line {
+		cur = h.scopeParents[cur]
+	}
+	if cur < 0 {
+		return nil
+	}
+	var headers []int
+	for cur >= 0 {
+		headers = append(headers, h.scopes[cur].line)
+		cur = h.scopeParents[cur]
+	}
+	return headers
+}
+
+func buildScopeParents(scopes *[]headingScope, parents *[]int) {
+	s := *scopes
+	if len(s) == 0 {
+		*parents = (*parents)[:0]
+		return
+	}
+	slices.SortFunc(s, func(a, b headingScope) int {
+		if a.line != b.line {
+			return a.line - b.line
+		}
+		return b.end - a.end
+	})
+	w := 0
+	for _, sc := range s {
+		if w > 0 && s[w-1].line == sc.line {
+			if sc.end > s[w-1].end {
+				s[w-1].end = sc.end
+			}
+			continue
+		}
+		s[w] = sc
+		w++
+	}
+	s = s[:w]
+	*scopes = s
+
+	if cap(*parents) >= len(s) {
+		*parents = (*parents)[:len(s)]
+	} else {
+		*parents = make([]int, len(s))
+	}
+	p := *parents
+	var stack []int
+	for i, sc := range s {
+		for len(stack) > 0 && s[stack[len(stack)-1]].end < sc.line {
+			stack = stack[:len(stack)-1]
+		}
+		if len(stack) > 0 {
+			p[i] = stack[len(stack)-1]
+		} else {
+			p[i] = -1
+		}
+		stack = append(stack, i)
+	}
+}
+
+func computeFoldEnds(kind foldKind, snap editor.Snapshot, ends []int, scopes *[]headingScope) {
 	switch kind {
 	case foldMarkdown:
-		computeMarkdownFolds(snap, ends)
+		computeMarkdownFolds(snap, ends, scopes)
 	case foldOrg:
-		computeOrgFolds(snap, ends)
+		computeOrgFolds(snap, ends, scopes)
 	case foldAsciiDoc:
-		computeAsciiDocFolds(snap, ends)
+		computeAsciiDocFolds(snap, ends, scopes)
 	case foldTypst:
-		computeTypstFolds(snap, ends)
+		computeTypstFolds(snap, ends, scopes)
 	case foldRST:
-		computeRSTFolds(snap, ends)
+		computeRSTFolds(snap, ends, scopes)
 	case foldWikitext:
-		computeWikitextFolds(snap, ends)
+		computeWikitextFolds(snap, ends, scopes)
 	case foldLaTeX:
-		computeLaTeXFolds(snap, ends)
+		computeLaTeXFolds(snap, ends, scopes)
 	case foldTOML:
-		computeTOMLFolds(snap, ends)
+		computeTOMLFolds(snap, ends, scopes)
 	case foldINI:
-		computeINIFolds(snap, ends)
+		computeINIFolds(snap, ends, scopes)
 	}
 }
 
 type headingFrame struct {
-	line      int
-	headerEnd int
-	level     int
+	line        int
+	headerEnd   int
+	level       int
+	titleOffset int // offset from line to display title (e.g. +1 for RST overline headings)
 }
 
 func setFold(ends []int, start, end int) {
@@ -126,7 +218,19 @@ func setFold(ends []int, start, end int) {
 	}
 }
 
-func closeHeadings(stack *[]headingFrame, minLevel, end int, ends []int) {
+func recordScope(scopes *[]headingScope, line, end, n int) {
+	if scopes == nil || line < 0 || end <= line {
+		return
+	}
+	if end >= n {
+		end = n - 1
+	}
+	if end > line {
+		*scopes = append(*scopes, headingScope{line: line, end: end})
+	}
+}
+
+func closeHeadings(stack *[]headingFrame, minLevel, end, stickyEnd int, ends []int, scopes *[]headingScope) {
 	s := *stack
 	for len(s) > 0 && s[len(s)-1].level >= minLevel {
 		top := s[len(s)-1]
@@ -134,6 +238,7 @@ func closeHeadings(stack *[]headingFrame, minLevel, end int, ends []int) {
 		if end > top.headerEnd {
 			setFold(ends, top.line, end)
 		}
+		recordScope(scopes, top.line+top.titleOffset, stickyEnd, len(ends))
 	}
 	*stack = s
 }
@@ -609,7 +714,7 @@ func scanHTMLTags(s string) []htmlTagEvent {
 	return events
 }
 
-func computeMarkdownFolds(snap editor.Snapshot, ends []int) {
+func computeMarkdownFolds(snap editor.Snapshot, ends []int, scopes *[]headingScope) {
 	n := len(ends)
 	boundary := make([]bool, n)
 	skipIndent := make([]bool, n)
@@ -807,7 +912,7 @@ func computeMarkdownFolds(snap editor.Snapshot, ends []int) {
 
 		// ATX headings (# .. ######).
 		if level := parseMarkdownATX(s); level > 0 {
-			closeHeadings(&headings, level, lastNonBlank, ends)
+			closeHeadings(&headings, level, lastNonBlank, i-1, ends, scopes)
 			headings = append(headings, headingFrame{line: i, headerEnd: i, level: level})
 			boundary[i] = true
 			prevParagraphLine = -1
@@ -830,7 +935,7 @@ func computeMarkdownFolds(snap editor.Snapshot, ends []int) {
 		// Setext headings (Title followed by === or ---).
 		if prevParagraphLine == i-1 {
 			if level := parseMarkdownSetextUnderline(s); level > 0 {
-				closeHeadings(&headings, level, prevNonBlankBefore, ends)
+				closeHeadings(&headings, level, prevNonBlankBefore, i-2, ends, scopes)
 				headings = append(headings, headingFrame{line: i - 1, headerEnd: i, level: level})
 				boundary[i-1] = true
 				boundary[i] = true
@@ -857,6 +962,7 @@ func computeMarkdownFolds(snap editor.Snapshot, ends []int) {
 									if lastNonBlank > top.headerEnd {
 										setFold(ends, top.line, lastNonBlank)
 									}
+									recordScope(scopes, top.line+top.titleOffset, i-1, len(ends))
 								}
 								setFold(ends, openLine, i)
 								htmlStack = htmlStack[:k]
@@ -917,7 +1023,7 @@ func computeMarkdownFolds(snap editor.Snapshot, ends []int) {
 			setFold(ends, f.line, lastNonBlank)
 		}
 	}
-	closeHeadings(&headings, 1, lastNonBlank, ends)
+	closeHeadings(&headings, 1, lastNonBlank, n-1, ends, scopes)
 
 	// Allow multi-line / nested list items (and indented blocks inside fences)
 	// to fold cleanly within their enclosing section.
@@ -974,7 +1080,7 @@ func isOrgDrawerStart(s string) bool {
 	return true
 }
 
-func computeOrgFolds(snap editor.Snapshot, ends []int) {
+func computeOrgFolds(snap editor.Snapshot, ends []int, scopes *[]headingScope) {
 	n := len(ends)
 	boundary := make([]bool, n)
 	var headings []headingFrame
@@ -1015,7 +1121,7 @@ func computeOrgFolds(snap editor.Snapshot, ends []int) {
 		}
 
 		if level := parseOrgHeading(s); level > 0 {
-			closeHeadings(&headings, level, lastNonBlank, ends)
+			closeHeadings(&headings, level, lastNonBlank, i-1, ends, scopes)
 			headings = append(headings, headingFrame{line: i, headerEnd: i, level: level})
 			boundary[i] = true
 			lastNonBlank = i
@@ -1044,7 +1150,7 @@ func computeOrgFolds(snap editor.Snapshot, ends []int) {
 	if blockStart >= 0 {
 		setFold(ends, blockStart, lastNonBlank)
 	}
-	closeHeadings(&headings, 1, lastNonBlank, ends)
+	closeHeadings(&headings, 1, lastNonBlank, n-1, ends, scopes)
 	fillIndentFolds(snap, ends, boundary, nil, true)
 }
 
@@ -1090,7 +1196,7 @@ func parseAsciiDocDelimiter(s string) (byte, int) {
 	return ch, len(t)
 }
 
-func computeAsciiDocFolds(snap editor.Snapshot, ends []int) {
+func computeAsciiDocFolds(snap editor.Snapshot, ends []int, scopes *[]headingScope) {
 	n := len(ends)
 	boundary := make([]bool, n)
 	var headings []headingFrame
@@ -1124,7 +1230,7 @@ func computeAsciiDocFolds(snap editor.Snapshot, ends []int) {
 		}
 
 		if level := parseAsciiDocHeading(s); level > 0 {
-			closeHeadings(&headings, level, lastNonBlank, ends)
+			closeHeadings(&headings, level, lastNonBlank, i-1, ends, scopes)
 			headings = append(headings, headingFrame{line: i, headerEnd: i, level: level})
 			boundary[i] = true
 			lastNonBlank = i
@@ -1139,7 +1245,7 @@ func computeAsciiDocFolds(snap editor.Snapshot, ends []int) {
 	if delimStart >= 0 {
 		setFold(ends, delimStart, lastNonBlank)
 	}
-	closeHeadings(&headings, 1, lastNonBlank, ends)
+	closeHeadings(&headings, 1, lastNonBlank, n-1, ends, scopes)
 	fillIndentFolds(snap, ends, boundary, nil, true)
 }
 
@@ -1160,7 +1266,7 @@ func parseTypstHeading(s string) int {
 	return 0
 }
 
-func computeTypstFolds(snap editor.Snapshot, ends []int) {
+func computeTypstFolds(snap editor.Snapshot, ends []int, scopes *[]headingScope) {
 	n := len(ends)
 	boundary := make([]bool, n)
 	var headings []headingFrame
@@ -1214,7 +1320,7 @@ func computeTypstFolds(snap editor.Snapshot, ends []int) {
 		}
 
 		if level := parseTypstHeading(s); level > 0 {
-			closeHeadings(&headings, level, lastNonBlank, ends)
+			closeHeadings(&headings, level, lastNonBlank, i-1, ends, scopes)
 			headings = append(headings, headingFrame{line: i, headerEnd: i, level: level})
 			boundary[i] = true
 			lastNonBlank = i
@@ -1232,7 +1338,7 @@ func computeTypstFolds(snap editor.Snapshot, ends []int) {
 	if commentStart >= 0 {
 		setFold(ends, commentStart, lastNonBlank)
 	}
-	closeHeadings(&headings, 1, lastNonBlank, ends)
+	closeHeadings(&headings, 1, lastNonBlank, n-1, ends, scopes)
 	fillBracketFolds(snap, ends, boundary, false)
 	fillIndentFolds(snap, ends, boundary, nil, false)
 }
@@ -1256,7 +1362,7 @@ func rstAdornmentChar(s string) (byte, int) {
 	return ch, len(t)
 }
 
-func computeRSTFolds(snap editor.Snapshot, ends []int) {
+func computeRSTFolds(snap editor.Snapshot, ends []int, scopes *[]headingScope) {
 	n := len(ends)
 	boundary := make([]bool, n)
 	var headings []headingFrame
@@ -1287,8 +1393,8 @@ func computeRSTFolds(snap editor.Snapshot, ends []int) {
 			ch2, count2 := rstAdornmentChar(snap.Line(i + 2))
 			if title != "" && ch2 == ch && count2 >= 3 {
 				level := levelOf(rstStyle{ch: ch, overline: true})
-				closeHeadings(&headings, level, lastNonBlank, ends)
-				headings = append(headings, headingFrame{line: i, headerEnd: i + 2, level: level})
+				closeHeadings(&headings, level, lastNonBlank, i-1, ends, scopes)
+				headings = append(headings, headingFrame{line: i, headerEnd: i + 2, level: level, titleOffset: 1})
 				boundary[i], boundary[i+1], boundary[i+2] = true, true, true
 				lastNonBlank = i + 2
 				i += 2
@@ -1299,7 +1405,7 @@ func computeRSTFolds(snap editor.Snapshot, ends []int) {
 		if s[0] != ' ' && s[0] != '\t' && i+1 < n {
 			if ch, count := rstAdornmentChar(snap.Line(i + 1)); count >= 3 {
 				level := levelOf(rstStyle{ch: ch, overline: false})
-				closeHeadings(&headings, level, lastNonBlank, ends)
+				closeHeadings(&headings, level, lastNonBlank, i-1, ends, scopes)
 				headings = append(headings, headingFrame{line: i, headerEnd: i + 1, level: level})
 				boundary[i], boundary[i+1] = true, true
 				lastNonBlank = i + 1
@@ -1309,7 +1415,7 @@ func computeRSTFolds(snap editor.Snapshot, ends []int) {
 		}
 		lastNonBlank = i
 	}
-	closeHeadings(&headings, 1, lastNonBlank, ends)
+	closeHeadings(&headings, 1, lastNonBlank, n-1, ends, scopes)
 	fillIndentFolds(snap, ends, boundary, nil, false)
 }
 
@@ -1338,7 +1444,7 @@ func parseWikitextHeading(s string) int {
 	return level
 }
 
-func computeWikitextFolds(snap editor.Snapshot, ends []int) {
+func computeWikitextFolds(snap editor.Snapshot, ends []int, scopes *[]headingScope) {
 	n := len(ends)
 	boundary := make([]bool, n)
 	var headings []headingFrame
@@ -1369,7 +1475,7 @@ func computeWikitextFolds(snap editor.Snapshot, ends []int) {
 		}
 
 		if level := parseWikitextHeading(s); level > 0 {
-			closeHeadings(&headings, level, lastNonBlank, ends)
+			closeHeadings(&headings, level, lastNonBlank, i-1, ends, scopes)
 			headings = append(headings, headingFrame{line: i, headerEnd: i, level: level})
 			boundary[i] = true
 			lastNonBlank = i
@@ -1384,7 +1490,7 @@ func computeWikitextFolds(snap editor.Snapshot, ends []int) {
 	if commentStart >= 0 {
 		setFold(ends, commentStart, lastNonBlank)
 	}
-	closeHeadings(&headings, 1, lastNonBlank, ends)
+	closeHeadings(&headings, 1, lastNonBlank, n-1, ends, scopes)
 }
 
 // --- LaTeX ---
@@ -1461,7 +1567,7 @@ func isLaTeXVerbatimEnv(name string) bool {
 	}
 }
 
-func computeLaTeXFolds(snap editor.Snapshot, ends []int) {
+func computeLaTeXFolds(snap editor.Snapshot, ends []int, scopes *[]headingScope) {
 	n := len(ends)
 	boundary := make([]bool, n)
 	var headings []headingFrame
@@ -1500,7 +1606,7 @@ func computeLaTeXFolds(snap editor.Snapshot, ends []int) {
 		if beginEnv != "" && beginEnv != endEnv {
 			if beginEnv == "document" {
 				// \begin{document} opens the document body; close any preamble sections.
-				closeHeadings(&headings, 1, lastNonBlank, ends)
+				closeHeadings(&headings, 1, lastNonBlank, i-1, ends, scopes)
 			}
 			envs = append(envs, envFrame{line: i, name: beginEnv})
 			if isLaTeXVerbatimEnv(beginEnv) {
@@ -1512,7 +1618,7 @@ func computeLaTeXFolds(snap editor.Snapshot, ends []int) {
 		}
 		if endEnv != "" && beginEnv != endEnv {
 			if endEnv == "document" {
-				closeHeadings(&headings, 1, lastNonBlank, ends)
+				closeHeadings(&headings, 1, lastNonBlank, i-1, ends, scopes)
 			}
 			for j := len(envs) - 1; j >= 0; j-- {
 				if envs[j].name == endEnv {
@@ -1527,7 +1633,7 @@ func computeLaTeXFolds(snap editor.Snapshot, ends []int) {
 		}
 
 		if level := parseLaTeXSection(s); level > 0 {
-			closeHeadings(&headings, level, lastNonBlank, ends)
+			closeHeadings(&headings, level, lastNonBlank, i-1, ends, scopes)
 			headings = append(headings, headingFrame{line: i, headerEnd: i, level: level})
 			boundary[i] = true
 			lastNonBlank = i
@@ -1539,7 +1645,7 @@ func computeLaTeXFolds(snap editor.Snapshot, ends []int) {
 		}
 	}
 
-	closeHeadings(&headings, 1, lastNonBlank, ends)
+	closeHeadings(&headings, 1, lastNonBlank, n-1, ends, scopes)
 	fillIndentFolds(snap, ends, boundary, nil, false)
 }
 
@@ -1554,12 +1660,13 @@ func isSectionChild(parent, child []string) bool {
 	return len(child) > len(parent) && slices.Equal(parent, child[:len(parent)])
 }
 
-func closeSections(stack *[]sectionFrame, nextPath []string, end int, ends []int) {
+func closeSections(stack *[]sectionFrame, nextPath []string, end, stickyEnd int, ends []int, scopes *[]headingScope) {
 	s := *stack
 	for len(s) > 0 && (nextPath == nil || !isSectionChild(s[len(s)-1].path, nextPath)) {
 		top := s[len(s)-1]
 		s = s[:len(s)-1]
 		setFold(ends, top.line, end)
+		recordScope(scopes, top.line, stickyEnd, len(ends))
 	}
 	*stack = s
 }
@@ -1711,7 +1818,7 @@ func advanceTOMLMultiline(s string, quote byte) byte {
 	return quote
 }
 
-func computeTOMLFolds(snap editor.Snapshot, ends []int) {
+func computeTOMLFolds(snap editor.Snapshot, ends []int, scopes *[]headingScope) {
 	n := len(ends)
 	boundary := make([]bool, n)
 	var sections []sectionFrame
@@ -1739,7 +1846,7 @@ func computeTOMLFolds(snap editor.Snapshot, ends []int) {
 		}
 
 		if path, ok := parseTOMLHeader(s); ok {
-			closeSections(&sections, path, lastNonBlank, ends)
+			closeSections(&sections, path, lastNonBlank, i-1, ends, scopes)
 			sections = append(sections, sectionFrame{line: i, path: path})
 			boundary[i] = true
 			lastNonBlank = i
@@ -1760,7 +1867,7 @@ func computeTOMLFolds(snap editor.Snapshot, ends []int) {
 	if mlQuote != 0 && mlStart >= 0 {
 		setFold(ends, mlStart, lastNonBlank)
 	}
-	closeSections(&sections, nil, lastNonBlank, ends)
+	closeSections(&sections, nil, lastNonBlank, n-1, ends, scopes)
 	fillBracketFolds(snap, ends, boundary, true)
 	fillIndentFolds(snap, ends, boundary, nil, false)
 }
@@ -1797,7 +1904,7 @@ func parseINIHeader(s string) ([]string, bool) {
 	return splitSectionPath(inner, '.'), true
 }
 
-func computeINIFolds(snap editor.Snapshot, ends []int) {
+func computeINIFolds(snap editor.Snapshot, ends []int, scopes *[]headingScope) {
 	n := len(ends)
 	boundary := make([]bool, n)
 	var sections []sectionFrame
@@ -1807,7 +1914,7 @@ func computeINIFolds(snap editor.Snapshot, ends []int) {
 		s := snap.Line(i)
 		blank := isBlankLine(s)
 		if path, ok := parseINIHeader(s); ok {
-			closeSections(&sections, path, lastNonBlank, ends)
+			closeSections(&sections, path, lastNonBlank, i-1, ends, scopes)
 			sections = append(sections, sectionFrame{line: i, path: path})
 			boundary[i] = true
 			lastNonBlank = i
@@ -1817,7 +1924,7 @@ func computeINIFolds(snap editor.Snapshot, ends []int) {
 			lastNonBlank = i
 		}
 	}
-	closeSections(&sections, nil, lastNonBlank, ends)
+	closeSections(&sections, nil, lastNonBlank, n-1, ends, scopes)
 	fillIndentFolds(snap, ends, boundary, nil, false)
 }
 
