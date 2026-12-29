@@ -286,3 +286,94 @@ func TestSessionRestoresPanelViewTabs(t *testing.T) {
 		t.Fatalf("expected restored active gitTimeline tab, got %+v", cur)
 	}
 }
+
+func TestWindowClosePromptsForUnsavedChanges(t *testing.T) {
+	t.Run("cancel and dont save", func(t *testing.T) {
+		root, store := t.TempDir(), settings.Store{Dir: t.TempDir()}
+		write(t, root, "note.txt", "original")
+		a, tt, c := sessionApp(t, root, store, "")
+		d := openPreferenceFile(t, a, tt, "note.txt")
+		tt.Type("dirty-")
+		if !d.modified() {
+			t.Fatal("expected document to be modified")
+		}
+
+		// Requesting window close with unsaved changes must prompt instead of silently closing.
+		closed := false
+		c.Post(func() { a.requestCloseWindow(func() { closed = true }) })
+		tt.Frame()
+		until(t, tt, func() bool { return a.confirm.Peek() })
+		if closed {
+			t.Fatal("window closed without waiting for unsaved-changes confirmation")
+		}
+
+		// Cancel keeps the window open and preserves edits.
+		click(t, tt, "取消")
+		tt.Frame()
+		if closed || a.confirm.Peek() || !d.modified() {
+			t.Fatalf("cancel should keep window open with edits: closed=%v confirm=%v dirty=%v", closed, a.confirm.Peek(), d.modified())
+		}
+
+		// Choosing Don't Save closes the window without saving to disk and without keeping a discarded draft.
+		c.Post(func() { a.requestCloseWindow(func() { closed = true }) })
+		tt.Frame()
+		until(t, tt, func() bool { return a.confirm.Peek() })
+		click(t, tt, "不保存")
+		until(t, tt, func() bool { return closed })
+
+		raw, err := os.ReadFile(filepath.Join(root, "note.txt"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(raw) != "original" {
+			t.Fatalf("Don't Save modified file on disk: got %q", string(raw))
+		}
+		snap, err := readSession(store, root)
+		if err != nil || snap == nil {
+			t.Fatalf("expected clean session snapshot after Don't Save: snap=%+v err=%v", snap, err)
+		}
+		for _, f := range snap.Files {
+			if f.Draft != nil {
+				t.Fatalf("Don't Save must not persist discarded draft: %+v", f)
+			}
+		}
+	})
+
+	t.Run("save then close", func(t *testing.T) {
+		root, store := t.TempDir(), settings.Store{Dir: t.TempDir()}
+		write(t, root, "save.txt", "before")
+		a, tt, c := sessionApp(t, root, store, "")
+		openPreferenceFile(t, a, tt, "save.txt")
+		tt.Type("after-")
+
+		closed := false
+		c.Post(func() { a.requestCloseWindow(func() { closed = true }) })
+		tt.Frame()
+		until(t, tt, func() bool { return a.confirm.Peek() })
+		click(t, tt, "保存")
+		until(t, tt, func() bool { return closed })
+
+		raw, err := os.ReadFile(filepath.Join(root, "save.txt"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(raw), "after-") {
+			t.Fatalf("Save before close did not write edits to disk: %q", string(raw))
+		}
+	})
+
+	t.Run("clean window closes immediately", func(t *testing.T) {
+		root, store := t.TempDir(), settings.Store{Dir: t.TempDir()}
+		write(t, root, "clean.txt", "hello")
+		a, tt, c := sessionApp(t, root, store, "")
+		openPreferenceFile(t, a, tt, "clean.txt")
+
+		closed := false
+		c.Post(func() { a.requestCloseWindow(func() { closed = true }) })
+		tt.Frame()
+		until(t, tt, func() bool { return closed })
+		if a.confirm.Peek() {
+			t.Fatal("clean window should not show confirmation prompt")
+		}
+	})
+}

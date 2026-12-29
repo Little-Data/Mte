@@ -519,7 +519,7 @@ func (a *app) onClose(e *mygo.CloseEvent) {
 		a.manager.continuingQuit = true
 	}
 	a.win.Update(func() {
-		a.finishSession(func() {
+		a.requestCloseWindow(func() {
 			a.allowClose = true
 			if quit {
 				if a.manager != nil {

@@ -129,9 +129,15 @@ func (a *app) saveAs(d *document, enc textfile.Encoding, done func()) {
 			d.saving.Set(false)
 			if err != nil {
 				c.Toast(err.Error())
+				if a.manager != nil {
+					a.manager.onQuitCanceled()
+				}
 				return
 			}
 			if name == "" || len(a.tabs.viewsOf(d)) == 0 {
+				if a.manager != nil {
+					a.manager.onQuitCanceled()
+				}
 				return
 			}
 			if a.files.busy {

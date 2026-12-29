@@ -177,6 +177,42 @@ func (a *app) leaveSession() {
 	}
 }
 
+// requestCloseWindow always prompts when the window holds unsaved changes,
+// then persists a clean session snapshot (omitting discarded drafts) before
+// invoking closeWindow.
+func (a *app) requestCloseWindow(closeWindow func()) {
+	if a.session.working {
+		return
+	}
+	a.guard(nil, func() {
+		a.finishSessionClean(closeWindow)
+	})
+}
+
+func (a *app) finishSessionClean(closeWindow func()) {
+	s := &a.session
+	if s.working {
+		return
+	}
+	if !a.sessionEnabled() || s.blocked {
+		closeWindow()
+		return
+	}
+	snap := a.captureSession(true)
+	if snap == nil || a.files.busy {
+		ui.Current().Toast(loc.SavingBusy())
+		return
+	}
+	s.working, s.closing = true, true
+	s.busy.Set(true)
+	a.writeSession(snap, func(err error) {
+		if err != nil {
+			ui.Current().Toast(loc.SessionError(err.Error()))
+		}
+		closeWindow()
+	})
+}
+
 func (a *app) finishSession(closeWindow func()) {
 	s := &a.session
 	if s.working {

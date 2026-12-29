@@ -339,6 +339,12 @@ func hasChanges(docs []*document) bool {
 	})
 }
 
+func hasSaving(docs []*document) bool {
+	return slices.ContainsFunc(docs, func(d *document) bool {
+		return d.edit != nil && d.saving.Peek()
+	})
+}
+
 func (a *app) stopLoad() {
 	if a.cancelLoad != nil {
 		a.cancelLoad()

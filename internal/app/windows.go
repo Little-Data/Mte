@@ -526,7 +526,7 @@ func (m *windowManager) onQuitCanceled() {
 	// If no window is actively closing or showing a confirmation dialog,
 	// the quit was cancelled rather than paused for async session saving.
 	for _, w := range m.windows {
-		if w.session.closing || w.confirm.Peek() {
+		if w.session.closing || w.confirm.Peek() || hasSaving(w.tabs.Peek()) {
 			return
 		}
 	}
