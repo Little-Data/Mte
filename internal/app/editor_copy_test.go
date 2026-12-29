@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+
+	"mte/internal/loc"
 )
 
 func testCopyModifier() ui.Modifiers {
@@ -157,12 +159,24 @@ func TestDragCopyIntoExistingGroup(t *testing.T) {
 
 func TestDragCopyMarkdownPreview(t *testing.T) {
 	a, tt, original := openStatusFile(t, "guide.md", "# Guide")
-	click(t, tt, "预览")
+	click(t, tt, loc.EditorSwitchOpenWith())
+	click(t, tt, loc.EditorMarkdownPreviewName())
 	dragCopyTab(tt, dragBounds(t, tt, ui.RoleTab, original).Center(), ui.Point{X: 1040, Y: 300})
 	if a.current() == original || !a.current().rendered.Peek() {
 		t.Fatal("copying a rendered tab should initially preserve its mode")
 	}
-	click(t, tt, "编辑源码")
+	// Open the right split's breadcrumbs switcher to switch the active copy back to Text Editor.
+	var rightSwitcher ui.Rect
+	for _, n := range tt.AccessAll() {
+		if n.Name == loc.EditorSwitchOpenWith() && n.Bounds.X > rightSwitcher.X {
+			rightSwitcher = n.Bounds
+		}
+	}
+	if rightSwitcher.Empty() {
+		t.Fatalf("missing breadcrumbs switcher in split view: %q", tt.Texts())
+	}
+	tt.ClickAt(rightSwitcher.Center())
+	click(t, tt, loc.EditorTextName())
 	tt.Type("# Updated\n\n")
 	until(t, tt, func() bool { return tt.HasExactText("Updated") })
 	views := a.tabs.viewsOf(original)

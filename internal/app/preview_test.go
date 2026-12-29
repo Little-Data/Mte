@@ -45,7 +45,11 @@ func TestExplorerMarkdownPreview(t *testing.T) {
 	if !ok || heading.Bounds.W <= 900 {
 		t.Fatalf("markdown preview should fill wide panes without a 900px cap, got heading bounds %+v", heading.Bounds)
 	}
-	click(t, tt, "编辑源码")
+	switchEditorMode := func(target string) {
+		click(t, tt, loc.EditorSwitchOpenWith())
+		click(t, tt, target)
+	}
+	switchEditorMode(loc.EditorTextName())
 	if !d.edit.Focused() || !a.activeEditor().Valid() {
 		t.Fatal("source editor should have focus")
 	}
@@ -59,7 +63,7 @@ func TestExplorerMarkdownPreview(t *testing.T) {
 	tt.Type("ignored")
 	tt.Key(ui.Cmd, ui.KeyW)
 	click(t, tt, "取消")
-	click(t, tt, "编辑源码")
+	switchEditorMode(loc.EditorTextName())
 	if d.edit.Buffer.String() != before || d.edit.Cursor() != pos {
 		t.Fatal("switching modes changed the contents or cursor")
 	}
@@ -67,7 +71,7 @@ func TestExplorerMarkdownPreview(t *testing.T) {
 	if d.modified() {
 		t.Fatal("switching modes lost the undo history")
 	}
-	click(t, tt, "预览")
+	switchEditorMode(loc.EditorMarkdownPreviewName())
 	click(t, tt, "other.txt")
 	until(t, tt, func() bool { return a.current() != d })
 	click(t, tt, "guide.MD")
@@ -146,12 +150,15 @@ func TestSVGPreviewAndMarkdownImages(t *testing.T) {
 	a, tt := testApp(t, root)
 	d := openPreferenceFile(t, a, tt, "my icon.svg")
 	until(t, tt, func() bool { _, ok := tt.AccessByRole(ui.RoleImage, d.title()); return ok })
-	click(t, tt, "编辑源码")
+	click(t, tt, loc.EditorSwitchOpenWith())
+	click(t, tt, loc.EditorTextName())
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("<svg>")
-	click(t, tt, "预览")
+	click(t, tt, loc.EditorSwitchOpenWith())
+	click(t, tt, loc.EditorImagePreviewName())
 	until(t, tt, func() bool { return tt.HasText(loc.FilesInvalidImage()) })
-	click(t, tt, "编辑源码")
+	click(t, tt, loc.EditorSwitchOpenWith())
+	click(t, tt, loc.EditorTextName())
 	tt.Key(ui.Cmd, ui.KeyZ)
 	if d.edit.Buffer.String() != svg {
 		t.Fatal("lost SVG source")

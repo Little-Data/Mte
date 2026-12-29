@@ -68,15 +68,7 @@ func (textEditorPane) Mount(a *app, g *editorGroup, d *document) {
 	})
 }
 
-func (textEditorPane) RenderActions(a *app, _ *editorGroup, d *document, narrow func(float32) bool) {
-	if d == nil || d.edit == nil {
-		return
-	}
-	if target := a.editorRegistry().quickPreviewFor(d.path); target != "" {
-		iconButton(previewIcon, loc.FilesPreview(), func() { a.reopenTabWithEditor(d, target, false) }).
-			Hidden(func() bool { return narrow(144) })
-	}
-}
+func (textEditorPane) RenderActions(_ *app, _ *editorGroup, _ *document, _ func(float32) bool) {}
 
 func (textEditorPane) RenderStatus(a *app, d *document) {
 	if d == nil || d.edit == nil {
@@ -125,17 +117,7 @@ func (markdownPreviewPane) Mount(a *app, g *editorGroup, d *document) {
 	}
 }
 
-func (markdownPreviewPane) RenderActions(a *app, _ *editorGroup, d *document, narrow func(float32) bool) {
-	if d == nil || d.edit == nil {
-		return
-	}
-	compact := func() bool { return narrow(242) }
-	ui.ButtonBase().Label(loc.FilesEditSource()).Style(action, s.Height(25), s.PaddingX(7), s.Gap(5)).
-		OnClick(func() { a.reopenTabWithEditor(d, editorText, false) }).Children(func() {
-		icon(codeIcon, 16)
-		ui.Text(loc.FilesEditSource()).Style(s.FontSize(12)).Hidden(compact)
-	})
-}
+func (markdownPreviewPane) RenderActions(_ *app, _ *editorGroup, _ *document, _ func(float32) bool) {}
 
 func (markdownPreviewPane) RenderStatus(_ *app, d *document) {
 	if d == nil || d.edit == nil {
@@ -189,17 +171,7 @@ func (imagePreviewPane) Mount(a *app, g *editorGroup, d *document) {
 	}
 }
 
-func (imagePreviewPane) RenderActions(a *app, _ *editorGroup, d *document, narrow func(float32) bool) {
-	if d == nil || d.edit == nil || d.isGitPreview() {
-		return
-	}
-	compact := func() bool { return narrow(242) }
-	ui.ButtonBase().Label(loc.FilesEditSource()).Style(action, s.Height(25), s.PaddingX(7), s.Gap(5)).
-		OnClick(func() { a.reopenTabWithEditor(d, editorText, false) }).Children(func() {
-		icon(codeIcon, 16)
-		ui.Text(loc.FilesEditSource()).Style(s.FontSize(12)).Hidden(compact)
-	})
-}
+func (imagePreviewPane) RenderActions(_ *app, _ *editorGroup, _ *document, _ func(float32) bool) {}
 
 func (imagePreviewPane) RenderStatus(a *app, d *document) {
 	if d == nil {

@@ -190,16 +190,28 @@ func TestDragRenderedPreview(t *testing.T) {
 	guide := openPreferenceFile(t, a, tt, "guide.md")
 	tt.Type("# Changes\n\n")
 	pos := guide.edit.Cursor()
-	click(t, tt, "预览")
+	click(t, tt, loc.EditorSwitchOpenWith())
+	click(t, tt, loc.EditorMarkdownPreviewName())
 	tt.Drag(dragBounds(t, tt, ui.RoleTab, guide).Center(), ui.Point{X: 1040, Y: 240})
 	left := dragBounds(t, tt, ui.RoleTextField, note)
 	if !tt.HasExactText("Changes") || !tt.HasExactText("Markdown 预览") || a.current() != guide {
 		t.Fatal("dragging a rendered tab lost its preview or unsaved changes")
 	}
 	tt.ClickAt(left.Center())
-	click(t, tt, "编辑源码")
+	click(t, tt, loc.EditorMarkdownPreviewName())
+	var textItem ui.Rect
+	for _, n := range tt.AccessAll() {
+		if n.Name == loc.EditorTextName() {
+			textItem = n.Bounds
+		}
+	}
+	if textItem.Empty() {
+		t.Fatalf("missing Text Editor menu item in breadcrumbs switcher: %q", tt.Texts())
+	}
+	tt.ClickAt(textItem.Center())
 	if a.current() != guide || !guide.edit.Focused() || guide.edit.Cursor() != pos {
-		t.Fatal("the other group's preview action did not restore its source editor")
+		t.Fatalf("the other group's preview action did not restore its source editor: cur=%v(guide=%v) kind=%q focused=%v cursor=%d want=%d rect=%+v",
+			a.current() == guide, guide.title(), guide.peekKind(), guide.edit.Focused(), guide.edit.Cursor(), pos, textItem)
 	}
 	tt.DropFiles(left.Center(), next)
 	if len(a.pending) != 2 {

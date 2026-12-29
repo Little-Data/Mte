@@ -28,33 +28,117 @@ func crumbSeparator() {
 func (a *app) breadcrumbs(g *editorGroup, view documentView) {
 	ui.Show(func() bool { return a.prefs.get(breadcrumbsEnabled, workspaceScope) == "true" }, func() {
 		ui.Row().Role(ui.RoleNavigation).Label(loc.Breadcrumbs()).Style(fixedRow, s.Width(s.Fill),
-			s.Height(24), s.PaddingX(8), s.Overflow(s.ScrollX)).
-			ScrollbarStyle(ui.ScrollbarStyle{TrackWidth: 2, ThumbWidth: 2}).Children(func() {
-			d := view.doc
-			root, path := a.root.Peek(), a.relative(d.path)
-			if !filepath.IsLocal(path) {
-				root, path = filepath.Dir(d.path), filepath.Base(d.path)
-			}
-			var dirs []string
-			for dir := filepath.Dir(path); dir != "."; dir = filepath.Dir(dir) {
-				dirs = append(dirs, dir)
-			}
-			for _, dir := range slices.Backward(dirs) {
-				a.fileCrumb(g, root, dir, false)
-				crumbSeparator()
-			}
-			if filepath.IsAbs(d.path) {
-				a.fileCrumb(g, root, path, true)
-			} else {
-				ui.Row().Style(fixedRow, s.Gap(4), s.PaddingX(3)).Children(func() {
-					fileMark(path)
-					ui.Text(path).Style(single, small)
-				})
-			}
-			if !view.rendered {
-				a.symbolCrumbs(g, d)
-			}
+			s.Height(24), s.PaddingX(8), s.Gap(6)).Children(func() {
+			ui.Row().Style(fixedRow, flex, s.Width(0), s.Height(s.Fill), s.Overflow(s.ScrollX)).
+				ScrollbarStyle(ui.ScrollbarStyle{TrackWidth: 2, ThumbWidth: 2}).Children(func() {
+				d := view.doc
+				root, path := a.root.Peek(), a.relative(d.path)
+				if !filepath.IsLocal(path) {
+					root, path = filepath.Dir(d.path), filepath.Base(d.path)
+				}
+				var dirs []string
+				for dir := filepath.Dir(path); dir != "."; dir = filepath.Dir(dir) {
+					dirs = append(dirs, dir)
+				}
+				for _, dir := range slices.Backward(dirs) {
+					a.fileCrumb(g, root, dir, false)
+					crumbSeparator()
+				}
+				if filepath.IsAbs(d.path) {
+					a.fileCrumb(g, root, path, true)
+				} else {
+					ui.Row().Style(fixedRow, s.Gap(4), s.PaddingX(3)).Children(func() {
+						fileMark(path)
+						ui.Text(path).Style(single, small)
+					})
+				}
+				if !view.rendered {
+					a.symbolCrumbs(g, d)
+				}
+			})
+			a.breadcrumbOpenWithButton(g, view)
 		})
+	})
+}
+
+func (a *app) breadcrumbOpenWithButton(g *editorGroup, view documentView) {
+	d := view.doc
+	if !a.canReopenEditorWith(d) {
+		return
+	}
+	reg := a.editorRegistry()
+	currentLabel := func() string {
+		k := d.kind()
+		if k == editorBinaryNotice {
+			return loc.FilesOpenWith()
+		}
+		return reg.labelFor(k)
+	}
+	ui.ButtonBase().Label(loc.EditorSwitchOpenWith()).Tooltip(loc.EditorSwitchOpenWith()).KeepFocus().
+		Style(a.themeStyle(tpCrumbStyle), s.NoShrink(true), s.PaddingX(5), s.Gap(3)).
+		OnPressInside(func() {
+			if !ui.Untrack(g.body.FocusWithin) {
+				a.selectGroup(g)
+				g.focus()
+			}
+		}).
+		PopoverMenuButton(func(m *ui.Menu) {
+			a.selectGroup(g)
+			assoc := a.effectiveEditorAssociations()
+			defID := reg.resolve(d.path, assoc)
+			available := reg.availableFor(d.path, assoc)
+			pattern := defaultAssociationPattern(d.path)
+			_, hasCustom := assoc[pattern]
+
+			curKind := d.peekKind()
+			var activeID editorID
+			if curKind != editorBinaryNotice {
+				activeID = curKind
+			}
+			forceTextOnSelect := curKind == editorBinaryNotice
+
+			for _, spec := range available {
+				spec := spec
+				item := m.Item(spec.Label()).Checked(activeID != "" && spec.ID == activeID).OnClick(func() {
+					a.reopenTabWithEditor(d, spec.ID, forceTextOnSelect && spec.ID == editorText)
+				})
+				if spec.ID == defID && len(available) > 1 {
+					item.Trailing(loc.EditorBadgeDefault())
+				}
+			}
+			m.Separator()
+			m.Submenu(loc.EditorSetDefaultFor(pattern), func(sub *ui.Menu) {
+				a.stylePopupMenu(sub)
+				scope := userScope
+				if a.root.Peek() != "" {
+					if _, wsHas := a.prefs.editorAssociationsLayer(workspaceScope)[pattern]; wsHas {
+						scope = workspaceScope
+					}
+				}
+				for _, spec := range available {
+					spec := spec
+					sub.Item(spec.Label()).Checked(spec.ID == defID).OnClick(func() {
+						a.setEditorAssociation(scope, "", pattern, spec.ID)
+						a.reopenTabWithEditor(d, spec.ID, forceTextOnSelect && spec.ID == editorText)
+					})
+				}
+				if hasCustom {
+					sub.Separator()
+					sub.Item(loc.EditorResetDefaultFor(pattern)).OnClick(func() {
+						a.setEditorAssociation(scope, "", pattern, "")
+						nextID := a.resolveEditorForPath(d.path)
+						a.reopenTabWithEditor(d, nextID, false)
+					})
+				}
+			})
+		}, ui.PopoverMenuButtonOptions{
+			Placement: ui.Placement{Side: ui.SideBottom, Align: s.End, Offset: 2},
+			Panel:     s.Of(s.MinWidth(188), s.Padding(4), s.Radius(8), s.Shadow(manageMenuShadow(a.platform()))),
+			Item:      s.Of(s.Height(26), s.Radius(5), s.FontSize(12)),
+			Separator: popupMenuSepStyle,
+		}).Children(func() {
+		ui.Text(currentLabel).Style(single, s.FontSize(12))
+		icon(downIcon, 12).Style(s.TextColor(muted))
 	})
 }
 
