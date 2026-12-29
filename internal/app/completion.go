@@ -31,7 +31,7 @@ func (a *app) bindEditingAssist(d *document) {
 			menu.Close()
 			return
 		}
-		editor.DefaultCompletions(panel, menu)
+		renderEditorCompletions(panel, menu, !a.isSettingsDocument(d))
 	}
 	type options struct {
 		words, keywords, snippets, symbols bool
@@ -108,6 +108,9 @@ func (a *app) bindEditingAssist(d *document) {
 				if o.gitBlame && a.showBlameHover(d, req) {
 					return
 				}
+				if a.showSettingsHover(d, req) {
+					return
+				}
 				if a.showEditorImageHover(c, d, req) {
 					return
 				}
@@ -167,7 +170,8 @@ func (a *app) bindEditingAssist(d *document) {
 				}
 			}
 		}
-		if o.lspComp || o.words || o.keywords || o.snippets {
+		isSettings := a.isSettingsDocument(d)
+		if isSettings || o.lspComp || o.words || o.keywords || o.snippets {
 			var templates []snippetTemplate
 			if o.snippets {
 				templates = a.prefs.snippetsFor(o.language)
@@ -187,6 +191,10 @@ func (a *app) bindEditingAssist(d *document) {
 			st.OnCompletion = func(req editor.CompletionRequest) {
 				if !req.Explicit && req.Offset-len(req.Prefix) == replacing {
 					typed = req.Offset
+					return
+				}
+				if at, items, handled := a.settingsCompletions(d, req); handled {
+					st.ShowCompletions(at, items)
 					return
 				}
 				var local []editor.Completion
@@ -210,7 +218,9 @@ func (a *app) bindEditingAssist(d *document) {
 		lastVersion = v
 		a.lsp.notifyBufferChanged(a, d)
 		a.maybeAutoTriggerSignatureHelp(d)
+		a.maybeAutoTriggerSettingsCompletion(d)
 	})
+	a.watchSettingsDiagnostics(d)
 	a.watchSearchHighlights(d)
 
 	// VS Code-aligned LSP editor decorations: Document Highlights on caret rest,
