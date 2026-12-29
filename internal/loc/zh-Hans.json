@@ -1497,5 +1497,21 @@
   "profileRenameButton": "重命名",
   "editorDropOpenFile": "松开以打开文件",
   "editorDropOpenOrInsert": "松开以打开文件，按住 Shift 插入到当前位置",
-  "editorDropInsertLink": "松开以插入文件链接"
+  "editorDropInsertLink": "松开以插入文件链接",
+  "editorCSVName": "CSV 编辑器",
+  "csvInsertRowAbove": "上方插入行",
+  "csvInsertRowBelow": "下方插入行",
+  "csvDeleteRow": "删除行",
+  "csvDeleteRows": "删除 {count} 行",
+  "csvInsertColumnLeft": "左侧插入列",
+  "csvInsertColumnRight": "右侧插入列",
+  "csvDeleteColumn": "删除列",
+  "csvDeleteColumns": "删除 {count} 列",
+  "csvClearCells": "清空单元格",
+  "csvAutoFitColumn": "自适应列宽",
+  "csvAutoFitAllColumns": "自适应所有列宽",
+  "csvStatusSummary": "{rows} 行 × {cols} 列",
+  "csvStatusHeaderCell": "表头, 列 {col}",
+  "csvStatusCell": "行 {row}, 列 {col}",
+  "csvStatusSelection": "已选 {rows} × {cols}"
 }

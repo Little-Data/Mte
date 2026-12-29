@@ -18021,3 +18021,195 @@ func EditorDropInsertLink() string {
 func (msgs Messages) EditorDropInsertLink() string {
 	return Catalog.Format(msgs.locale, "editorDropInsertLink", nil)
 }
+
+// EditorCSVName says "CSV 编辑器"
+// in the language the app shows.
+func EditorCSVName() string {
+	return Catalog.Say("editorCSVName", nil)
+}
+
+// EditorCSVName says "CSV 编辑器"
+// in the language of msgs.
+func (msgs Messages) EditorCSVName() string {
+	return Catalog.Format(msgs.locale, "editorCSVName", nil)
+}
+
+// CsvInsertRowAbove says "上方插入行"
+// in the language the app shows.
+func CsvInsertRowAbove() string {
+	return Catalog.Say("csvInsertRowAbove", nil)
+}
+
+// CsvInsertRowAbove says "上方插入行"
+// in the language of msgs.
+func (msgs Messages) CsvInsertRowAbove() string {
+	return Catalog.Format(msgs.locale, "csvInsertRowAbove", nil)
+}
+
+// CsvInsertRowBelow says "下方插入行"
+// in the language the app shows.
+func CsvInsertRowBelow() string {
+	return Catalog.Say("csvInsertRowBelow", nil)
+}
+
+// CsvInsertRowBelow says "下方插入行"
+// in the language of msgs.
+func (msgs Messages) CsvInsertRowBelow() string {
+	return Catalog.Format(msgs.locale, "csvInsertRowBelow", nil)
+}
+
+// CsvDeleteRow says "删除行"
+// in the language the app shows.
+func CsvDeleteRow() string {
+	return Catalog.Say("csvDeleteRow", nil)
+}
+
+// CsvDeleteRow says "删除行"
+// in the language of msgs.
+func (msgs Messages) CsvDeleteRow() string {
+	return Catalog.Format(msgs.locale, "csvDeleteRow", nil)
+}
+
+// CsvDeleteRows says "删除 {count} 行"
+// in the language the app shows.
+func CsvDeleteRows(count string) string {
+	return Catalog.Say("csvDeleteRows", map[string]any{"count": count})
+}
+
+// CsvDeleteRows says "删除 {count} 行"
+// in the language of msgs.
+func (msgs Messages) CsvDeleteRows(count string) string {
+	return Catalog.Format(msgs.locale, "csvDeleteRows", map[string]any{"count": count})
+}
+
+// CsvInsertColumnLeft says "左侧插入列"
+// in the language the app shows.
+func CsvInsertColumnLeft() string {
+	return Catalog.Say("csvInsertColumnLeft", nil)
+}
+
+// CsvInsertColumnLeft says "左侧插入列"
+// in the language of msgs.
+func (msgs Messages) CsvInsertColumnLeft() string {
+	return Catalog.Format(msgs.locale, "csvInsertColumnLeft", nil)
+}
+
+// CsvInsertColumnRight says "右侧插入列"
+// in the language the app shows.
+func CsvInsertColumnRight() string {
+	return Catalog.Say("csvInsertColumnRight", nil)
+}
+
+// CsvInsertColumnRight says "右侧插入列"
+// in the language of msgs.
+func (msgs Messages) CsvInsertColumnRight() string {
+	return Catalog.Format(msgs.locale, "csvInsertColumnRight", nil)
+}
+
+// CsvDeleteColumn says "删除列"
+// in the language the app shows.
+func CsvDeleteColumn() string {
+	return Catalog.Say("csvDeleteColumn", nil)
+}
+
+// CsvDeleteColumn says "删除列"
+// in the language of msgs.
+func (msgs Messages) CsvDeleteColumn() string {
+	return Catalog.Format(msgs.locale, "csvDeleteColumn", nil)
+}
+
+// CsvDeleteColumns says "删除 {count} 列"
+// in the language the app shows.
+func CsvDeleteColumns(count string) string {
+	return Catalog.Say("csvDeleteColumns", map[string]any{"count": count})
+}
+
+// CsvDeleteColumns says "删除 {count} 列"
+// in the language of msgs.
+func (msgs Messages) CsvDeleteColumns(count string) string {
+	return Catalog.Format(msgs.locale, "csvDeleteColumns", map[string]any{"count": count})
+}
+
+// CsvClearCells says "清空单元格"
+// in the language the app shows.
+func CsvClearCells() string {
+	return Catalog.Say("csvClearCells", nil)
+}
+
+// CsvClearCells says "清空单元格"
+// in the language of msgs.
+func (msgs Messages) CsvClearCells() string {
+	return Catalog.Format(msgs.locale, "csvClearCells", nil)
+}
+
+// CsvAutoFitColumn says "自适应列宽"
+// in the language the app shows.
+func CsvAutoFitColumn() string {
+	return Catalog.Say("csvAutoFitColumn", nil)
+}
+
+// CsvAutoFitColumn says "自适应列宽"
+// in the language of msgs.
+func (msgs Messages) CsvAutoFitColumn() string {
+	return Catalog.Format(msgs.locale, "csvAutoFitColumn", nil)
+}
+
+// CsvAutoFitAllColumns says "自适应所有列宽"
+// in the language the app shows.
+func CsvAutoFitAllColumns() string {
+	return Catalog.Say("csvAutoFitAllColumns", nil)
+}
+
+// CsvAutoFitAllColumns says "自适应所有列宽"
+// in the language of msgs.
+func (msgs Messages) CsvAutoFitAllColumns() string {
+	return Catalog.Format(msgs.locale, "csvAutoFitAllColumns", nil)
+}
+
+// CsvStatusSummary says "{rows} 行 × {cols} 列"
+// in the language the app shows.
+func CsvStatusSummary(rows string, cols string) string {
+	return Catalog.Say("csvStatusSummary", map[string]any{"rows": rows, "cols": cols})
+}
+
+// CsvStatusSummary says "{rows} 行 × {cols} 列"
+// in the language of msgs.
+func (msgs Messages) CsvStatusSummary(rows string, cols string) string {
+	return Catalog.Format(msgs.locale, "csvStatusSummary", map[string]any{"rows": rows, "cols": cols})
+}
+
+// CsvStatusHeaderCell says "表头, 列 {col}"
+// in the language the app shows.
+func CsvStatusHeaderCell(col string) string {
+	return Catalog.Say("csvStatusHeaderCell", map[string]any{"col": col})
+}
+
+// CsvStatusHeaderCell says "表头, 列 {col}"
+// in the language of msgs.
+func (msgs Messages) CsvStatusHeaderCell(col string) string {
+	return Catalog.Format(msgs.locale, "csvStatusHeaderCell", map[string]any{"col": col})
+}
+
+// CsvStatusCell says "行 {row}, 列 {col}"
+// in the language the app shows.
+func CsvStatusCell(row string, col string) string {
+	return Catalog.Say("csvStatusCell", map[string]any{"row": row, "col": col})
+}
+
+// CsvStatusCell says "行 {row}, 列 {col}"
+// in the language of msgs.
+func (msgs Messages) CsvStatusCell(row string, col string) string {
+	return Catalog.Format(msgs.locale, "csvStatusCell", map[string]any{"row": row, "col": col})
+}
+
+// CsvStatusSelection says "已选 {rows} × {cols}"
+// in the language the app shows.
+func CsvStatusSelection(rows string, cols string) string {
+	return Catalog.Say("csvStatusSelection", map[string]any{"rows": rows, "cols": cols})
+}
+
+// CsvStatusSelection says "已选 {rows} × {cols}"
+// in the language of msgs.
+func (msgs Messages) CsvStatusSelection(rows string, cols string) string {
+	return Catalog.Format(msgs.locale, "csvStatusSelection", map[string]any{"rows": rows, "cols": cols})
+}

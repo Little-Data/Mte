@@ -100,6 +100,66 @@ func (textEditorPane) Clone(a *app, source *document) *document {
 
 func (textEditorPane) AllowSplit(_ *document) bool { return true }
 
+// --- CSV Table Editor Pane ---
+
+type csvEditorPane struct{}
+
+func (csvEditorPane) ID() editorID { return editorCSV }
+
+func (csvEditorPane) Mount(a *app, g *editorGroup, d *document) {
+	if d.edit == nil {
+		return
+	}
+	a.breadcrumbs(g, documentView{doc: d, kind: editorCSV, rendered: true})
+	a.csvEditorPage(g, d)
+}
+
+func (csvEditorPane) RenderActions(_ *app, _ *editorGroup, _ *document, _ func(float32) bool) {}
+
+func (csvEditorPane) RenderStatus(a *app, d *document) {
+	if d == nil || d.edit == nil {
+		return
+	}
+	fileSizeView(d)
+	ui.Text(func() string { return a.csvStatusText(d) }).Style(s.NoWrap(true))
+	ui.Box().Style(flex)
+	ui.Text(loc.Saving()).Hidden(func() bool { return !d.saving.Get() })
+	ui.Row().Style(fixedRow, s.Height(s.Fill)).Children(func() {
+		button := func(label string, run func()) ui.Element {
+			return ui.ButtonBase().Style(a.themeStyle(tpStatusAction)).
+				Label(label).Tooltip(label).KeepFocus().OnClick(run)
+		}
+		button(loc.StatusEncoding(), func() { a.encodingAction(d) }).Disabled(d.saving).Children(func() {
+			ui.Text(func() string { return string(d.encoding.Get()) }).Style(s.NoWrap(true))
+		})
+		button(loc.StatusEnding(), func() { a.pickEnding(d) }).Disabled(d.saving).Children(func() {
+			ui.Text(d.endingLabel).Style(s.NoWrap(true))
+		})
+	})
+	ui.Text(loc.EditorCSVName()).Style(s.NoWrap(true))
+}
+
+func (csvEditorPane) Focus(g *editorGroup, d *document) {
+	if d != nil && d.csv != nil && d.csv.focus() {
+		return
+	}
+	g.body.Focus()
+}
+
+func (csvEditorPane) Clone(a *app, source *document) *document {
+	view := *source
+	view.gitEdit = nil
+	view.preview = ui.NewSignal(false)
+	view.pinned = ui.NewSignal(false)
+	a.restoreTextView(&view, source)
+	if source.csv != nil {
+		view.csv = source.csv.cloneFor(&view)
+	}
+	return &view
+}
+
+func (csvEditorPane) AllowSplit(_ *document) bool { return true }
+
 // --- Markdown Preview Pane ---
 
 type markdownPreviewPane struct{}

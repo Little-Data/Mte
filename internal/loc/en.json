@@ -1497,5 +1497,21 @@
   "profileRenameButton": "Rename",
   "editorDropOpenFile": "Drop to open file",
   "editorDropOpenOrInsert": "Drop to open file · Hold Shift to insert link",
-  "editorDropInsertLink": "Drop to insert file link"
+  "editorDropInsertLink": "Drop to insert file link",
+  "editorCSVName": "CSV Editor",
+  "csvInsertRowAbove": "Insert Row Above",
+  "csvInsertRowBelow": "Insert Row Below",
+  "csvDeleteRow": "Delete Row",
+  "csvDeleteRows": "Delete {count} Rows",
+  "csvInsertColumnLeft": "Insert Column Left",
+  "csvInsertColumnRight": "Insert Column Right",
+  "csvDeleteColumn": "Delete Column",
+  "csvDeleteColumns": "Delete {count} Columns",
+  "csvClearCells": "Clear Cells",
+  "csvAutoFitColumn": "Auto-fit Column Width",
+  "csvAutoFitAllColumns": "Auto-fit All Columns",
+  "csvStatusSummary": "{rows} rows × {cols} cols",
+  "csvStatusHeaderCell": "Header, Col {col}",
+  "csvStatusCell": "Row {row}, Col {col}",
+  "csvStatusSelection": "{rows} × {cols} selected"
 }

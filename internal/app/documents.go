@@ -55,6 +55,7 @@ type document struct {
 	rendered        *ui.Signal[bool]     // Kept synced with preview modes for compatibility.
 	image           *imagePreview        // Raster images have no text buffer.
 	imageZoom       *imagePreviewZoom    // Per-view zoom and scroll state for image preview.
+	csv             *csvEditorState      // Per-view virtualized table state for CSV editor.
 	video           *videoPreview        // Native video preview player and playback state.
 	audio           *audioPreview        // Native audio preview player and playback state.
 	custom          any                  // Opaque payload owned by custom non-text editors.
@@ -467,8 +468,13 @@ func (a *app) activateWithFocus(g *editorGroup, index, line, col int, focus bool
 		d.edit.GoTo(editor.Pos{Line: line - 1, Col: max(0, col-1)})
 		a.nav.record(locationOf(g, d), true)
 	}
-	if focus && same && d.edit != nil && d.peekKind() == editorText {
-		g.editor.Focus()
+	if focus && same && d.edit != nil {
+		switch d.peekKind() {
+		case editorText:
+			g.editor.Focus()
+		case editorCSV:
+			g.focus()
+		}
 	}
 }
 
