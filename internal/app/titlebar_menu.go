@@ -273,6 +273,10 @@ func (a *app) buildPreferencesMenu(m *ui.Menu) {
 			a.openSettingsAt(displayLanguage)
 		}
 	})
+	if a.baseStore().Dir != "" {
+		m.Separator()
+		m.Submenu(loc.Profiles(), a.buildProfilesMenu)
+	}
 }
 
 func (a *app) buildRecentMenu(m *ui.Menu) {

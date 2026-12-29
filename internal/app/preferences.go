@@ -718,6 +718,10 @@ func (a *app) reloadSettingsIfMatch(savedPath string) {
 }
 
 func (a *app) reloadSettingsScope(scope int, root string) {
+	a.reloadSettingsScopeLocal(scope, root, true)
+}
+
+func (a *app) reloadSettingsScopeLocal(scope int, root string, broadcast bool) {
 	p := a.prefs
 	v, err := p.store.Load(root)
 	if err != nil {
@@ -769,7 +773,7 @@ func (a *app) reloadSettingsScope(scope int, root string) {
 			a.applyPreference(def.key)
 		}
 	}
-	if scope == userScope && a.manager != nil {
+	if broadcast && scope == userScope && a.manager != nil {
 		for _, def := range preferences {
 			if v[def.key] != prevLayer[def.key] {
 				a.manager.syncUserPreference(a, def.key, v)

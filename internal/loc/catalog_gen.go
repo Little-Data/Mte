@@ -17433,3 +17433,555 @@ func SearchCollapseAlways() string {
 func (msgs Messages) SearchCollapseAlways() string {
 	return Catalog.Format(msgs.locale, "searchCollapseAlways", nil)
 }
+
+// Profiles says "配置文件"
+// in the language the app shows.
+func Profiles() string {
+	return Catalog.Say("profiles", nil)
+}
+
+// Profiles says "配置文件"
+// in the language of msgs.
+func (msgs Messages) Profiles() string {
+	return Catalog.Format(msgs.locale, "profiles", nil)
+}
+
+// ProfileDefault says "默认"
+// in the language the app shows.
+func ProfileDefault() string {
+	return Catalog.Say("profileDefault", nil)
+}
+
+// ProfileDefault says "默认"
+// in the language of msgs.
+func (msgs Messages) ProfileDefault() string {
+	return Catalog.Format(msgs.locale, "profileDefault", nil)
+}
+
+// ProfileActiveHint says "当前"
+// in the language the app shows.
+func ProfileActiveHint() string {
+	return Catalog.Say("profileActiveHint", nil)
+}
+
+// ProfileActiveHint says "当前"
+// in the language of msgs.
+func (msgs Messages) ProfileActiveHint() string {
+	return Catalog.Format(msgs.locale, "profileActiveHint", nil)
+}
+
+// ProfileSwitch says "切换配置文件…"
+// in the language the app shows.
+func ProfileSwitch() string {
+	return Catalog.Say("profileSwitch", nil)
+}
+
+// ProfileSwitch says "切换配置文件…"
+// in the language of msgs.
+func (msgs Messages) ProfileSwitch() string {
+	return Catalog.Format(msgs.locale, "profileSwitch", nil)
+}
+
+// ProfileCreate says "新建配置文件…"
+// in the language the app shows.
+func ProfileCreate() string {
+	return Catalog.Say("profileCreate", nil)
+}
+
+// ProfileCreate says "新建配置文件…"
+// in the language of msgs.
+func (msgs Messages) ProfileCreate() string {
+	return Catalog.Format(msgs.locale, "profileCreate", nil)
+}
+
+// ProfileRename says "重命名当前配置文件…"
+// in the language the app shows.
+func ProfileRename() string {
+	return Catalog.Say("profileRename", nil)
+}
+
+// ProfileRename says "重命名当前配置文件…"
+// in the language of msgs.
+func (msgs Messages) ProfileRename() string {
+	return Catalog.Format(msgs.locale, "profileRename", nil)
+}
+
+// ProfileDelete says "删除当前配置文件…"
+// in the language the app shows.
+func ProfileDelete() string {
+	return Catalog.Say("profileDelete", nil)
+}
+
+// ProfileDelete says "删除当前配置文件…"
+// in the language of msgs.
+func (msgs Messages) ProfileDelete() string {
+	return Catalog.Format(msgs.locale, "profileDelete", nil)
+}
+
+// ProfileExport says "导出配置文件…"
+// in the language the app shows.
+func ProfileExport() string {
+	return Catalog.Say("profileExport", nil)
+}
+
+// ProfileExport says "导出配置文件…"
+// in the language of msgs.
+func (msgs Messages) ProfileExport() string {
+	return Catalog.Format(msgs.locale, "profileExport", nil)
+}
+
+// ProfileImport says "导入配置文件…"
+// in the language the app shows.
+func ProfileImport() string {
+	return Catalog.Say("profileImport", nil)
+}
+
+// ProfileImport says "导入配置文件…"
+// in the language of msgs.
+func (msgs Messages) ProfileImport() string {
+	return Catalog.Format(msgs.locale, "profileImport", nil)
+}
+
+// ProfileCreateTitle says "新建配置文件"
+// in the language the app shows.
+func ProfileCreateTitle() string {
+	return Catalog.Say("profileCreateTitle", nil)
+}
+
+// ProfileCreateTitle says "新建配置文件"
+// in the language of msgs.
+func (msgs Messages) ProfileCreateTitle() string {
+	return Catalog.Format(msgs.locale, "profileCreateTitle", nil)
+}
+
+// ProfileCreatePrompt says "输入新配置文件的名称。"
+// in the language the app shows.
+func ProfileCreatePrompt() string {
+	return Catalog.Say("profileCreatePrompt", nil)
+}
+
+// ProfileCreatePrompt says "输入新配置文件的名称。"
+// in the language of msgs.
+func (msgs Messages) ProfileCreatePrompt() string {
+	return Catalog.Format(msgs.locale, "profileCreatePrompt", nil)
+}
+
+// ProfileCreateCopy says "复制当前配置文件（{name}）"
+// in the language the app shows.
+func ProfileCreateCopy(name string) string {
+	return Catalog.Say("profileCreateCopy", map[string]any{"name": name})
+}
+
+// ProfileCreateCopy says "复制当前配置文件（{name}）"
+// in the language of msgs.
+func (msgs Messages) ProfileCreateCopy(name string) string {
+	return Catalog.Format(msgs.locale, "profileCreateCopy", map[string]any{"name": name})
+}
+
+// ProfileCreateEmpty says "创建空白配置文件"
+// in the language the app shows.
+func ProfileCreateEmpty() string {
+	return Catalog.Say("profileCreateEmpty", nil)
+}
+
+// ProfileCreateEmpty says "创建空白配置文件"
+// in the language of msgs.
+func (msgs Messages) ProfileCreateEmpty() string {
+	return Catalog.Format(msgs.locale, "profileCreateEmpty", nil)
+}
+
+// ProfileNamePlaceholder says "例如：前端开发、Go、写作"
+// in the language the app shows.
+func ProfileNamePlaceholder() string {
+	return Catalog.Say("profileNamePlaceholder", nil)
+}
+
+// ProfileNamePlaceholder says "例如：前端开发、Go、写作"
+// in the language of msgs.
+func (msgs Messages) ProfileNamePlaceholder() string {
+	return Catalog.Format(msgs.locale, "profileNamePlaceholder", nil)
+}
+
+// ProfileRenameTitle says "重命名配置文件"
+// in the language the app shows.
+func ProfileRenameTitle() string {
+	return Catalog.Say("profileRenameTitle", nil)
+}
+
+// ProfileRenameTitle says "重命名配置文件"
+// in the language of msgs.
+func (msgs Messages) ProfileRenameTitle() string {
+	return Catalog.Format(msgs.locale, "profileRenameTitle", nil)
+}
+
+// ProfileRenamePrompt says "输入新的配置文件名称。"
+// in the language the app shows.
+func ProfileRenamePrompt() string {
+	return Catalog.Say("profileRenamePrompt", nil)
+}
+
+// ProfileRenamePrompt says "输入新的配置文件名称。"
+// in the language of msgs.
+func (msgs Messages) ProfileRenamePrompt() string {
+	return Catalog.Format(msgs.locale, "profileRenamePrompt", nil)
+}
+
+// ProfileDeleteTitle says "删除配置文件“{name}”？"
+// in the language the app shows.
+func ProfileDeleteTitle(name string) string {
+	return Catalog.Say("profileDeleteTitle", map[string]any{"name": name})
+}
+
+// ProfileDeleteTitle says "删除配置文件“{name}”？"
+// in the language of msgs.
+func (msgs Messages) ProfileDeleteTitle(name string) string {
+	return Catalog.Format(msgs.locale, "profileDeleteTitle", map[string]any{"name": name})
+}
+
+// ProfileDeleteDetail says "…"
+// in the language the app shows.
+func ProfileDeleteDetail() string {
+	return Catalog.Say("profileDeleteDetail", nil)
+}
+
+// ProfileDeleteDetail says "…"
+// in the language of msgs.
+func (msgs Messages) ProfileDeleteDetail() string {
+	return Catalog.Format(msgs.locale, "profileDeleteDetail", nil)
+}
+
+// ProfileDeleteAction says "删除配置文件"
+// in the language the app shows.
+func ProfileDeleteAction() string {
+	return Catalog.Say("profileDeleteAction", nil)
+}
+
+// ProfileDeleteAction says "删除配置文件"
+// in the language of msgs.
+func (msgs Messages) ProfileDeleteAction() string {
+	return Catalog.Format(msgs.locale, "profileDeleteAction", nil)
+}
+
+// ProfileCannotModifyDefault says "默认配置文件不支持重命名或删除。"
+// in the language the app shows.
+func ProfileCannotModifyDefault() string {
+	return Catalog.Say("profileCannotModifyDefault", nil)
+}
+
+// ProfileCannotModifyDefault says "默认配置文件不支持重命名或删除。"
+// in the language of msgs.
+func (msgs Messages) ProfileCannotModifyDefault() string {
+	return Catalog.Format(msgs.locale, "profileCannotModifyDefault", nil)
+}
+
+// ProfileNameRequired says "请输入配置文件名称。"
+// in the language the app shows.
+func ProfileNameRequired() string {
+	return Catalog.Say("profileNameRequired", nil)
+}
+
+// ProfileNameRequired says "请输入配置文件名称。"
+// in the language of msgs.
+func (msgs Messages) ProfileNameRequired() string {
+	return Catalog.Format(msgs.locale, "profileNameRequired", nil)
+}
+
+// ProfileNameDuplicate says "已存在同名配置文件“{name}”。"
+// in the language the app shows.
+func ProfileNameDuplicate(name string) string {
+	return Catalog.Say("profileNameDuplicate", map[string]any{"name": name})
+}
+
+// ProfileNameDuplicate says "已存在同名配置文件“{name}”。"
+// in the language of msgs.
+func (msgs Messages) ProfileNameDuplicate(name string) string {
+	return Catalog.Format(msgs.locale, "profileNameDuplicate", map[string]any{"name": name})
+}
+
+// ProfileNotFound says "未找到该配置文件。"
+// in the language the app shows.
+func ProfileNotFound() string {
+	return Catalog.Say("profileNotFound", nil)
+}
+
+// ProfileNotFound says "未找到该配置文件。"
+// in the language of msgs.
+func (msgs Messages) ProfileNotFound() string {
+	return Catalog.Format(msgs.locale, "profileNotFound", nil)
+}
+
+// ProfileInvalidFile says "配置文件格式无效：{error}"
+// in the language the app shows.
+func ProfileInvalidFile(error string) string {
+	return Catalog.Say("profileInvalidFile", map[string]any{"error": error})
+}
+
+// ProfileInvalidFile says "配置文件格式无效：{error}"
+// in the language of msgs.
+func (msgs Messages) ProfileInvalidFile(error string) string {
+	return Catalog.Format(msgs.locale, "profileInvalidFile", map[string]any{"error": error})
+}
+
+// ProfileTooLarge says "配置文件体积超过限制。"
+// in the language the app shows.
+func ProfileTooLarge() string {
+	return Catalog.Say("profileTooLarge", nil)
+}
+
+// ProfileTooLarge says "配置文件体积超过限制。"
+// in the language of msgs.
+func (msgs Messages) ProfileTooLarge() string {
+	return Catalog.Format(msgs.locale, "profileTooLarge", nil)
+}
+
+// ProfileUnsupportedVersion says "不支持的配置文件版本（v{version}）。"
+// in the language the app shows.
+func ProfileUnsupportedVersion(version string) string {
+	return Catalog.Say("profileUnsupportedVersion", map[string]any{"version": version})
+}
+
+// ProfileUnsupportedVersion says "不支持的配置文件版本（v{version}）。"
+// in the language of msgs.
+func (msgs Messages) ProfileUnsupportedVersion(version string) string {
+	return Catalog.Format(msgs.locale, "profileUnsupportedVersion", map[string]any{"version": version})
+}
+
+// ProfileSwitched says "已切换至配置文件“{name}”"
+// in the language the app shows.
+func ProfileSwitched(name string) string {
+	return Catalog.Say("profileSwitched", map[string]any{"name": name})
+}
+
+// ProfileSwitched says "已切换至配置文件“{name}”"
+// in the language of msgs.
+func (msgs Messages) ProfileSwitched(name string) string {
+	return Catalog.Format(msgs.locale, "profileSwitched", map[string]any{"name": name})
+}
+
+// ProfileCreated says "已创建并切换至配置文件“{name}”"
+// in the language the app shows.
+func ProfileCreated(name string) string {
+	return Catalog.Say("profileCreated", map[string]any{"name": name})
+}
+
+// ProfileCreated says "已创建并切换至配置文件“{name}”"
+// in the language of msgs.
+func (msgs Messages) ProfileCreated(name string) string {
+	return Catalog.Format(msgs.locale, "profileCreated", map[string]any{"name": name})
+}
+
+// ProfileRenamed says "已将配置文件重命名为“{name}”"
+// in the language the app shows.
+func ProfileRenamed(name string) string {
+	return Catalog.Say("profileRenamed", map[string]any{"name": name})
+}
+
+// ProfileRenamed says "已将配置文件重命名为“{name}”"
+// in the language of msgs.
+func (msgs Messages) ProfileRenamed(name string) string {
+	return Catalog.Format(msgs.locale, "profileRenamed", map[string]any{"name": name})
+}
+
+// ProfileDeleted says "已删除配置文件“{name}”"
+// in the language the app shows.
+func ProfileDeleted(name string) string {
+	return Catalog.Say("profileDeleted", map[string]any{"name": name})
+}
+
+// ProfileDeleted says "已删除配置文件“{name}”"
+// in the language of msgs.
+func (msgs Messages) ProfileDeleted(name string) string {
+	return Catalog.Format(msgs.locale, "profileDeleted", map[string]any{"name": name})
+}
+
+// ProfileExportTitle says "导出配置文件"
+// in the language the app shows.
+func ProfileExportTitle() string {
+	return Catalog.Say("profileExportTitle", nil)
+}
+
+// ProfileExportTitle says "导出配置文件"
+// in the language of msgs.
+func (msgs Messages) ProfileExportTitle() string {
+	return Catalog.Format(msgs.locale, "profileExportTitle", nil)
+}
+
+// ProfileExported says "已导出配置文件“{name}”"
+// in the language the app shows.
+func ProfileExported(name string) string {
+	return Catalog.Say("profileExported", map[string]any{"name": name})
+}
+
+// ProfileExported says "已导出配置文件“{name}”"
+// in the language of msgs.
+func (msgs Messages) ProfileExported(name string) string {
+	return Catalog.Format(msgs.locale, "profileExported", map[string]any{"name": name})
+}
+
+// ProfileExportFailed says "导出配置文件失败：{error}"
+// in the language the app shows.
+func ProfileExportFailed(error string) string {
+	return Catalog.Say("profileExportFailed", map[string]any{"error": error})
+}
+
+// ProfileExportFailed says "导出配置文件失败：{error}"
+// in the language of msgs.
+func (msgs Messages) ProfileExportFailed(error string) string {
+	return Catalog.Format(msgs.locale, "profileExportFailed", map[string]any{"error": error})
+}
+
+// ProfileImportTitle says "导入配置文件"
+// in the language the app shows.
+func ProfileImportTitle() string {
+	return Catalog.Say("profileImportTitle", nil)
+}
+
+// ProfileImportTitle says "导入配置文件"
+// in the language of msgs.
+func (msgs Messages) ProfileImportTitle() string {
+	return Catalog.Format(msgs.locale, "profileImportTitle", nil)
+}
+
+// ProfileImportChooseMode says "选择“{name}”的导入方式"
+// in the language the app shows.
+func ProfileImportChooseMode(name string) string {
+	return Catalog.Say("profileImportChooseMode", map[string]any{"name": name})
+}
+
+// ProfileImportChooseMode says "选择“{name}”的导入方式"
+// in the language of msgs.
+func (msgs Messages) ProfileImportChooseMode(name string) string {
+	return Catalog.Format(msgs.locale, "profileImportChooseMode", map[string]any{"name": name})
+}
+
+// ProfileImportMerge says "合并到当前配置文件（{name}）"
+// in the language the app shows.
+func ProfileImportMerge(name string) string {
+	return Catalog.Say("profileImportMerge", map[string]any{"name": name})
+}
+
+// ProfileImportMerge says "合并到当前配置文件（{name}）"
+// in the language of msgs.
+func (msgs Messages) ProfileImportMerge(name string) string {
+	return Catalog.Format(msgs.locale, "profileImportMerge", map[string]any{"name": name})
+}
+
+// ProfileImportMergeDetail says "保留当前配置文件中未冲突的设置与快捷键"
+// in the language the app shows.
+func ProfileImportMergeDetail() string {
+	return Catalog.Say("profileImportMergeDetail", nil)
+}
+
+// ProfileImportMergeDetail says "保留当前配置文件中未冲突的设置与快捷键"
+// in the language of msgs.
+func (msgs Messages) ProfileImportMergeDetail() string {
+	return Catalog.Format(msgs.locale, "profileImportMergeDetail", nil)
+}
+
+// ProfileImportOverwrite says "覆盖当前配置文件（{name}）"
+// in the language the app shows.
+func ProfileImportOverwrite(name string) string {
+	return Catalog.Say("profileImportOverwrite", map[string]any{"name": name})
+}
+
+// ProfileImportOverwrite says "覆盖当前配置文件（{name}）"
+// in the language of msgs.
+func (msgs Messages) ProfileImportOverwrite(name string) string {
+	return Catalog.Format(msgs.locale, "profileImportOverwrite", map[string]any{"name": name})
+}
+
+// ProfileImportOverwriteDetail says "用导入文件替换当前配置文件的设置、快捷键与布局"
+// in the language the app shows.
+func ProfileImportOverwriteDetail() string {
+	return Catalog.Say("profileImportOverwriteDetail", nil)
+}
+
+// ProfileImportOverwriteDetail says "用导入文件替换当前配置文件的设置、快捷键与布局"
+// in the language of msgs.
+func (msgs Messages) ProfileImportOverwriteDetail() string {
+	return Catalog.Format(msgs.locale, "profileImportOverwriteDetail", nil)
+}
+
+// ProfileImportAsNew says "导入为新配置文件"
+// in the language the app shows.
+func ProfileImportAsNew() string {
+	return Catalog.Say("profileImportAsNew", nil)
+}
+
+// ProfileImportAsNew says "导入为新配置文件"
+// in the language of msgs.
+func (msgs Messages) ProfileImportAsNew() string {
+	return Catalog.Format(msgs.locale, "profileImportAsNew", nil)
+}
+
+// ProfileImportAsNewDetail says "创建新配置文件并应用导入内容，不影响现有配置"
+// in the language the app shows.
+func ProfileImportAsNewDetail() string {
+	return Catalog.Say("profileImportAsNewDetail", nil)
+}
+
+// ProfileImportAsNewDetail says "创建新配置文件并应用导入内容，不影响现有配置"
+// in the language of msgs.
+func (msgs Messages) ProfileImportAsNewDetail() string {
+	return Catalog.Format(msgs.locale, "profileImportAsNewDetail", nil)
+}
+
+// ProfileImported says "已导入配置到“{name}”"
+// in the language the app shows.
+func ProfileImported(name string) string {
+	return Catalog.Say("profileImported", map[string]any{"name": name})
+}
+
+// ProfileImported says "已导入配置到“{name}”"
+// in the language of msgs.
+func (msgs Messages) ProfileImported(name string) string {
+	return Catalog.Format(msgs.locale, "profileImported", map[string]any{"name": name})
+}
+
+// ProfileImportFailed says "导入配置文件失败：{error}"
+// in the language the app shows.
+func ProfileImportFailed(error string) string {
+	return Catalog.Say("profileImportFailed", map[string]any{"error": error})
+}
+
+// ProfileImportFailed says "导入配置文件失败：{error}"
+// in the language of msgs.
+func (msgs Messages) ProfileImportFailed(error string) string {
+	return Catalog.Format(msgs.locale, "profileImportFailed", map[string]any{"error": error})
+}
+
+// ProfileManageTooltip says "管理（配置文件：{name}）"
+// in the language the app shows.
+func ProfileManageTooltip(name string) string {
+	return Catalog.Say("profileManageTooltip", map[string]any{"name": name})
+}
+
+// ProfileManageTooltip says "管理（配置文件：{name}）"
+// in the language of msgs.
+func (msgs Messages) ProfileManageTooltip(name string) string {
+	return Catalog.Format(msgs.locale, "profileManageTooltip", map[string]any{"name": name})
+}
+
+// ProfileCreateButton says "创建"
+// in the language the app shows.
+func ProfileCreateButton() string {
+	return Catalog.Say("profileCreateButton", nil)
+}
+
+// ProfileCreateButton says "创建"
+// in the language of msgs.
+func (msgs Messages) ProfileCreateButton() string {
+	return Catalog.Format(msgs.locale, "profileCreateButton", nil)
+}
+
+// ProfileRenameButton says "重命名"
+// in the language the app shows.
+func ProfileRenameButton() string {
+	return Catalog.Say("profileRenameButton", nil)
+}
+
+// ProfileRenameButton says "重命名"
+// in the language of msgs.
+func (msgs Messages) ProfileRenameButton() string {
+	return Catalog.Format(msgs.locale, "profileRenameButton", nil)
+}

@@ -38,6 +38,7 @@ type app struct {
 	editorReg          *editorRegistry
 	theme              *themeState
 	prefs              *preferenceState
+	profiles           *profileState
 	history            *openHistory
 	localHistory       *ui.Signal[*historyComparison]
 	diffUI             diffControls
@@ -89,7 +90,9 @@ type app struct {
 	pending             []*document
 	pendingGuard        []*document
 	pendingInitialTasks []cliOpenTask
-	saveDialog          func(string) (string, error)
+	saveDialog            func(string) (string, error)
+	pickProfileExportPath func(string) (string, error)
+	pickProfileImportPath func() (string, error)
 	session         sessionState
 	nav             navigationHistory
 	disk            diskMonitor
@@ -128,8 +131,15 @@ func newWorkbenchWithLanguages(root string, history *openHistory, langs *languag
 		log.Printf("theme load: %v", err)
 		output.log(outputChannelApp, outputLevelWarning, "theme load: "+err.Error())
 	}
-	prefs := newPreferences(history.store, root, langs, themes)
 	root = pathutil.Spelling(root)
+	baseStore := history.store.Base()
+	activeProfileID, profileCfg, profileErr := baseStore.ResolveProfile(root)
+	if profileErr != nil {
+		log.Printf("profiles load: %v", profileErr)
+		output.log(outputChannelApp, outputLevelWarning, "profiles load: "+profileErr.Error())
+	}
+	profileStore := baseStore.ForProfile(activeProfileID)
+	prefs := newPreferences(profileStore, root, langs, themes)
 	if root != "" {
 		output.log(outputChannelApp, outputLevelInfo, "workspace: "+root)
 	}
@@ -139,14 +149,16 @@ func newWorkbenchWithLanguages(root string, history *openHistory, langs *languag
 	scm.changeSort.Set(parseChangeSort(prefs.value(scmDefaultViewSortKey, workspaceScope)))
 	diffUI := newDiffControls()
 	diffUI.collapse.Set(prefs.value(diffHideUnchanged, workspaceScope) == "true")
-	dock := newWorkbenchDock(history.store, timelineFolded, &scm)
+	dock := newWorkbenchDock(profileStore, timelineFolded, &scm)
 	terminals := newTerminalPanel()
 	if tab, ok := bottomTabForView(dock.bottomActive.Peek()); ok {
 		terminals.tab.Set(tab)
 	}
 	editorReg := newEditorRegistry()
 	a := &app{
-		keys: newKeymap(history.store), langs: langs, editorReg: editorReg, prefs: prefs, history: history, quick: newQuickOpenState(),
+		keys: newKeymap(profileStore), langs: langs, editorReg: editorReg, prefs: prefs,
+		profiles: newProfileState(baseStore, profileCfg, activeProfileID),
+		history:  history, quick: newQuickOpenState(),
 		localHistory: ui.NewSignal[*historyComparison](nil),
 		diffUI:       diffUI,
 		historyUI:    historyState{recover: ui.NewSignal[*historyRecovery](nil), restore: ui.NewSignal[*historyComparison](nil)},
@@ -348,6 +360,7 @@ func (a *app) switchWorkspace(path string) {
 	a.scm.question.Set(nil)
 	a.scm.creating.Set(false)
 	a.cancelGitAskpass()
+	a.syncWorkspaceProfile(root)
 	a.switchPreferences(path)
 	if prevRoot != "" && !pathutil.Same(prevRoot, root) {
 		a.reclaimWorkspaceMemory()
@@ -418,6 +431,7 @@ func (a *app) canRunMenu(allowQuickOpen bool) bool {
 func (a *app) workbenchReady(allowQuickOpen bool) bool {
 	return a.searchOptions.confirm.Peek() == nil && !a.sessionBusy() && !a.disk.dialogOpen() && !a.keys.open.Peek() && !a.confirm.Peek() && !a.files.confirm.Peek() && !a.scm.dialogOpen() &&
 		a.formatter.approval.Peek() == nil &&
+		!a.profileDialogOpen() &&
 		(a.trust == nil || a.trust.dialog.Peek() == nil) &&
 		a.historyUI.restore.Peek() == nil && a.historyUI.recover.Peek() == nil &&
 		a.picker.Peek() == nil && !a.prefs.open.Peek() && (allowQuickOpen || !a.quick.open.Peek())

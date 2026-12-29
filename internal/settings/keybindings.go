@@ -16,7 +16,7 @@ func (s Store) LoadKeybindings() (Keybindings, error) {
 	if s.Dir == "" {
 		return Keybindings{}, nil
 	}
-	data, err := readData(filepath.Join(s.Dir, "keybindings.json"))
+	data, err := readData(filepath.Join(s.ProfileDir(), "keybindings.json"))
 	if os.IsNotExist(err) {
 		return Keybindings{}, nil
 	}
@@ -34,5 +34,5 @@ func (s Store) SaveKeybindings(keys Keybindings) error {
 	if s.Dir == "" {
 		return os.ErrInvalid
 	}
-	return writeJSON(filepath.Join(s.Dir, "keybindings.json"), keys)
+	return writeJSON(filepath.Join(s.ProfileDir(), "keybindings.json"), keys)
 }

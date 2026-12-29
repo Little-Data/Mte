@@ -114,7 +114,10 @@ func ParseExclusions(value string) (map[string]bool, error) {
 	return rules, nil
 }
 
-type Store struct{ Dir string }
+type Store struct {
+	Dir       string
+	ProfileID string
+}
 
 const maxBytes = 64 << 10
 
@@ -138,7 +141,7 @@ func (s Store) Path(root string) string {
 		return ""
 	}
 	if root == "" {
-		return filepath.Join(s.Dir, "settings.json")
+		return filepath.Join(s.ProfileDir(), "settings.json")
 	}
 	abs, err := filepath.Abs(root)
 	if err != nil {
@@ -210,6 +213,10 @@ func (s Store) Load(root string) (Values, error) {
 	if raw == nil || !utf8.Valid(data) {
 		return nil, errors.New(loc.SettingsObject())
 	}
+	return parseSettingsValues(raw), nil
+}
+
+func parseSettingsValues(raw map[string]json.RawMessage) Values {
 	values := make(Values, len(raw))
 	for key, data := range raw {
 		if key == Snippets {
@@ -301,7 +308,7 @@ func (s Store) Load(root string) (Values, error) {
 		}
 		values[key] = *value
 	}
-	return values, nil
+	return values
 }
 
 func readData(path string) ([]byte, error) {
@@ -343,19 +350,31 @@ func (s Store) Save(root string, values Values) error {
 		}
 		values = Values{}
 	}
+	object, err := encodeSettingsObject(values)
+	if err != nil {
+		return err
+	}
+	dirMode, fileMode := os.FileMode(0o700), os.FileMode(0o600)
+	if root != "" {
+		dirMode, fileMode = 0o755, 0o644
+	}
+	return writeJSONWithMode(path, object, dirMode, fileMode)
+}
+
+func encodeSettingsObject(values Values) (map[string]any, error) {
 	object := make(map[string]any, len(values))
 	for k, v := range values {
 		switch k {
 		case FilesExclude, SearchExclude, HistoryExclude:
 			rules, err := ParseExclusions(v)
 			if err != nil {
-				return err
+				return nil, err
 			}
 			object[k] = rules
 		case EditorAssociations:
 			rules, err := ParseEditorAssociations(v)
 			if err != nil {
-				return err
+				return nil, err
 			}
 			if len(rules) > 0 {
 				object[k] = rules
@@ -365,7 +384,7 @@ func (s Store) Save(root string, values Values) error {
 		case LSPServers:
 			servers, err := ParseLSPServers(v)
 			if err != nil {
-				return err
+				return nil, err
 			}
 			if len(servers) > 0 {
 				object[k] = servers
@@ -373,7 +392,7 @@ func (s Store) Save(root string, values Values) error {
 		case FormatOnSaveExclude:
 			excludes, err := ParseFormatOnSaveExclude(v)
 			if err != nil {
-				return err
+				return nil, err
 			}
 			if len(excludes) > 0 {
 				object[k] = excludes
@@ -381,7 +400,7 @@ func (s Store) Save(root string, values Values) error {
 		case FormatCommands:
 			cmds, err := ParseFormatCommands(v)
 			if err != nil {
-				return err
+				return nil, err
 			}
 			if len(cmds) > 0 {
 				object[k] = cmds
@@ -390,11 +409,7 @@ func (s Store) Save(root string, values Values) error {
 			object[k] = v
 		}
 	}
-	dirMode, fileMode := os.FileMode(0o700), os.FileMode(0o600)
-	if root != "" {
-		dirMode, fileMode = 0o755, 0o644
-	}
-	return writeJSONWithMode(path, object, dirMode, fileMode)
+	return object, nil
 }
 
 func writeJSON(path string, value any) error {

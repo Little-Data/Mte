@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"mte/internal/loc"
+	"mte/internal/settings"
 )
 
 type paletteCommand struct {
@@ -39,6 +40,16 @@ func (a *app) availableCommands() commandList {
 	cmds.add(loc.CmdPreferences(), loc.ConfigureSnippets(), "Configure Snippets 自定义代码片段", "", a.configureSnippets)
 	cmds.add(loc.CmdPreferences(), loc.LspConfigureServers(), "Configure Language Servers LSP 语言服务器配置", "", func() { a.openSettingsAt(lspServers) })
 	cmds.add(loc.CmdPreferences(), loc.ColorTheme(), "color theme 切换主题 配色", "", a.openThemePicker)
+	if a.baseStore().Dir != "" {
+		cmds.add(loc.Profiles(), loc.ProfileSwitch(), "profiles switch 切换配置文件", "", a.openProfilePicker)
+		cmds.add(loc.Profiles(), loc.ProfileCreate(), "profiles create new 新建配置文件", "", a.openCreateProfileDialog)
+		if a.activeProfileID() != settings.DefaultProfileID {
+			cmds.add(loc.Profiles(), loc.ProfileRename(), "profiles rename 重命名配置文件", "", a.openRenameProfileDialog)
+			cmds.add(loc.Profiles(), loc.ProfileDelete(), "profiles delete remove 删除配置文件", "", a.openDeleteProfileDialog)
+		}
+		cmds.add(loc.Profiles(), loc.ProfileExport(), "profiles export settings 导出配置文件 导出设置", "", a.exportProfileUI)
+		cmds.add(loc.Profiles(), loc.ProfileImport(), "profiles import merge settings 导入配置文件 导入设置 合并", "", a.importProfileUI)
+	}
 	cmds.add(loc.CmdPreferences(), loc.CheckForUpdates(), "check for updates auto update 检查更新 自动更新", "", a.checkForUpdates)
 	if supportsCLIInstallCommand() {
 		cmds.add(loc.CmdShellCommand(), loc.CmdInstallCLI(), "shell command install mte cli path terminal 安装命令行", "", a.installCLICommandUI)

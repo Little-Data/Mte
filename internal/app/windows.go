@@ -808,8 +808,9 @@ func (m *windowManager) waitConfig() {
 }
 
 func (m *windowManager) syncUserPreference(source *app, key string, values settings.Values) {
+	sourceProfile := source.peekActiveProfileID()
 	for _, w := range m.windows {
-		if w == source {
+		if w == source || w.peekActiveProfileID() != sourceProfile {
 			continue
 		}
 		target := w
@@ -821,8 +822,9 @@ func (m *windowManager) syncUserPreference(source *app, key string, values setti
 }
 
 func (m *windowManager) syncKeymap(source *app, id string, list []hotkey, overrides settings.Keybindings) {
+	sourceProfile := source.peekActiveProfileID()
 	for _, w := range m.windows {
-		if w == source {
+		if w == source || w.peekActiveProfileID() != sourceProfile {
 			continue
 		}
 		target := w
@@ -830,6 +832,19 @@ func (m *windowManager) syncKeymap(source *app, id string, list []hotkey, overri
 		overridesCopy := maps.Clone(overrides)
 		m.runOnWindow(target, func() {
 			target.applyRemoteKeymap(id, keysCopy, overridesCopy)
+		})
+	}
+}
+
+func (m *windowManager) syncProfiles(source *app, cfg settings.ProfilesConfig, modifiedProfileID, deletedProfileID string) {
+	for _, w := range m.windows {
+		if w == source {
+			continue
+		}
+		target := w
+		snapshot := cfg.Clone()
+		m.runOnWindow(target, func() {
+			target.applyRemoteProfiles(snapshot, modifiedProfileID, deletedProfileID)
 		})
 	}
 }
