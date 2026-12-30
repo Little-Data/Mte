@@ -56,8 +56,16 @@ func (textEditorPane) Mount(a *app, g *editorGroup, d *document) {
 		g.editor = editor.View(d.edit).OnKey(a.editorChord).OnPointerMove(func(x, y float32) {
 			d.onEditorPointerMove(c, x, y)
 		}).Style(flex, s.Height(s.Fill))
-		a.bindEditorFileDrop(g.editor, g, d)
-		a.bindEditorLinkUnderlines(g.editor, d)
+		drawDrop := a.bindEditorFileDropPainter(g.editor, g, d)
+		drawLinks := a.editorLinkUnderlinesPainter(d)
+		g.editor.DrawOver(func(p *ui.Painter, r ui.Rect) {
+			if drawLinks != nil {
+				drawLinks(p, r)
+			}
+			if drawDrop != nil {
+				drawDrop(p, r)
+			}
+		})
 		a.watchEditorBlur(g.editor, d)
 		if a.tabs.active.Peek() == g {
 			g.editor.Focus()

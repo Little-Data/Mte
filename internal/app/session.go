@@ -57,7 +57,7 @@ func (a *app) sessionView() {
 		if s.busy.Get() || s.blocked {
 			return
 		}
-		for _, g := range a.tabs.layout.Get().groups() {
+		for _, g := range a.tabs.allGroups() {
 			for _, d := range g.tabs.Get() {
 				if d.diff == nil {
 					d.isPinned()

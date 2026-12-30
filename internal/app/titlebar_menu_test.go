@@ -210,3 +210,184 @@ func TestTitlebarMenuOverflowOnNarrowWindow(t *testing.T) {
 		t.Fatalf("overflow menu missing collapsed menus: %q", tt.Texts())
 	}
 }
+
+func TestTitlebarSmallWindowCollapsesMenusAndLayoutControls(t *testing.T) {
+	allMenus := []string{
+		loc.File() + "(F)",
+		loc.CmdEdit() + "(E)",
+		loc.CmdSelection() + "(S)",
+		loc.View() + "(V)",
+		loc.CmdGo() + "(G)",
+		loc.Terminal() + "(T)",
+	}
+	allLayout := []string{
+		loc.ToggleSidebar(),
+		loc.ToggleTerminal(),
+		loc.ToggleSecondarySidebar(),
+	}
+
+	t.Run("windows staged collapse down to MinWidth 740", func(t *testing.T) {
+		a, tt := testAppOnPlatform(t, t.TempDir(), "windows", 960, 500)
+		tt.SetTitleBar(ui.TitleBar{Height: 38, Right: 138, Bottom: 38})
+
+		// Medium width (960px): overflows trailing menu into "⋯", layout toggles stay expanded.
+		if _, ok := tt.Find(loc.File() + "(F)"); !ok {
+			t.Fatal("medium Windows titlebar should keep leading menus inline")
+		}
+		if _, ok := tt.Find(loc.MoreMenus()); !ok {
+			t.Fatal("medium Windows titlebar should show overflow button")
+		}
+		if _, ok := tt.Find(loc.LayoutControls()); ok {
+			t.Fatal("medium Windows titlebar should not collapse layout controls yet")
+		}
+		for _, label := range allLayout {
+			if _, ok := tt.Find(label); !ok {
+				t.Fatalf("medium Windows titlebar missing layout button %q", label)
+			}
+		}
+
+		// Compact width (900px): VS Code mode collapses all menus into "≡", layout toggles stay expanded.
+		tt.Resize(900, 500)
+		tt.Frame()
+		for _, label := range allMenus {
+			if _, ok := tt.Find(label); ok {
+				t.Fatalf("compact 900px Windows titlebar should collapse %q into hamburger menu", label)
+			}
+		}
+		if _, ok := tt.Find(loc.MoreMenus()); !ok {
+			t.Fatal("compact 900px Windows titlebar missing hamburger menu button")
+		}
+		if _, ok := tt.Find(loc.LayoutControls()); ok {
+			t.Fatal("compact 900px Windows titlebar should keep layout toggles expanded")
+		}
+
+		// Small width (MinWidth 740px): both menus ("≡") and layout toggles collapse cleanly.
+		tt.Resize(740, 430)
+		tt.Frame()
+		for _, label := range allMenus {
+			if _, ok := tt.Find(label); ok {
+				t.Fatalf("740px Windows titlebar should collapse %q into menu button", label)
+			}
+		}
+		moreRect, ok := tt.Find(loc.MoreMenus())
+		if !ok {
+			t.Fatal("missing collapsed hamburger menu button at 740px")
+		}
+		for _, label := range allLayout {
+			if _, ok := tt.Find(label); ok {
+				t.Fatalf("740px Windows titlebar should collapse layout button %q", label)
+			}
+		}
+		layoutRect, ok := tt.Find(loc.LayoutControls())
+		if !ok {
+			t.Fatal("missing collapsed layout controls button at 740px")
+		}
+		searchRect, ok := tt.Find(loc.QuickOpen())
+		if !ok {
+			t.Fatal("missing quick open button at 740px")
+		}
+		if moreRect.X+moreRect.W > searchRect.X {
+			t.Fatalf("menu button (%v) overlaps search pill (%v)", moreRect, searchRect)
+		}
+		if searchRect.X+searchRect.W > layoutRect.X {
+			t.Fatalf("search pill (%v) overlaps layout controls (%v)", searchRect, layoutRect)
+		}
+		if layoutRect.X+layoutRect.W > 740-138 {
+			t.Fatalf("layout controls (%v) overlap window controls", layoutRect)
+		}
+
+		// Clicking the collapsed hamburger menu exposes all top-level menus.
+		click(t, tt, loc.MoreMenus())
+		for _, want := range allMenus {
+			if !tt.HasExactText(want) {
+				t.Fatalf("collapsed menu missing %q: %q", want, tt.Texts())
+			}
+		}
+		tt.Key(0, ui.KeyEscape)
+
+		// Clicking the collapsed layout controls button toggles panels from its menu.
+		click(t, tt, loc.LayoutControls())
+		for _, want := range append(append([]string(nil), allLayout...), loc.ResetViewLocations()) {
+			if !tt.HasExactText(want) {
+				t.Fatalf("layout controls popover missing %q: %q", want, tt.Texts())
+			}
+		}
+		if a.hidden.Peek() {
+			t.Fatal("expected sidebar initially visible")
+		}
+		click(t, tt, loc.ToggleSidebar())
+		if !a.hidden.Peek() {
+			t.Fatal("layout controls menu did not toggle sidebar")
+		}
+
+		// Resizing back to wide restores all inline menus and expanded layout toggles.
+		tt.Resize(1180, 760)
+		tt.Frame()
+		for _, label := range allMenus {
+			if _, ok := tt.Find(label); !ok {
+				t.Fatalf("wide Windows titlebar did not restore %q", label)
+			}
+		}
+		for _, label := range allLayout {
+			if _, ok := tt.Find(label); !ok {
+				t.Fatalf("wide Windows titlebar did not restore %q", label)
+			}
+		}
+		if _, ok := tt.Find(loc.LayoutControls()); ok {
+			t.Fatal("wide Windows titlebar should hide collapsed layout controls button")
+		}
+	})
+
+	t.Run("darwin collapses layout controls at MinWidth 740", func(t *testing.T) {
+		a, tt := testAppOnPlatform(t, t.TempDir(), "darwin", 1050, 680)
+		tt.SetTitleBar(ui.TitleBar{Height: 38, Left: 78, Bottom: 30})
+
+		for _, label := range allLayout {
+			if _, ok := tt.Find(label); !ok {
+				t.Fatalf("1050px macOS titlebar missing layout button %q", label)
+			}
+		}
+		if _, ok := tt.Find(loc.LayoutControls()); ok {
+			t.Fatal("1050px macOS titlebar should not collapse layout controls")
+		}
+
+		tt.Resize(740, 430)
+		tt.Frame()
+		for _, label := range allLayout {
+			if _, ok := tt.Find(label); ok {
+				t.Fatalf("740px macOS titlebar should collapse layout button %q", label)
+			}
+		}
+		layoutRect, ok := tt.Find(loc.LayoutControls())
+		if !ok {
+			t.Fatal("missing collapsed layout controls button on 740px macOS window")
+		}
+		searchRect, ok := tt.Find(loc.QuickOpen())
+		if !ok {
+			t.Fatal("missing quick open button")
+		}
+		if searchRect.X+searchRect.W > layoutRect.X {
+			t.Fatalf("search pill (%v) overlaps layout controls (%v)", searchRect, layoutRect)
+		}
+		if layoutRect.W <= 0 || layoutRect.H <= 0 || layoutRect.X+layoutRect.W > 740 {
+			t.Fatalf("layout controls out of bounds at 740px: layout=%v search=%v", layoutRect, searchRect)
+		}
+		click(t, tt, loc.LayoutControls())
+		click(t, tt, loc.ToggleSecondarySidebar())
+		if !a.dock.rightVisible.Peek() {
+			t.Fatal("layout controls menu did not toggle secondary sidebar")
+		}
+
+		// Resizing back restores the three direct layout toggles.
+		tt.Resize(1050, 680)
+		tt.Frame()
+		for _, label := range allLayout {
+			if _, ok := tt.Find(label); !ok {
+				t.Fatalf("wide macOS titlebar did not restore %q", label)
+			}
+		}
+		if _, ok := tt.Find(loc.LayoutControls()); ok {
+			t.Fatal("wide macOS titlebar should hide collapsed layout controls button")
+		}
+	})
+}

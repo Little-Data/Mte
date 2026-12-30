@@ -45,6 +45,8 @@ func fileAndNavigationKeys() []keySpec {
 	add(loc.CmdNavigation(), "workbench.goForward", loc.GoForward(), "go forward", forward)
 	add(loc.CmdNavigation(), "workbench.lastEdit", loc.GoLastEdit(), "go to last edit location", chord(ui.Cmd, ui.KeyQ))
 	add(loc.View(), "workbench.pin", loc.PinTab(), "pin editor unpin tab 取消固定", chord(ui.Shift, ui.KeyEnter))
+	add(loc.View(), "workbench.moveTabToNewWindow", loc.MoveIntoNewWindow(), "move editor into new window detach tab 移至新窗口 拖出窗口", hotkey{})
+	add(loc.View(), "workbench.moveTabToMainWindow", loc.MoveToMainWindow(), "move editor to main window merge window 移回主窗口 合并回主窗口", hotkey{})
 	add(loc.View(), "workbench.closeOthers", loc.CloseOthers(), "close other editors", others)
 	add(loc.View(), "workbench.closeRight", loc.CloseRight(), "close editors to the right", hotkey{})
 	add(loc.View(), "workbench.closeSaved", loc.CloseSaved(), "close saved editors 关闭已保存", hotkey{})
@@ -94,6 +96,16 @@ func (a *app) fileAndNavigationAction(id string, d *document) func() {
 	case "workbench.pin":
 		if d != nil {
 			return func() { a.togglePin(d) }
+		}
+	case "workbench.moveTabToNewWindow":
+		if d != nil && a.canMoveTabToNewWindow(d) {
+			return func() { a.moveTabToNewWindow(d) }
+		}
+	case "workbench.moveTabToMainWindow":
+		if d != nil {
+			if g, _ := a.tabs.locate(d); a.tabs.windowOf(g) != nil {
+				return func() { a.moveTabToMainWindow(d) }
+			}
 		}
 	case "workbench.closeOthers":
 		if d != nil && a.canCloseOthers(d) {

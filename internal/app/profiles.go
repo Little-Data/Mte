@@ -422,7 +422,15 @@ func (a *app) exportProfileUI() {
 	defaultPath := defaultProfileExportPath(activeName)
 	c := ui.Current()
 	choose := a.pickProfileExportPath
-	parent := a.win
+	parent := a.dialogParentFor(nil)
+	exportTitle := loc.ProfileExportTitle()
+	var exportFilters []mygo.FileFilter
+	if a.platform() != "darwin" {
+		exportFilters = []mygo.FileFilter{
+			{Name: "MTE Profile / JSON (*.json)", Extensions: []string{"json"}},
+			{Name: formatSaveFilterName(loc.AllFiles(), []string{"*"}), Extensions: []string{"*"}},
+		}
+	}
 	go func() {
 		var path string
 		var dlgErr error
@@ -431,8 +439,9 @@ func (a *app) exportProfileUI() {
 		} else {
 			path, dlgErr = mygo.Dialog.Save(mygo.SaveDialogOptions{
 				Parent:            parent,
-				Title:             loc.ProfileExportTitle(),
+				Title:             exportTitle,
 				DefaultPath:       defaultPath,
+				Filters:           exportFilters,
 				CreateDirectories: true,
 			})
 		}

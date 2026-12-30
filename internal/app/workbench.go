@@ -41,7 +41,7 @@ func (a *app) view() {
 	ui.Watch(func() string {
 		var b strings.Builder
 		b.WriteString(a.root.Get())
-		for _, g := range a.tabs.layout.Get().groups() {
+		for _, g := range a.tabs.allGroups() {
 			for _, d := range g.tabs.Get() {
 				if d.diff != nil || d.edit == nil || d.forcedBinary || d.isUntitled() {
 					continue
@@ -143,36 +143,32 @@ func (a *app) titlebar() {
 			b := bar.Get()
 			return s.Of(s.Height(max(38, b.Height)), s.Padding(0, b.Right+10, 0, b.Left+10))
 		}))
-	var visibleMenus *ui.Memo[int]
-	var searchWidth *ui.Memo[float32]
+	size := row.Size()
+	menuCount := 0
 	if showMenu {
-		size := row.Size()
-		menuCount := len(a.titleMenus())
-		avail := func() float32 {
-			w := size.Get().Width
-			if w <= 0 {
-				return 0
-			}
-			b := bar.Get()
-			return max(0, w-b.Left-b.Right-20)
-		}
-		visibleMenus = ui.NewMemo(func() int {
-			n, _ := titleMenuLayout(avail(), menuCount)
-			return n
-		})
-		searchWidth = ui.NewMemo(func() float32 {
-			_, w := titleMenuLayout(avail(), menuCount)
-			return w
-		})
+		menuCount = len(a.titleMenus())
 	}
+	layout := ui.NewMemo(func() titlebarSpec {
+		w := size.Get().Width
+		avail := float32(0)
+		if w > 0 {
+			b := bar.Get()
+			avail = max(0, w-b.Left-b.Right-20)
+		}
+		return computeTitlebarLayout(avail, showMenu, menuCount)
+	})
+	var visibleMenus *ui.Memo[int]
+	if showMenu {
+		visibleMenus = ui.NewMemo(func() int { return layout.Get().visibleMenus })
+	}
+	collapseLayout := ui.NewMemo(func() bool { return layout.Get().collapseLayout })
 	row.Children(func() {
 		leftStyle := s.Of(flex, s.Width(0), s.Align(s.Center), s.Gap(2), s.PaddingRight(8))
 		rightStyle := s.Of(flex, s.Width(0), s.Align(s.Center), s.Justify(s.End), s.Gap(2), s.PaddingLeft(8))
-		searchStyle := s.Width(410)
+		searchStyle := s.Dynamic(func() s.Attr { return s.Width(s.Length(layout.Get().searchWidth)) })
 		if showMenu {
 			leftStyle = s.Of(s.Grow(1), s.NoShrink(true), s.Align(s.Center), s.Gap(2), s.PaddingRight(8))
 			rightStyle = s.Of(s.Grow(1), s.NoShrink(true), s.Align(s.Center), s.Justify(s.End), s.Gap(2), s.PaddingLeft(8))
-			searchStyle = s.Dynamic(func() s.Attr { return s.Width(s.Length(searchWidth.Get())) })
 		}
 		ui.Row().Style(leftStyle).Children(func() {
 			if showMenu {
@@ -195,14 +191,21 @@ func (a *app) titlebar() {
 			}).Style(single, s.FontSize(12))
 		})
 		ui.Row().Style(rightStyle).Children(func() {
-			a.layoutButtons()
+			a.layoutButtons(collapseLayout)
 		})
 	})
 }
 
-func (a *app) layoutButtons() {
+func (a *app) layoutButtons(collapsed *ui.Memo[bool]) {
+	layoutOpen := ui.NewSignal(false)
+	ui.Watch(collapsed.Get, func(isCollapsed, _ bool) {
+		if !isCollapsed && layoutOpen.Peek() {
+			layoutOpen.Set(false)
+		}
+	})
 	toggle := func(label, keyID string, on func() bool, onIcon, offIcon uiIcon, run func(), dropZone func() dockZone) {
 		btn := ui.ButtonBase().Style(tool).KeepFocus().Label(label).Tooltip(a.keys.hint(label, keyID)).
+			Hidden(collapsed.Get).
 			OnClick(run).Children(func() {
 			ui.Icon(func() *ui.SVG {
 				if on() {
@@ -221,6 +224,32 @@ func (a *app) layoutButtons() {
 		layoutPanelOnIcon, layoutPanelOffIcon, a.toggleTerminalPanel, func() dockZone { return dockBottom })
 	toggle(loc.ToggleSecondarySidebar(), "workbench.secondarySidebar", a.dock.rightVisible.Get,
 		layoutRightOnIcon, layoutRightOffIcon, a.toggleSecondarySidebar, func() dockZone { return dockRight })
+
+	ui.ButtonBase().Label(loc.LayoutControls()).Tooltip(loc.LayoutControls()).KeepFocus().
+		Hidden(func() bool { return !collapsed.Get() }).
+		Style(tool, s.TextColor(ink), a.whenTheme(layoutOpen.Get, tpTitleMenuOpen)).
+		PopoverMenuButton(func(m *ui.Menu) {
+			addItem := func(label, keyID string, checked bool, run func()) {
+				it := m.Item(label).Checked(checked)
+				if hint := a.keys.text(keyID); hint != "" {
+					it.Trailing(hint)
+				}
+				it.OnClick(run)
+			}
+			addItem(loc.ToggleSidebar(), "workbench.sidebar", !a.hidden.Get(), a.toggleSidebar)
+			addItem(loc.ToggleTerminal(), "workbench.terminal", a.terminals.visible.Get(), a.toggleTerminalPanel)
+			addItem(loc.ToggleSecondarySidebar(), "workbench.secondarySidebar", a.dock.rightVisible.Get(), a.toggleSecondarySidebar)
+			m.Separator()
+			m.Item(loc.ResetViewLocations()).OnClick(a.resetAllViewLocations)
+		}, ui.PopoverMenuButtonOptions{
+			Placement: ui.Placement{Side: ui.SideBottom, Align: s.End, Offset: 2, SwallowOutside: true},
+			Open:      layoutOpen,
+			Panel:     titleMenuPanelStyle,
+			Item:      titleMenuItemStyle,
+			Separator: titleMenuSepStyle,
+		}).Children(func() {
+		icon(layoutCustomizeIcon, 16)
+	})
 }
 
 const activityBarWidth = 48
@@ -330,7 +359,7 @@ func (a *app) activityBar() {
 
 func (a *app) editors() {
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinWidth(0), s.Background(canvas)).Children(func() {
-		ui.Show(func() bool { return len(a.tabs.Get()) > 0 || a.searchOptions.preview.Get() != nil }, func() {
+		ui.Show(func() bool { return a.tabs.hasMainTabs() || a.searchOptions.preview.Get() != nil }, func() {
 			ui.DynamicOn(a.tabs.layout.Get, a.editorLayout)
 		}, a.welcome)
 	})
@@ -363,7 +392,9 @@ func (a *app) editorPane(g *editorGroup) {
 		}
 	})
 	pane.Children(func() {
-		a.tabbar(g)
+		ui.Show(func() bool { return !a.isCompactGroup(g) }, func() {
+			a.tabbar(g)
+		})
 		// Keep the source mounted to preserve unsaved edits, scroll and selection.
 		preview := func() comparisonEditor { return a.previewFor(g) }
 		ui.DynamicOn(preview, func(p comparisonEditor) {
@@ -424,7 +455,16 @@ func (a *app) tabbar(g *editorGroup) {
 			a.selectGroup(g)
 		})
 		tabs.List.Style(s.Grow(1), s.Width(0), s.NoShrink(false), s.Height(s.Fill), s.Overflow(s.ScrollX), s.Align(s.Stretch)).
-			ScrollbarStyle(ui.ScrollbarStyle{TrackWidth: 3, ThumbWidth: 3}).Children(func() {
+			ScrollbarStyle(ui.ScrollbarStyle{TrackWidth: 3, ThumbWidth: 3}).
+			OnPointer(func(ev ui.PointerEvent) {
+				if ev.Kind == ui.PointerPress && ev.Button == 0 {
+					a.selectGroup(g)
+					if ev.Clicks == 2 {
+						a.dismissComparison()
+						a.newUntitled()
+					}
+				}
+			}).Children(func() {
 			ui.For(g.tabs, func(d *document) *document { return d }, func(d *document) {
 				if d.pinned == nil {
 					d.pinned = ui.NewSignal(false)
@@ -437,7 +477,7 @@ func (a *app) tabbar(g *editorGroup) {
 				if d.panelView != "" {
 					a.attachViewDrag(tab, d.panelView)
 				} else {
-					tab.Drag(d)
+					a.attachTabDrag(tab, d)
 				}
 				elements[d] = tab
 				ui.OnCleanup(func() { delete(elements, d) })
@@ -685,7 +725,7 @@ func (a *app) statusbar() {
 			if a.searchOptions.preview.Get() != nil || a.localHistory.Get() != nil {
 				return statusView{preview: true}
 			}
-			return statusView{documentView: a.currentView()}
+			return statusView{documentView: a.tabs.mainCurrentView()}
 		}, func(view statusView) {
 			if view.preview {
 				diffEditorPane{}.RenderStatus(a, nil)

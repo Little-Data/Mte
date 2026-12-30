@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
 	"mte/internal/loc"
@@ -281,4 +282,80 @@ func TestSaveEndsUndoGroupAndGoToLineDisablesIME(t *testing.T) {
 		t.Fatalf("Quick Open file search input: active=%v noIME=%v, want true/false", active, noIME)
 	}
 	_ = a
+}
+
+func TestSaveDialogFiltersPreserveFileTypes(t *testing.T) {
+	root := t.TempDir()
+	a := newApp(root)
+
+	hasAllFiles := func(filters []mygo.FileFilter) bool {
+		for _, f := range filters {
+			if len(f.Extensions) == 1 && f.Extensions[0] == "*" {
+				return true
+			}
+		}
+		return false
+	}
+
+	openDiskDoc := func(rel, content string) (*document, string) {
+		t.Helper()
+		write(t, root, rel, content)
+		full := filepath.Join(root, rel)
+		text, file, err := textfile.Open(full)
+		if err != nil {
+			t.Fatal(err)
+		}
+		d := a.textDocument(full, text, file)
+		a.initTextDocument(d, nil)
+		return d, full
+	}
+
+	// 1. CSS file puts CSS (*.css) first with css as the default extension and includes All Files.
+	cssDoc, cssPath := openDiskDoc("styles.css", "body {}\n")
+	cssFilters := a.saveDialogFilters(cssDoc, cssPath)
+	if len(cssFilters) < 3 {
+		t.Fatalf("expected rich save filters for styles.css, got %d", len(cssFilters))
+	}
+	if !strings.Contains(cssFilters[0].Name, "CSS") || len(cssFilters[0].Extensions) == 0 || cssFilters[0].Extensions[0] != "css" {
+		t.Fatalf("unexpected primary filter for styles.css: %+v", cssFilters[0])
+	}
+	if !hasAllFiles(cssFilters) {
+		t.Fatal("save filters for styles.css missing All Files (*.*)")
+	}
+
+	// 2. Markdown file keeps .md first in the primary filter extensions.
+	mdDoc, mdPath := openDiskDoc("index.md", "# Hi\n")
+	mdFilters := a.saveDialogFilters(mdDoc, mdPath)
+	if len(mdFilters) == 0 || !strings.Contains(mdFilters[0].Name, "Markdown") || mdFilters[0].Extensions[0] != "md" {
+		t.Fatalf("unexpected primary filter for index.md: %+v", mdFilters[0])
+	}
+
+	// 3. Untitled plain-text document defaults to Plain Text (*.txt) + All Files.
+	untitled := a.untitledDocument("Untitled-1", "hello", textfile.UTF8)
+	a.initTextDocument(untitled, nil)
+	untitledFilters := a.saveDialogFilters(untitled, filepath.Join(root, untitled.path))
+	if len(untitledFilters) < 2 || untitledFilters[0].Extensions[0] != "txt" || !hasAllFiles(untitledFilters) {
+		t.Fatalf("unexpected filters for untitled plain text: %+v", untitledFilters[:min(2, len(untitledFilters))])
+	}
+
+	// 4. Untitled document with language manually set to Go defaults to Go (*.go).
+	untitled.language.Set(a.languageNamed("Go"))
+	goUntitledFilters := a.saveDialogFilters(untitled, filepath.Join(root, untitled.path))
+	if len(goUntitledFilters) < 2 || goUntitledFilters[0].Extensions[0] != "go" {
+		t.Fatalf("unexpected filters for untitled Go document: %+v", goUntitledFilters[:min(2, len(goUntitledFilters))])
+	}
+
+	// 5. Unknown extension synthesizes its own primary filter instead of leaving Save As type empty.
+	customDoc, customPath := openDiskDoc("data.customext", "raw")
+	customFilters := a.saveDialogFilters(customDoc, customPath)
+	if len(customFilters) < 2 || customFilters[0].Extensions[0] != "customext" || !hasAllFiles(customFilters) {
+		t.Fatalf("unexpected filters for unknown extension: %+v", customFilters[:min(2, len(customFilters))])
+	}
+
+	// 6. Named extensionless file (e.g. Makefile) puts All Files first so Windows does not force an extension.
+	makeDoc, makePath := openDiskDoc("Makefile", "all:\n\t@true\n")
+	makeFilters := a.saveDialogFilters(makeDoc, makePath)
+	if len(makeFilters) < 2 || len(makeFilters[0].Extensions) != 1 || makeFilters[0].Extensions[0] != "*" {
+		t.Fatalf("expected All Files first for extensionless Makefile, got %+v", makeFilters[0])
+	}
 }

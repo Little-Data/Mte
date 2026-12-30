@@ -2,10 +2,12 @@ package app
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -111,9 +113,19 @@ func (a *app) saveAs(d *document, enc textfile.Encoding, done func()) {
 	}
 	choose := a.saveDialog
 	if choose == nil {
-		parent, title := a.win, loc.SaveAs()
+		parent, title := a.dialogParentFor(d), loc.SaveAs()
+		var filters []mygo.FileFilter
+		if a.platform() != "darwin" {
+			filters = a.saveDialogFilters(d, path)
+		}
 		choose = func(name string) (string, error) {
-			return mygo.Dialog.Save(mygo.SaveDialogOptions{Parent: parent, Title: title, DefaultPath: name, CreateDirectories: true})
+			return mygo.Dialog.Save(mygo.SaveDialogOptions{
+				Parent:            parent,
+				Title:             title,
+				DefaultPath:       name,
+				Filters:           filters,
+				CreateDirectories: true,
+			})
 		}
 	}
 	d.saving.Set(true)
@@ -255,7 +267,7 @@ func (a *app) writeVersion(d *document, enc textfile.Encoding, target string, do
 // the same editor and undo history in every view, just as for a rename.
 func (a *app) adoptSavePath(d *document, target string, file *textfile.File) {
 	d.file = file
-	for _, g := range a.tabs.layout.Peek().groups() {
+	for _, g := range a.tabs.peekAllGroups() {
 		if view := g.viewOf(d); view != nil {
 			tabs := slices.Clone(g.tabs.Peek())
 			view.preview.Set(false)
@@ -269,6 +281,162 @@ func (a *app) adoptSavePath(d *document, target string, file *textfile.File) {
 	if a.isStandaloneFile(target) {
 		a.history.remember(target, false)
 	}
+}
+
+func (a *app) dialogParentFor(d *document) *mygo.Window {
+	if d != nil {
+		if g, _ := a.tabs.locate(d); g != nil {
+			if w := a.tabs.windowOf(g); w != nil && !w.closed && w.win != nil && !w.win.IsDestroyed() {
+				return w.win
+			}
+		}
+	}
+	if w := a.focusedAux; w != nil && !w.closed && w.win != nil && !w.win.IsDestroyed() {
+		return w.win
+	}
+	return a.win
+}
+
+func normalizeDialogExt(ext string) string {
+	ext = strings.TrimSpace(ext)
+	ext = strings.TrimPrefix(ext, "*.")
+	ext = strings.TrimPrefix(ext, ".")
+	ext = strings.ToLower(ext)
+	if ext == "" || strings.ContainsAny(ext, " \t\r\n;/?*\\") {
+		return ""
+	}
+	return ext
+}
+
+func normalizeDialogExtensions(exts []string, preferred string) []string {
+	out := make([]string, 0, len(exts)+1)
+	if p := normalizeDialogExt(preferred); p != "" {
+		out = append(out, p)
+	}
+	for _, raw := range exts {
+		if ext := normalizeDialogExt(raw); ext != "" && !slices.Contains(out, ext) {
+			out = append(out, ext)
+		}
+	}
+	return out
+}
+
+func formatSaveFilterName(label string, exts []string) string {
+	if len(exts) == 0 {
+		return label
+	}
+	if slices.Contains(exts, "*") {
+		return fmt.Sprintf("%s (*.*)", label)
+	}
+	const maxShown = 3
+	shown := min(len(exts), maxShown)
+	parts := make([]string, shown)
+	for i := range shown {
+		parts[i] = "*." + exts[i]
+	}
+	spec := strings.Join(parts, "; ")
+	if len(exts) > maxShown {
+		spec += "; …"
+	}
+	return fmt.Sprintf("%s (%s)", label, spec)
+}
+
+func (a *app) saveDialogFilters(d *document, defaultPath string) []mygo.FileFilter {
+	untitled := d != nil && d.isUntitled()
+	curExt := ""
+	if !untitled {
+		curExt = normalizeDialogExt(filepath.Ext(defaultPath))
+	}
+	var lang *editor.Language
+	if d != nil && d.language != nil {
+		lang = d.language.Peek()
+	}
+	if lang == nil && curExt != "" {
+		lang = a.registry().For(defaultPath)
+	}
+
+	allFiles := mygo.FileFilter{
+		Name:       formatSaveFilterName(loc.AllFiles(), []string{"*"}),
+		Extensions: []string{"*"},
+	}
+	plainText := mygo.FileFilter{
+		Name:       formatSaveFilterName(loc.PlainText(), []string{"txt"}),
+		Extensions: []string{"txt"},
+	}
+
+	var filters []mygo.FileFilter
+	addedLang := ""
+	hasPlainText := false
+	hasAllFiles := false
+	addLang := func(l *editor.Language, preferred string) bool {
+		if l == nil || l.Name == "" {
+			return false
+		}
+		exts := normalizeDialogExtensions(l.Extensions, preferred)
+		if len(exts) == 0 {
+			return false
+		}
+		filters = append(filters, mygo.FileFilter{
+			Name:       formatSaveFilterName(l.Name, exts),
+			Extensions: exts,
+		})
+		if addedLang == "" {
+			addedLang = strings.ToLower(l.Name)
+		}
+		if len(exts) == 1 && exts[0] == "txt" {
+			hasPlainText = true
+		}
+		return true
+	}
+
+	switch {
+	case curExt == "" && !untitled:
+		// Named extensionless files (e.g. Makefile, Dockerfile, LICENSE) keep
+		// All Files first so Windows does not force-append an extension.
+		filters = append(filters, allFiles)
+		hasAllFiles = true
+		addLang(lang, "")
+	case lang != nil:
+		if !addLang(lang, curExt) {
+			filters = append(filters, allFiles)
+			hasAllFiles = true
+		}
+	case curExt == "txt":
+		filters = append(filters, plainText)
+		hasPlainText = true
+	case curExt != "":
+		filters = append(filters, mygo.FileFilter{
+			Name:       formatSaveFilterName(strings.ToUpper(curExt), []string{curExt}),
+			Extensions: []string{curExt},
+		})
+	default:
+		filters = append(filters, plainText)
+		hasPlainText = true
+	}
+
+	if !hasAllFiles {
+		filters = append(filters, allFiles)
+	}
+	if !hasPlainText {
+		filters = append(filters, plainText)
+	}
+	for _, l := range a.registry().All() {
+		if l == nil || l.Name == "" || strings.ToLower(l.Name) == addedLang {
+			continue
+		}
+		exts := normalizeDialogExtensions(l.Extensions, "")
+		if len(exts) == 0 {
+			continue
+		}
+		if len(exts) == 1 && exts[0] == "txt" {
+			continue
+		}
+		filters = append(filters, mygo.FileFilter{
+			Name:       formatSaveFilterName(l.Name, exts),
+			Extensions: exts,
+		})
+	}
+	return filters
 }
 
 // The editor instance stays attached to the same view across Save As.

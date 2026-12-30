@@ -25,8 +25,13 @@ type statusPicker struct {
 	onCancel  func()
 }
 
+func (a *app) showPicker(p *statusPicker) {
+	a.setModalHost(a.focusedAux)
+	a.picker.Set(p)
+}
+
 func (a *app) pick(title string, items []pickItem, choose func(string)) {
-	a.picker.Set(&statusPicker{title: title, items: items, choose: choose})
+	a.showPicker(&statusPicker{title: title, items: items, choose: choose})
 }
 
 var (
@@ -71,17 +76,36 @@ func quickPickPanel(open *ui.Signal[bool], title string, content func()) {
 }
 
 func (a *app) pickerView() {
-	ui.DynamicOn(a.picker.Get, func(p *statusPicker) {
+	a.pickerViewFor(nil)
+}
+
+func (a *app) pickerViewFor(host *auxWindow) {
+	ui.DynamicOn(func() *statusPicker {
+		if !a.isModalHost(host) {
+			return nil
+		}
+		return a.picker.Get()
+	}, func(p *statusPicker) {
 		if p == nil {
 			return
 		}
 		open := ui.NewSignal(true)
 		committed := false
+		restoreFocus := func() {
+			if a.picker.Peek() == nil && !a.confirm.Peek() && !a.scm.dialogOpen() &&
+				!a.prefs.open.Peek() && !a.keys.open.Peek() && !a.quick.open.Peek() {
+				a.activeEditor().Focus()
+			}
+		}
 		quickPickPanel(open, p.title, func() {
 			p.content(a, func(id string) {
 				committed = true
 				open.Set(false)
+				if a.picker.Peek() == p {
+					a.picker.Set(nil)
+				}
 				p.choose(id)
+				restoreFocus()
 			})
 		})
 		ui.Watch(open.Get, func(shown, _ bool) {
@@ -90,9 +114,7 @@ func (a *app) pickerView() {
 					p.onCancel()
 				}
 				a.picker.Set(nil)
-				if !a.confirm.Peek() && !a.scm.dialogOpen() {
-					a.activeEditor().Focus()
-				}
+				restoreFocus()
 			}
 		})
 	})

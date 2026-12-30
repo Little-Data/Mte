@@ -53,9 +53,14 @@ type tabDrag struct {
 // MyGo checks the operation even when the pointer stays still and only
 // Option (macOS) or Ctrl changes, and once more just before the drop.
 // Within a tab strip the original tab is always reordered.
-func trackTabDrag(el ui.Element, strip *editorGroup) *tabDrag {
+func trackTabDrag(a *app, el ui.Element, strip *editorGroup) *tabDrag {
 	drag := &tabDrag{}
 	el.OnDropOperation(func(d *document, offer transfer.Offer) transfer.Operation {
+		if a != nil && a.tabs.layout != nil {
+			if src, _ := a.tabs.locate(d); src == nil {
+				return transfer.None
+			}
+		}
 		copying := offer.Suggested == transfer.Copy && (strip == nil || !slices.Contains(strip.tabs.Peek(), d))
 		if drag.copying != copying {
 			drag.copying = copying
@@ -205,8 +210,12 @@ func explorerDropAt(r ui.Rect, at ui.Point) editorDrop {
 }
 
 func (a *app) editorDropTarget(body ui.Element, g *editorGroup) {
-	drag := trackTabDrag(body, nil)
-	vdrag := trackViewDrag(body)
+	drag := trackTabDrag(a, body, nil)
+	inAux := a.tabs.windowOf(g) != nil
+	var vdrag *viewDragState
+	if !inAux {
+		vdrag = trackViewDrag(body)
+	}
 	fdrag := trackExplorerFileDrag(body)
 	hit := func(d *document, at ui.Point) editorDrop {
 		return editorDropAt(body.Bounds(), at, g.tabs.Peek(), d, drag.copying)
@@ -223,7 +232,7 @@ func (a *app) editorDropTarget(body ui.Element, g *editorGroup) {
 			}
 			return
 		}
-		if vdrag.view != "" {
+		if vdrag != nil && vdrag.view != "" {
 			if zone, area := a.outerDockEdgeAt(vdrag.at); zone != "" {
 				p.Fill(area, blue.Alpha(0.22), 0)
 				return
@@ -245,15 +254,17 @@ func (a *app) editorDropTarget(body ui.Element, g *editorGroup) {
 			a.transferTab(d, g, side, -1, drag.copying)
 		}
 	})
-	body.OnDrop(func(id workbenchViewID, at ui.Point) {
-		if zone, _ := a.outerDockEdgeAt(at); zone != "" {
-			a.moveViewToDock(id, zone, -1)
-			return
-		}
-		if side := hitView(id, at); side != dropNone {
-			a.moveViewToEditor(id, g, side, -1)
-		}
-	})
+	if !inAux {
+		body.OnDrop(func(id workbenchViewID, at ui.Point) {
+			if zone, _ := a.outerDockEdgeAt(at); zone != "" {
+				a.moveViewToDock(id, zone, -1)
+				return
+			}
+			if side := hitView(id, at); side != dropNone {
+				a.moveViewToEditor(id, g, side, -1)
+			}
+		})
+	}
 	body.OnDrop(func(drag explorerFileDrag, at ui.Point) {
 		if len(drag.paths) == 0 {
 			return
@@ -265,9 +276,15 @@ func (a *app) editorDropTarget(body ui.Element, g *editorGroup) {
 }
 
 func (a *app) welcomeDropTarget(page ui.Element) {
+	drag := trackTabDrag(a, page, nil)
 	vdrag := trackViewDrag(page)
 	fdrag := trackExplorerFileDrag(page)
 	page.DrawOver(func(p *ui.Painter, r ui.Rect) {
+		if drag.doc != nil {
+			p.Fill(r, blue.Alpha(0.16), 0)
+			drag.markCopy(p, r.Center())
+			return
+		}
 		if vdrag.view != "" {
 			if zone, area := a.outerDockEdgeAt(vdrag.at); zone != "" {
 				p.Fill(area, blue.Alpha(0.22), 0)
@@ -280,18 +297,23 @@ func (a *app) welcomeDropTarget(page ui.Element) {
 			p.Fill(r, blue.Alpha(0.16), 0)
 		}
 	})
+	page.OnDrop(func(d *document, _ ui.Point) {
+		if target := a.tabs.mainActiveGroup(); target != nil {
+			a.transferTab(d, target, dropCenter, -1, drag.copying)
+		}
+	})
 	page.OnDrop(func(id workbenchViewID, at ui.Point) {
 		if zone, _ := a.outerDockEdgeAt(at); zone != "" {
 			a.moveViewToDock(id, zone, -1)
 			return
 		}
-		a.moveViewToEditor(id, a.tabs.active.Peek(), dropCenter, -1)
+		a.moveViewToEditor(id, a.tabs.mainActiveGroup(), dropCenter, -1)
 	})
 	page.OnDrop(func(drag explorerFileDrag, _ ui.Point) {
 		if len(drag.paths) == 0 {
 			return
 		}
-		a.openFilesInGroup(a.tabs.active.Peek(), dropCenter, drag.paths)
+		a.openFilesInGroup(a.tabs.mainActiveGroup(), dropCenter, drag.paths)
 	})
 }
 
@@ -315,8 +337,12 @@ func tabDropAt(x float32, docs []*document, tabs map[*document]ui.Element, d *do
 }
 
 func (a *app) tabDropTarget(list ui.Element, g *editorGroup, tabs map[*document]ui.Element) {
-	drag := trackTabDrag(list, g)
-	vdrag := trackViewDrag(list)
+	drag := trackTabDrag(a, list, g)
+	inAux := a.tabs.windowOf(g) != nil
+	var vdrag *viewDragState
+	if !inAux {
+		vdrag = trackViewDrag(list)
+	}
 	viewDoc := func(docs []*document, id workbenchViewID) *document {
 		for _, d := range docs {
 			if d.panelView == id {
@@ -335,7 +361,7 @@ func (a *app) tabDropTarget(list ui.Element, g *editorGroup, tabs map[*document]
 			}
 			return
 		}
-		if vdrag.view != "" {
+		if vdrag != nil && vdrag.view != "" {
 			docs := g.tabs.Peek()
 			if before, edge := tabDropAt(vdrag.at.X, docs, tabs, viewDoc(docs, vdrag.view)); before >= 0 {
 				left := max(r.X, min(r.X+r.W-2, edge-1))
@@ -348,10 +374,12 @@ func (a *app) tabDropTarget(list ui.Element, g *editorGroup, tabs map[*document]
 			a.transferTab(d, g, dropTab, before, drag.copying)
 		}
 	})
-	list.OnDrop(func(id workbenchViewID, at ui.Point) {
-		docs := g.tabs.Peek()
-		if before, _ := tabDropAt(at.X, docs, tabs, viewDoc(docs, id)); before >= 0 {
-			a.moveViewToEditor(id, g, dropTab, before)
-		}
-	})
+	if !inAux {
+		list.OnDrop(func(id workbenchViewID, at ui.Point) {
+			docs := g.tabs.Peek()
+			if before, _ := tabDropAt(at.X, docs, tabs, viewDoc(docs, id)); before >= 0 {
+				a.moveViewToEditor(id, g, dropTab, before)
+			}
+		})
+	}
 }

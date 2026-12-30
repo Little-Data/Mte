@@ -178,7 +178,7 @@ func (a *app) goLastEdit() {
 func (a *app) visitLocation(at navLocation, closed *closedTab, done func(*document)) {
 	a.stopLoad()
 	g := at.group.Value()
-	if g == nil || !slices.Contains(a.tabs.layout.Peek().groups(), g) {
+	if g == nil || !a.tabs.containsGroup(g) {
 		g = a.tabs.active.Peek()
 	}
 	visit := func(d *document) {
@@ -186,7 +186,7 @@ func (a *app) visitLocation(at navLocation, closed *closedTab, done func(*docume
 			done(nil)
 			return
 		}
-		if !slices.Contains(a.tabs.layout.Peek().groups(), g) {
+		if !a.tabs.containsGroup(g) {
 			g = a.tabs.active.Peek()
 		}
 		i := slices.Index(g.tabs.Peek(), d)

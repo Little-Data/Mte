@@ -106,7 +106,10 @@ func newWindowManager(store settings.Store, history *openHistory) *windowManager
 		opts.Content = ui.View(a.view)
 		a.win = mygo.NewWindow(opts)
 		a.win.OnClose(a.onClose)
-		a.win.OnFocus(func() { m.onFocus(a) })
+		a.win.OnFocus(func() {
+			a.onMainWindowFocus()
+			m.onFocus(a)
+		})
 		a.win.OnClosed(func() { m.onClosed(a) })
 		m.syncTheme(a)
 		m.syncMenuFor(a)
@@ -534,6 +537,7 @@ func (m *windowManager) onQuitCanceled() {
 }
 
 func (m *windowManager) onClosed(a *app) {
+	a.closeAllAuxWindows()
 	m.wait.onWindowClosed(a)
 	// If the last window closed individually (not via Cmd+Q), remember it so
 	// the next launch restores that workspace instead of an empty list.
@@ -608,6 +612,7 @@ func (m *windowManager) syncTheme(a *app) {
 	}
 	mode := a.themeSource()
 	m.setWinTheme(a, mode)
+	a.syncAuxThemes(mode)
 	if a == m.active && m.setThemeSource != nil && (!m.themeSourceSet || m.themeSource != mode) {
 		m.themeSource = mode
 		m.themeSourceSet = true
@@ -634,6 +639,7 @@ func (m *windowManager) syncMenuFor(a *app) {
 	if menu := a.menu(m.goos); menu != nil {
 		m.setWinMenu(a, menu)
 	}
+	a.syncAuxMenus(m.goos)
 }
 
 func (m *windowManager) syncMenu() {
@@ -937,6 +943,14 @@ func (a *app) chooseFolderNewWindow() {
 }
 
 func (a *app) closeCurrentWindow() {
+	if w := a.focusedAux; w != nil && !w.closed {
+		if a.auxHooks != nil && a.auxHooks.close != nil {
+			a.closeAuxWindowHandle(w, false)
+		} else if w.win != nil && !w.win.IsDestroyed() {
+			w.win.Close()
+		}
+		return
+	}
 	if a.manager != nil {
 		a.manager.closeWindow(a)
 		return

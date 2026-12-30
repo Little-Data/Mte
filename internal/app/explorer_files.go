@@ -410,7 +410,7 @@ func (t *treeActions) relocate(from, to string, dirty map[*textModel]fileRevisio
 	}
 	a.quick.recent = recent
 	active := a.current()
-	for _, g := range a.tabs.layout.Peek().groups() {
+	for _, g := range a.tabs.peekAllGroups() {
 		old, current := g.tabs.Peek(), g.index.Peek()
 		index := current
 		tabs := make([]*document, 0, len(old))

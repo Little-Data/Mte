@@ -3,6 +3,8 @@ package app
 import (
 	"testing"
 
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
 	"mte/internal/lsp"
@@ -67,28 +69,87 @@ func TestLSPCompletionTextEditReconciliation(t *testing.T) {
 			TextEdit: &lsp.TextEdit{Range: lsp.Range{Start: lsp.Position{Character: 4}, End: lsp.Position{Character: 6}}, NewText: "bar()"},
 		},
 		{
-			// Wider edit covering "foo.ba" -> "foo.baz" trims matching prefix "foo.".
+			// Wider edit starting before prefix (e.g. replacing "foo.ba" with "qux.baz").
 			Label:    "baz",
-			TextEdit: &lsp.TextEdit{Range: lsp.Range{Start: lsp.Position{Character: 0}, End: lsp.Position{Character: 6}}, NewText: "foo.baz"},
+			TextEdit: &lsp.TextEdit{Range: lsp.Range{Start: lsp.Position{Character: 0}, End: lsp.Position{Character: 6}}, NewText: "qux.baz"},
 		},
 		{
-			// Edit ending after caret cannot be represented as prefix replacement; falls back.
-			Label:      "badRange",
-			InsertText: "fallback",
-			TextEdit:   &lsp.TextEdit{Range: lsp.Range{Start: lsp.Position{Character: 4}, End: lsp.Position{Character: 11}}, NewText: "corrupt"},
+			// Edit extending past caret replaces the full target span.
+			Label:    "replaceTail",
+			TextEdit: &lsp.TextEdit{Range: lsp.Range{Start: lsp.Position{Character: 4}, End: lsp.Position{Character: 11}}, NewText: "barTail"},
 		},
 		{
-			// Sub-range starting inside prefix preserves leading prefix bytes.
+			// Sub-range starting inside prefix preserves exact edit range.
 			Label:    "bang",
 			TextEdit: &lsp.TextEdit{Range: lsp.Range{Start: lsp.Position{Character: 5}, End: lsp.Position{Character: 6}}, NewText: "ang"},
 		},
+		{
+			// Malformed reversed range falls back to InsertText with nil Range.
+			Label:      "invalidRange",
+			InsertText: "fallback",
+			TextEdit:   &lsp.TextEdit{Range: lsp.Range{Start: lsp.Position{Character: 6}, End: lsp.Position{Character: 4}}, NewText: "bad"},
+		},
+		{
+			// Unsupported snippet falls back to Label and clears Range.
+			Label:            "badSnip",
+			InsertTextFormat: lsp.InsertTextFormatSnippet,
+			TextEdit:         &lsp.TextEdit{Range: lsp.Range{Start: lsp.Position{Character: 0}, End: lsp.Position{Character: 6}}, NewText: "${TM_FILENAME}"},
+		},
 	}, lsp.PositionEncodingUTF16)
 
-	wantInserts := []string{"bar()", "baz", "fallback", "bang"}
-	for i, want := range wantInserts {
-		if items[i].Insert != want {
-			t.Fatalf("items[%d] (%s) Insert = %q, want %q", i, items[i].Label, items[i].Insert, want)
+	type wantItem struct {
+		insert string
+		rng    *editor.Range
+	}
+	wants := []wantItem{
+		{insert: "bar()", rng: &editor.Range{Start: 4, End: 6}},
+		{insert: "qux.baz", rng: &editor.Range{Start: 0, End: 6}},
+		{insert: "barTail", rng: &editor.Range{Start: 4, End: 11}},
+		{insert: "ang", rng: &editor.Range{Start: 5, End: 6}},
+		{insert: "fallback", rng: nil},
+		{insert: "", rng: nil},
+	}
+	for i, want := range wants {
+		if items[i].Insert != want.insert {
+			t.Fatalf("items[%d] (%s) Insert = %q, want %q", i, items[i].Label, items[i].Insert, want.insert)
 		}
+		if want.rng == nil {
+			if items[i].Range != nil {
+				t.Fatalf("items[%d] (%s) Range = %+v, want nil", i, items[i].Label, *items[i].Range)
+			}
+		} else if items[i].Range == nil || *items[i].Range != *want.rng {
+			t.Fatalf("items[%d] (%s) Range = %+v, want %+v", i, items[i].Label, items[i].Range, *want.rng)
+		}
+	}
+}
+
+func TestLSPCompletionRangeAppliesInEditor(t *testing.T) {
+	// TextEdit replacing before prefix and past caret ("foo.ba|tail" -> "qux.bar()").
+	buf := editor.NewBuffer("foo.batail")
+	st := &editor.State{Buffer: buf}
+	st.SetSelections(editor.Selection{Anchor: 6, Head: 6})
+
+	tt := ui.NewTester(func() {
+		editor.View(st).Style(s.Width(400), s.Height(200)).Focus()
+	}, 400, 200)
+	defer tt.Close()
+
+	req := editor.CompletionRequest{Offset: 6, Prefix: "ba", Version: buf.Version()}
+	items := lspCompletionItems(buf, req, []lsp.CompletionItem{{
+		Label:      "bar",
+		FilterText: "ba",
+		TextEdit: &lsp.TextEdit{
+			Range:   lsp.Range{Start: lsp.Position{Character: 0}, End: lsp.Position{Character: 10}},
+			NewText: "qux.bar()",
+		},
+	}}, lsp.PositionEncodingUTF16)
+	st.ShowCompletions(req.Offset-len(req.Prefix), items)
+	tt.Frame()
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+
+	if got := buf.String(); got != "qux.bar()" {
+		t.Fatalf("buffer after accepting completion with Range = %q, want %q", got, "qux.bar()")
 	}
 }
 

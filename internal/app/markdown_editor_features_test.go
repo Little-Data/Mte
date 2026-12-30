@@ -408,3 +408,84 @@ func TestMarkdownInsertDroppedFilesUndoable(t *testing.T) {
 		t.Fatalf("undo after drop insert left %q", got)
 	}
 }
+
+func TestMarkdownFileDropLiveCaretAndEmptyLineOffset(t *testing.T) {
+	root := t.TempDir()
+	writeTestPNG(t, filepath.Join(root, "pic.png"))
+	write(t, root, "note.md", "# Title\n\n### Short\n\nTail\n")
+
+	a, tt := testApp(t, root)
+	until(t, tt, func() bool { return tt.HasExactText("note.md") && tt.HasExactText("pic.png") })
+	click(t, tt, "note.md")
+	until(t, tt, func() bool { return a.current() != nil && a.current().title() == "note.md" })
+	d := a.current()
+	d.preview.Set(false)
+	// Place the normal text cursor on line 0 so dropping on line 3 proves
+	// insertion uses the live drop target rather than the old caret.
+	d.edit.Select(0, 0)
+	tt.Frame()
+
+	edEl := a.activeEditor()
+	edBox := edEl.Bounds()
+	lineStart := func(line int) int { return d.buffer.Offset(editor.Pos{Line: line}) }
+	lineEnd := func(line int) int { return d.buffer.Snapshot().LineEnd(line) }
+	lineY := func(line int) float32 {
+		r, ok := d.edit.Rect(lineStart(line))
+		if !ok {
+			t.Fatalf("missing rect for line %d", line)
+		}
+		return edBox.Y + r.Y + r.H/2
+	}
+
+	// 1. Empty line (line 3) with pointer far to the right resolves to line 3 start.
+	emptyPt := ui.Point{X: edBox.X + edBox.W - 80, Y: lineY(3)}
+	if off, ok := editorDropOffsetAt(d.edit, edEl, emptyPt); !ok || off != lineStart(3) {
+		t.Fatalf("editorDropOffsetAt(empty line right) = (%d,%v), want (%d,true)", off, ok, lineStart(3))
+	}
+
+	// 2. Blank space to the right of a short line (line 2 "### Short") resolves to line 2 end.
+	shortRightPt := ui.Point{X: edBox.X + edBox.W - 80, Y: lineY(2)}
+	if off, ok := editorDropOffsetAt(d.edit, edEl, shortRightPt); !ok || off != lineEnd(2) {
+		t.Fatalf("editorDropOffsetAt(short line right) = (%d,%v), want (%d,true)", off, ok, lineEnd(2))
+	}
+
+	// 3. Left gutter on line 2 resolves to line 2 start.
+	gutterPt := ui.Point{X: edBox.X + 8, Y: lineY(2)}
+	if off, ok := editorDropOffsetAt(d.edit, edEl, gutterPt); !ok || off != lineStart(2) {
+		t.Fatalf("editorDropOffsetAt(gutter) = (%d,%v), want (%d,true)", off, ok, lineStart(2))
+	}
+
+	// 4. Live Shift+drag over empty line 3 renders the blue drop caret (not
+	// clobbered by link underline DrawOver) and drops at line 3 rather than line 0.
+	item, ok := tt.AccessByRole(ui.RoleTreeItem, "pic.png")
+	if !ok {
+		t.Fatal("missing pic.png tree item")
+	}
+	from := item.Bounds.Center()
+	beforeDrag := tt.Image()
+	line3Rect, ok := d.edit.Rect(lineStart(3))
+	if !ok {
+		t.Fatal("missing rect for line 3")
+	}
+	cx := int(edBox.X + line3Rect.X)
+	cy := int(edBox.Y + line3Rect.Y + line3Rect.H/2)
+	bgBefore := beforeDrag.RGBAAt(cx, cy)
+
+	tt.Press(from, 0)
+	tt.MoveTo(ui.Point{X: from.X + 12, Y: from.Y})
+	tt.HoldModifiers(ui.Shift)
+	tt.MoveTo(emptyPt)
+	tt.Frame()
+
+	duringDrag := tt.Image()
+	if got := duringDrag.RGBAAt(cx, cy); got == bgBefore {
+		t.Fatalf("expected live drop caret painted at (%d,%d) during Shift+drag over empty line, pixel stayed %v", cx, cy, got)
+	}
+
+	tt.Release(emptyPt)
+	tt.HoldModifiers(0)
+	tt.Frame()
+
+	want := "# Title\n\n### Short\n![alt text](pic.png)\nTail\n"
+	until(t, tt, func() bool { return d.buffer.String() == want })
+}

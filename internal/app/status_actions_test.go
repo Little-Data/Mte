@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 	"golang.org/x/text/encoding/simplifiedchinese"
 
+	"mte/internal/loc"
 	"mte/internal/settings"
 	"mte/internal/textfile"
 )
@@ -245,5 +246,25 @@ func TestChooseLegacyEncodingOnOpen(t *testing.T) {
 	until(t, tt, func() bool { return a.current() != nil })
 	if a.current().edit.Buffer.String() != "中文" {
 		t.Fatal("legacy text decoded incorrectly")
+	}
+}
+
+func TestPickerChooseOpensSettings(t *testing.T) {
+	a, tt, d := openStatusFile(t, "main.go", "package main\n")
+	a.pickLSPAction(d)
+	tt.Frame()
+	if a.picker.Peek() == nil {
+		t.Fatal("expected LSP status picker to open")
+	}
+	click(t, tt, loc.LspConfigureServers())
+	tt.Frame()
+	if a.picker.Peek() != nil {
+		t.Fatal("expected picker to close after choosing Configure Language Servers")
+	}
+	if !a.prefs.open.Peek() {
+		t.Fatal("expected settings view to open after choosing Configure Language Servers")
+	}
+	if got := a.prefs.dialog.query.Peek(); got != settings.LSPServers {
+		t.Fatalf("settings query = %q, want %q", got, settings.LSPServers)
 	}
 }
