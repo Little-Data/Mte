@@ -91,11 +91,21 @@ func (a *app) pickerViewFor(host *auxWindow) {
 		}
 		open := ui.NewSignal(true)
 		committed := false
+		restoreFocus := func() {
+			if a.picker.Peek() == nil && !a.confirm.Peek() && !a.scm.dialogOpen() &&
+				!a.prefs.open.Peek() && !a.keys.open.Peek() && !a.quick.open.Peek() {
+				a.activeEditor().Focus()
+			}
+		}
 		quickPickPanel(open, p.title, func() {
 			p.content(a, func(id string) {
 				committed = true
 				open.Set(false)
+				if a.picker.Peek() == p {
+					a.picker.Set(nil)
+				}
 				p.choose(id)
+				restoreFocus()
 			})
 		})
 		ui.Watch(open.Get, func(shown, _ bool) {
@@ -104,9 +114,7 @@ func (a *app) pickerViewFor(host *auxWindow) {
 					p.onCancel()
 				}
 				a.picker.Set(nil)
-				if !a.confirm.Peek() && !a.scm.dialogOpen() {
-					a.activeEditor().Focus()
-				}
+				restoreFocus()
 			}
 		})
 	})
