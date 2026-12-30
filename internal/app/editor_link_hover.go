@@ -409,39 +409,305 @@ func drawEditorLinkUnderlineSpan(p *ui.Painter, ed *editor.State, text string, l
 	}
 }
 
-// bindEditorLinkUnderlines draws permanent underlines under clickable links
-// across all file types, matching each token's exact syntax-highlighted color
-// and the same 1-DIP solid thickness as MyGo's active Cmd/Ctrl+hover link rule.
-// When holding Cmd/Ctrl and hovering a link, MyGo's native link highlight takes
-// over with the theme's accent link color and underline.
-func (a *app) bindEditorLinkUnderlines(el ui.Element, d *document) {
-	if d == nil || d.edit == nil || d.buffer == nil {
+const (
+	editorStickyMaxRows     = 5
+	editorStickyMaxScanLine = 50_000
+)
+
+type editorStickyTracker struct {
+	langs       *languages.Registry
+	version     uint64
+	lang        *editor.Language
+	opens       string
+	closes      string
+	starts      []int
+	lows        []int
+	indentTab   int
+	indents     []int32
+	tokenBuf    []editor.Token
+}
+
+func (st *editorStickyTracker) reset(version uint64, lang *editor.Language) {
+	if st.version == version && st.lang == lang {
 		return
 	}
-	c := ui.Current()
-	el.DrawOver(func(p *ui.Painter, r ui.Rect) {
-		if d.edit == nil || d.buffer == nil {
-			return
+	st.version = version
+	st.lang = lang
+	st.opens, st.closes = editorBracketPairs(lang)
+	st.starts = st.starts[:0]
+	st.lows = st.lows[:0]
+	st.indents = st.indents[:0]
+	st.indentTab = 0
+}
+
+func editorBracketPairs(l *editor.Language) (opens, closes string) {
+	if l == nil {
+		return "([{", ")]}"
+	}
+	var ob, cb strings.Builder
+	for _, p := range l.Brackets {
+		if len(p.Open) == 1 && len(p.Close) == 1 && p.Open != "<" {
+			ob.WriteByte(p.Open[0])
+			cb.WriteByte(p.Close[0])
 		}
-		gutterW := d.edit.GutterWidth()
-		textArea := ui.Rect{X: r.X + gutterW, Y: r.Y, W: max(0, r.W-gutterW), H: r.H}
-		if textArea.W <= 0 || textArea.H <= 0 {
+	}
+	return ob.String(), cb.String()
+}
+
+func editorLineHeight(ed *editor.State, snap editor.Snapshot, firstVis, lastVis int) float64 {
+	n := snap.LineCount()
+	end := min(n-1, max(firstVis, min(lastVis, firstVis+16)))
+	for line := max(0, firstVis); line <= end; line++ {
+		if lr, ok := ed.Rect(snap.LineStart(line)); ok && lr.H > 0 {
+			return float64(lr.H)
+		}
+	}
+	size := ed.Font.Size
+	if size <= 0 {
+		size = 13
+	}
+	mul := ed.LineHeight
+	if mul <= 0 {
+		mul = 1.5
+	}
+	return float64(size * mul)
+}
+
+func editorLineAtY(ed *editor.State, lineCount int, y float64) int {
+	if lineCount <= 1 || y <= 0 {
+		return 0
+	}
+	lo, hi := 0, lineCount-1
+	for lo < hi {
+		mid := (lo + hi + 1) / 2
+		if ed.LineTop(mid) <= y {
+			lo = mid
+		} else {
+			hi = mid - 1
+		}
+	}
+	return lo
+}
+
+func (st *editorStickyTracker) indentWidth(line string, tab int) int {
+	col := 0
+	for i := 0; i < len(line); i++ {
+		switch line[i] {
+		case ' ':
+			col++
+		case '\t':
+			col += tab - col%tab
+		default:
+			return col
+		}
+	}
+	return col
+}
+
+func (st *editorStickyTracker) scopeIndent(snap editor.Snapshot, l *editor.Language, tab, i int) (width int, closer, ok bool) {
+	if st.indentTab != tab {
+		st.indents = st.indents[:0]
+		st.indentTab = tab
+	}
+	if i >= len(st.indents) {
+		st.indents = append(st.indents, make([]int32, i+1-len(st.indents))...)
+	}
+	if st.indents[i] == 0 {
+		line := snap.Line(i)
+		trimmed := strings.TrimLeft(line, " \t")
+		if trimmed == "" || (l.LineComment != "" && strings.HasPrefix(trimmed, l.LineComment)) {
+			st.indents[i] = -1
+		} else {
+			st.indents[i] = int32(2*st.indentWidth(line, tab) + 1)
+			if trimmed[0] == ')' || trimmed[0] == ']' || trimmed[0] == '}' {
+				st.indents[i]++
+			}
+		}
+	}
+	v := st.indents[i]
+	if v < 0 {
+		return 0, false, false
+	}
+	return int(v-1) / 2, (v-1)%2 == 1, true
+}
+
+func (st *editorStickyTracker) indentHeaders(snap editor.Snapshot, l *editor.Language, tab, line int) []int {
+	need := 0
+	n := snap.LineCount()
+	for i := line; i < min(n, line+editorStickyMaxScanLine); i++ {
+		if width, _, ok := st.scopeIndent(snap, l, tab, i); ok {
+			need = width
+			break
+		}
+	}
+	var headers []int
+	for i := line - 1; i >= max(0, line-editorStickyMaxScanLine) && need > 0; i-- {
+		width, closer, ok := st.scopeIndent(snap, l, tab, i)
+		switch {
+		case !ok || width >= need:
+		case closer:
+			need = width + 1
+		default:
+			headers = append(headers, i)
+			need = width
+		}
+	}
+	return headers
+}
+
+func (st *editorStickyTracker) bracketHeaders(snap editor.Snapshot, line int) []int {
+	if st.opens == "" || line < 0 || line >= snap.LineCount() || line > editorStickyMaxScanLine {
+		return nil
+	}
+	if len(st.starts) == 0 {
+		st.starts = append(st.starts, 0)
+	}
+	for len(st.starts) <= line {
+		i := len(st.starts) - 1
+		text := snap.Line(i)
+		depth := st.starts[i]
+		low := depth
+		if strings.ContainsAny(text, st.opens) || strings.ContainsAny(text, st.closes) {
+			var toks []editor.Token
+			if st.langs != nil && st.lang != nil {
+				st.tokenBuf = st.langs.LineTokens(st.lang, snap, i, st.tokenBuf[:0])
+				toks = st.tokenBuf
+			}
+			ti := 0
+			for j := 0; j < len(text); j++ {
+				for ti < len(toks) && toks[ti].End <= j {
+					ti++
+				}
+				if ti < len(toks) {
+					switch toks[ti].Kind {
+					case editor.TokenComment, editor.TokenString, editor.TokenRegexp, editor.TokenEscape, editor.TokenCode:
+						continue
+					}
+				}
+				ch := text[j]
+				if strings.IndexByte(st.opens, ch) >= 0 {
+					depth++
+				} else if strings.IndexByte(st.closes, ch) >= 0 {
+					if depth > 0 {
+						depth--
+					}
+					if depth < low {
+						low = depth
+					}
+				}
+			}
+		}
+		st.starts = append(st.starts, depth)
+		st.lows = append(st.lows, low)
+	}
+	need := st.starts[line]
+	var headers []int
+	for i := line - 1; i >= 0 && need > 0; i-- {
+		if low := st.lows[i]; low < need {
+			headers = append(headers, i)
+			need = low
+		}
+	}
+	return headers
+}
+
+func (st *editorStickyTracker) height(ed *editor.State, snap editor.Snapshot, viewH float32) float32 {
+	if ed == nil || ed.Buffer == nil || ed.NoStickyScroll || ed.FitContent || viewH <= 0 {
+		return 0
+	}
+	scrollY := ui.Untrack(ed.ScrollY)
+	if scrollY <= 0 {
+		return 0
+	}
+	n := snap.LineCount()
+	if n == 0 {
+		return 0
+	}
+	vis := ui.Untrack(func() [2]int {
+		f, l := ed.VisibleLines()
+		return [2]int{f, l}
+	})
+	lh := editorLineHeight(ed, snap, vis[0], vis[1])
+	if lh <= 0 {
+		return 0
+	}
+	lang := ed.Buffer.Language()
+	st.reset(snap.Version(), lang)
+
+	tab := ed.TabSize
+	if tab <= 0 {
+		if lang != nil && lang.TabSize > 0 {
+			tab = lang.TabSize
+		} else {
+			tab = 4
+		}
+	}
+
+	pinned := 0
+	for k := 0; k < editorStickyMaxRows && float64(k+1)*lh < float64(viewH); k++ {
+		at := scrollY + float64(k)*lh
+		line := editorLineAtY(ed, n, at)
+		var headers []int
+		if st.langs != nil && lang != nil {
+			if hs, ok := st.langs.ScopeHeaders(lang, snap, line); ok {
+				headers = hs
+			} else if lang.IndentScopes {
+				headers = st.indentHeaders(snap, lang, tab, line)
+			} else {
+				headers = st.bracketHeaders(snap, line)
+			}
+		} else if lang != nil && lang.IndentScopes {
+			headers = st.indentHeaders(snap, lang, tab, line)
+		} else {
+			headers = st.bracketHeaders(snap, line)
+		}
+		if len(headers) <= k {
+			break
+		}
+		hdrLine := headers[len(headers)-1-k]
+		if ed.LineTop(hdrLine) >= at {
+			break
+		}
+		if _, ok := ed.Rect(snap.LineStart(hdrLine)); !ok {
+			break
+		}
+		pinned++
+	}
+	return float32(pinned) * float32(lh)
+}
+
+// editorLinkUnderlinesPainter returns a DrawOver callback that draws permanent
+// underlines under clickable links across all file types, matching each token's
+// exact syntax-highlighted color and clipped below the sticky scroll band.
+// When holding Cmd/Ctrl and hovering a link, MyGo's native link highlight takes
+// over with the theme's accent link color and underline.
+func (a *app) editorLinkUnderlinesPainter(d *document) func(p *ui.Painter, r ui.Rect) {
+	if d == nil || d.edit == nil || d.buffer == nil {
+		return nil
+	}
+	c := ui.Current()
+	sticky := &editorStickyTracker{langs: a.langs}
+	return func(p *ui.Painter, r ui.Rect) {
+		if d.edit == nil || d.buffer == nil {
 			return
 		}
 		snap := d.buffer.Snapshot()
 		if snap.Len() == 0 {
 			return
 		}
-		topOff, okTop := d.edit.OffsetAt(ui.Point{X: gutterW + 1, Y: 1})
-		botOff, okBot := d.edit.OffsetAt(ui.Point{X: gutterW + 1, Y: max(1, r.H-1)})
-		firstLine := 0
-		if okTop {
-			firstLine = max(0, snap.LineOf(topOff)-1)
+		gutterW := d.edit.GutterWidth()
+		stickyH := sticky.height(d.edit, snap, r.H)
+		textArea := ui.Rect{X: r.X + gutterW, Y: r.Y + stickyH, W: max(0, r.W-gutterW), H: max(0, r.H-stickyH)}
+		if textArea.W <= 0 || textArea.H <= 0 {
+			return
 		}
-		lastLine := snap.LineCount() - 1
-		if okBot {
-			lastLine = min(lastLine, snap.LineOf(botOff)+1)
-		}
+		vis := ui.Untrack(func() [2]int {
+			f, l := d.edit.VisibleLines()
+			return [2]int{f, l}
+		})
+		lineCount := snap.LineCount()
+		firstLine := max(0, vis[0]-1)
+		lastLine := min(lineCount-1, max(firstLine, vis[1]+1))
 		md := ui.Untrack(func() bool { return isMarkdownDocument(d) })
 		lang := d.buffer.Language()
 		pal := ui.Untrack(a.currentPalette)
@@ -453,7 +719,7 @@ func (a *app) bindEditorLinkUnderlines(el ui.Element, d *document) {
 
 		hoverOff := -1
 		if c != nil && c.Modifiers()&ui.Cmd != 0 {
-			if hc := d.hover; hc != nil && hc.pointerIn {
+			if hc := d.hover; hc != nil && hc.pointerIn && hc.lastY >= stickyH {
 				if off, ok := d.edit.OffsetAt(ui.Point{X: hc.lastX, Y: hc.lastY}); ok {
 					hoverOff = off
 				}
@@ -485,5 +751,11 @@ func (a *app) bindEditorLinkUnderlines(el ui.Element, d *document) {
 				}
 			}
 		})
-	})
+	}
+}
+
+func (a *app) bindEditorLinkUnderlines(el ui.Element, d *document) {
+	if paint := a.editorLinkUnderlinesPainter(d); paint != nil {
+		el.DrawOver(paint)
+	}
 }

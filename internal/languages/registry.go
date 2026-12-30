@@ -233,6 +233,17 @@ func (r *Registry) LineTokens(lang *editor.Language, snap editor.Snapshot, line 
 	return out
 }
 
+// ScopeHeaders returns the enclosing heading or section scope header lines for
+// line when lang uses a custom ScopeHeaderer (such as Markdown, MDX, TOML, or
+// INI). The ok result is false for languages that rely on MyGo's default
+// bracket or indentation sticky-scroll heuristics.
+func (r *Registry) ScopeHeaders(lang *editor.Language, snap editor.Snapshot, line int) ([]int, bool) {
+	if lang == nil || line < 0 || line >= snap.LineCount() {
+		return nil, false
+	}
+	return lookupLimnScopeHeaders(lang.Name, snap, line)
+}
+
 // For returns the highest-priority language matching filename, or nil.
 func (r *Registry) For(filename string) *editor.Language {
 	if r == nil {

@@ -65,7 +65,9 @@ func newLazyLimnTokenizer(spec *limnBuiltinSpec, langName string) editor.Tokeniz
 	return editor.HighlighterFunc(func(snap editor.Snapshot, _ func()) editor.Highlighter {
 		base := newLimnHighlighter(langName, spec.registry(), spec.load(), spec.dynamicEmbeds, snap)
 		if kind != foldNone {
-			return &foldingLimnHighlighter{limnHighlighter: base, kind: kind}
+			fh := &foldingLimnHighlighter{limnHighlighter: base, kind: kind}
+			base.scopeHeaderer = fh
+			return fh
 		}
 		return base
 	})
@@ -116,6 +118,35 @@ func lookupLimnLineTokens(langName string, snap editor.Snapshot, line int, dst [
 	return dst, false
 }
 
+func lookupLimnScopeHeaders(langName string, snap editor.Snapshot, line int) ([]int, bool) {
+	limnRecentMu.RLock()
+	ver, totalLen, lineCount := snap.Version(), snap.Len(), snap.LineCount()
+	var sh editor.ScopeHeaderer
+	for i := len(limnRecent) - 1; i >= 0; i-- {
+		h := limnRecent[i]
+		if h == nil || h.scopeHeaderer == nil {
+			continue
+		}
+		h.mu.RLock()
+		match := h.langName == langName &&
+			h.text.Version() == ver &&
+			h.text.Len() == totalLen &&
+			h.text.LineCount() == lineCount
+		if match {
+			sh = h.scopeHeaderer
+		}
+		h.mu.RUnlock()
+		if sh != nil {
+			break
+		}
+	}
+	limnRecentMu.RUnlock()
+	if sh == nil {
+		return nil, false
+	}
+	return sh.ScopeHeaders(line), true
+}
+
 type limnCP struct {
 	line int
 	cp   limn.Checkpoint
@@ -125,12 +156,13 @@ type limnCP struct {
 // limn's bytecode scanner and sparse line-start Checkpoints for O(changed lines)
 // incremental highlighting, including embedded languages (Vue, Astro, Markdown).
 type limnHighlighter struct {
-	mu          sync.RWMutex
-	langName    string
-	reg         *limn.Registry
-	dynKind     dynamicEmbedKind
-	grammar     *limn.Grammar
-	text        editor.Snapshot
+	mu            sync.RWMutex
+	langName      string
+	reg           *limn.Registry
+	dynKind       dynamicEmbedKind
+	grammar       *limn.Grammar
+	scopeHeaderer editor.ScopeHeaderer
+	text          editor.Snapshot
 	restarts    []int
 	checkpoints []limnCP               // sorted by line; segment starts implicitly use zero Checkpoint
 	lineToks    map[int][]editor.Token // bounded sparse cache of tokenized lines

@@ -142,3 +142,97 @@ func TestMarkdownImageHoverPreviewAndSecurityPolicy(t *testing.T) {
 		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
 	}
 }
+
+func TestEditorLinkUnderlineClippedBelowStickyScroll(t *testing.T) {
+	root := t.TempDir()
+	var b strings.Builder
+	b.WriteString("## Section\n")
+	b.WriteString("### Sub\n")
+	b.WriteString("![alt text](925370-20250113105253537-573756509.png)\n")
+	for i := range 60 {
+		if i == 10 {
+			b.WriteString("Visible link: https://example.com/visible-below-sticky\n")
+		} else {
+			b.WriteString("body line content\n")
+		}
+	}
+	write(t, root, "index.md", b.String())
+	var goSrc strings.Builder
+	goSrc.WriteString("package main\nfunc demo() {\n\t// https://example.com/very-long-url-under-sticky-header\n")
+	for range 60 {
+		goSrc.WriteString("\t_ = 1\n")
+	}
+	goSrc.WriteString("}\n")
+	write(t, root, "demo.go", goSrc.String())
+
+	a, tt := testApp(t, root)
+	d := openPreferenceFile(t, a, tt, "index.md")
+	d.preview.Set(false)
+	tt.Frame()
+
+	// Scroll so line 2 (the image link) sits directly underneath the two sticky
+	// header rows (lines 0 and 1: "## Section" and "### Sub").
+	line2Top := d.edit.LineTop(2)
+	line1Top := d.edit.LineTop(1)
+	lh := line2Top - line1Top
+	// Put line 2 into sticky row 1 (y ≈ lh), so its underline would land inside
+	// the sticky scroll band if unclipped.
+	d.edit.SetScrollY(line2Top - lh*0.5)
+	tt.Frame()
+
+	edBox := a.activeEditor().Bounds()
+	frame := tt.Image()
+
+	// Sample the underline row for the scrolled-under Markdown link, to the right
+	// of "### Sub" where sticky row 1 has pure background.
+	underIdx := strings.Index(d.buffer.String(), "573756509.png")
+	underRect, ok := d.edit.Rect(underIdx + 2)
+	if !ok {
+		t.Fatal("missing rect for scrolled-under link")
+	}
+	sampleX := int(edBox.X + underRect.X + 4)
+	sampleY := int(edBox.Y + underRect.Y + underRect.H - 2)
+	bgY := int(edBox.Y + underRect.Y + underRect.H - 1)
+	if got, bg := frame.RGBAAt(sampleX, sampleY), frame.RGBAAt(sampleX, bgY); got != bg {
+		t.Fatalf("link underline bled onto sticky scroll area at (%d,%d): got=%v bg=%v", sampleX, sampleY, got, bg)
+	}
+
+	// Meanwhile, a visible link below the sticky scroll band still renders its underline.
+	visIdx := strings.Index(d.buffer.String(), "https://example.com/visible-below-sticky")
+	visRect, ok := d.edit.Rect(visIdx + 6)
+	if !ok {
+		t.Fatal("missing rect for visible link below sticky scroll")
+	}
+	visX := int(edBox.X + visRect.X + 4)
+	visY := int(edBox.Y + visRect.Y + visRect.H - 2)
+	visBG := frame.RGBAAt(visX, int(edBox.Y+visRect.Y+visRect.H-1))
+	if got := frame.RGBAAt(visX, visY); got == visBG {
+		t.Fatalf("visible link below sticky scroll lost its underline: got=%v bg=%v", got, visBG)
+	}
+
+	// Also verify bracket-based sticky scroll in Go files clips scrolled-under URL underlines.
+	gd := openPreferenceFile(t, a, tt, "demo.go")
+	tt.Frame()
+	goLine2Top := gd.edit.LineTop(2)
+	goLH := goLine2Top - gd.edit.LineTop(1)
+	gd.edit.SetScrollY(goLine2Top + goLH*0.25)
+	tt.Frame()
+
+	goBox := a.activeEditor().Bounds()
+	goFrame := tt.Image()
+	goIdx := strings.Index(gd.buffer.String(), "very-long-url-under-sticky-header")
+	goRect, ok := gd.edit.Rect(goIdx + 4)
+	if !ok {
+		t.Fatal("missing rect for Go URL under sticky scroll")
+	}
+	gx := int(goBox.X + goRect.X + 4)
+	gy := int(goBox.Y + goRect.Y + goRect.H - 2)
+	gbg := goFrame.RGBAAt(gx, int(goBox.Y+goRect.Y+goRect.H-1))
+	if got := goFrame.RGBAAt(gx, gy); got != gbg {
+		t.Fatalf("Go URL underline bled onto sticky scroll area at (%d,%d): got=%v bg=%v", gx, gy, got, gbg)
+	}
+
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
+	}
+}
