@@ -1515,6 +1515,7 @@
   "csvStatusCell": "Row {row}, Col {col}",
   "csvStatusSelection": "{rows} × {cols} selected",
   "layoutControls": "Layout Controls",
+  "allFiles": "All Files",
   "moveIntoNewWindow": "Move into New Window",
   "moveToMainWindow": "Move to Main Window",
   "mergeWindowIntoMain": "Merge into Main Window",

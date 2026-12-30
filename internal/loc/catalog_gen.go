@@ -18226,6 +18226,18 @@ func (msgs Messages) LayoutControls() string {
 	return Catalog.Format(msgs.locale, "layoutControls", nil)
 }
 
+// AllFiles says "所有文件"
+// in the language the app shows.
+func AllFiles() string {
+	return Catalog.Say("allFiles", nil)
+}
+
+// AllFiles says "所有文件"
+// in the language of msgs.
+func (msgs Messages) AllFiles() string {
+	return Catalog.Format(msgs.locale, "allFiles", nil)
+}
+
 // MoveIntoNewWindow says "移至新窗口"
 // in the language the app shows.
 func MoveIntoNewWindow() string {
