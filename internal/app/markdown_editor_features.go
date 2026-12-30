@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
@@ -238,41 +239,122 @@ type explorerFileDrag struct {
 }
 
 // editorDropOffsetAt maps window pointer coordinates at to a byte offset in ed.
-// When the pointer sits in the margin or below the last line of text, it falls
-// back cleanly to the clamped line/EOF offset instead of losing the drop point.
+// It resolves characters directly under the pointer as well as empty lines,
+// blank space to the right of text, the left gutter, soft-wrapped rows, folded
+// lines, and areas above or below the buffer so the drop caret tracks smoothly
+// everywhere inside the editor.
 func editorDropOffsetAt(ed *editor.State, el ui.Element, at ui.Point) (int, bool) {
+	return editorDropOffsetAtBelowSticky(ed, el, at, 0)
+}
+
+func editorDropOffsetAtBelowSticky(ed *editor.State, el ui.Element, at ui.Point, stickyH float32) (int, bool) {
 	if ed == nil || ed.Buffer == nil {
 		return 0, false
 	}
 	b := el.Bounds()
 	local := ui.Point{X: at.X - b.X, Y: at.Y - b.Y}
+	if stickyH > 0 && local.Y < stickyH {
+		local.Y = stickyH + 1
+	}
 	if off, ok := ed.OffsetAt(local); ok {
 		return off, true
 	}
-	if b.W > 2 && b.H > 2 {
-		clamped := ui.Point{
-			X: min(max(local.X, 1), b.W-2),
-			Y: min(max(local.Y, 1), b.H-2),
-		}
-		if off, ok := ed.OffsetAt(clamped); ok {
-			return off, true
-		}
-	}
 	snap := ed.Buffer.Snapshot()
-	if snap.Len() == 0 || local.Y <= 0 {
+	if snap.Len() == 0 {
 		return 0, true
 	}
-	if lr, ok := ed.Rect(snap.Len()); ok && local.Y >= lr.Y {
+	scrollY := ui.Untrack(ed.ScrollY)
+	cy := scrollY + float64(local.Y)
+	if cy <= 0 {
+		return 0, true
+	}
+	lineCount := snap.LineCount()
+	if cy >= ed.LineTop(lineCount) {
 		return snap.Len(), true
 	}
-	return 0, false
+	line := editorLineAtY(ed, lineCount, cy)
+	if _, ok := ed.Rect(snap.LineStart(line)); !ok {
+		found := false
+		for i := line - 1; i >= 0; i-- {
+			if _, vis := ed.Rect(snap.LineStart(i)); vis {
+				line = i
+				found = true
+				break
+			}
+		}
+		if !found {
+			for i := line + 1; i < lineCount; i++ {
+				if _, vis := ed.Rect(snap.LineStart(i)); vis {
+					line = i
+					found = true
+					break
+				}
+			}
+		}
+		if !found {
+			return snap.Len(), true
+		}
+	}
+	lineStart := snap.LineStart(line)
+	lineEnd := snap.LineEnd(line)
+	if lineStart == lineEnd {
+		return lineStart, true
+	}
+	textX := ed.TextX()
+	if local.X <= textX {
+		if off, ok := ed.OffsetAt(ui.Point{X: textX + 1, Y: local.Y}); ok {
+			return off, true
+		}
+		return lineStart, true
+	}
+	sr, ok1 := ed.Rect(lineStart)
+	er, ok2 := ed.Rect(lineEnd)
+	if ok1 && ok2 && sr.Y == er.Y {
+		return lineEnd, true
+	}
+	// Soft-wrapped line: find the last rune boundary on the visual row at local.Y.
+	text := snap.Line(line)
+	runeEnds := make([]int, 0, len(text)+1)
+	runeEnds = append(runeEnds, 0)
+	for off := 0; off < len(text); {
+		_, sz := utf8.DecodeRuneInString(text[off:])
+		if sz <= 0 {
+			sz = 1
+		}
+		off += sz
+		runeEnds = append(runeEnds, off)
+	}
+	lo, hi := 0, len(runeEnds)-1
+	for lo < hi {
+		mid := (lo + hi + 1) / 2
+		rr, ok := ed.Rect(lineStart + runeEnds[mid])
+		if !ok || rr.Y <= local.Y {
+			lo = mid
+		} else {
+			hi = mid - 1
+		}
+	}
+	return lineStart + runeEnds[lo], true
 }
 
 func (a *app) bindEditorFileDrop(el ui.Element, g *editorGroup, d *document) {
+	if paint := a.bindEditorFileDropPainter(el, g, d); paint != nil {
+		el.DrawOver(paint)
+	}
+}
+
+func (a *app) bindEditorFileDropPainter(el ui.Element, g *editorGroup, d *document) func(p *ui.Painter, r ui.Rect) {
 	if d == nil || d.edit == nil {
-		return
+		return nil
 	}
 	c := ui.Current()
+	sticky := &editorStickyTracker{langs: a.langs}
+	currentStickyH := func() float32 {
+		if d.edit == nil || d.buffer == nil {
+			return 0
+		}
+		return sticky.height(d.edit, d.buffer.Snapshot(), el.Bounds().H)
+	}
 	var (
 		externalHover    bool
 		dropActive       bool
@@ -304,7 +386,7 @@ func (a *app) bindEditorFileDrop(el ui.Element, g *editorGroup, d *document) {
 		}
 	})
 	updateCaretAt := func(at ui.Point) bool {
-		if off, ok := editorDropOffsetAt(d.edit, el, at); ok {
+		if off, ok := editorDropOffsetAtBelowSticky(d.edit, el, at, currentStickyH()); ok {
 			if !dropActive || !hasOffset || dropOffset != off {
 				dropActive, hasOffset, dropOffset = true, true, off
 				el.Repaint()
@@ -388,7 +470,11 @@ func (a *app) bindEditorFileDrop(el ui.Element, g *editorGroup, d *document) {
 		explorerDragging = true
 		updateExplorerHover(at)
 	})
-	el.DrawOver(func(p *ui.Painter, r ui.Rect) {
+	drawDrop := func(p *ui.Painter, r ui.Rect) {
+		var stickyH float32
+		if d.edit != nil && d.buffer != nil {
+			stickyH = sticky.height(d.edit, d.buffer.Snapshot(), r.H)
+		}
 		drawDropPill := func(label string) {
 			if label == "" || r.W < 80 || r.H < 40 {
 				return
@@ -397,7 +483,7 @@ func (a *app) bindEditorFileDrop(el ui.Element, g *editorGroup, d *document) {
 			pillW := layout.Width + 20
 			pillH := layout.Height + 10
 			pillX := r.X + max(8, (r.W-pillW)/2)
-			pillY := r.Y + 10
+			pillY := r.Y + min(stickyH+10, max(10, r.H-pillH-10))
 			pillRect := ui.Rect{X: pillX, Y: pillY, W: pillW, H: pillH}
 			pal := ui.Untrack(a.currentPalette)
 			pillBG := pal.tooltipBG
@@ -412,13 +498,19 @@ func (a *app) bindEditorFileDrop(el ui.Element, g *editorGroup, d *document) {
 			p.Text(layout, pillX+10, pillY+5, ink)
 		}
 		if dropActive && hasOffset {
-			if cr, ok := d.edit.Rect(dropOffset); ok {
-				x := r.X + cr.X
-				y := r.Y + cr.Y
-				h := max(float32(14), cr.H)
-				p.Fill(ui.Rect{X: x - 1, Y: y, W: 2, H: h}, blue, 1)
-				p.Fill(ui.Rect{X: x - 3, Y: y - 1, W: 6, H: 2}, blue, 1)
-				p.Fill(ui.Rect{X: x - 3, Y: y + h - 1, W: 6, H: 2}, blue, 1)
+			gutterW := d.edit.GutterWidth()
+			caretClip := ui.Rect{X: r.X + gutterW, Y: r.Y + stickyH, W: max(0, r.W-gutterW), H: max(0, r.H-stickyH)}
+			if caretClip.W > 0 && caretClip.H > 0 {
+				if cr, ok := d.edit.Rect(dropOffset); ok {
+					p.Clip(caretClip, 0, func() {
+						x := r.X + cr.X
+						y := r.Y + cr.Y
+						h := max(float32(14), cr.H)
+						p.Fill(ui.Rect{X: x - 1, Y: y, W: 2, H: h}, blue, 1)
+						p.Fill(ui.Rect{X: x - 3, Y: y - 1, W: 6, H: 2}, blue, 1)
+						p.Fill(ui.Rect{X: x - 3, Y: y + h - 1, W: 6, H: 2}, blue, 1)
+					})
+				}
 			}
 			drawDropPill(loc.EditorDropInsertLink())
 			return
@@ -441,7 +533,7 @@ func (a *app) bindEditorFileDrop(el ui.Element, g *editorGroup, d *document) {
 				drawDropPill(loc.EditorDropOpenOrInsert())
 			}
 		}
-	})
+	}
 	el.OnDrop(func(drag explorerFileDrag, at ui.Point) {
 		explorerDragging = false
 		explorerSide = dropNone
@@ -451,7 +543,7 @@ func (a *app) bindEditorFileDrop(el ui.Element, g *editorGroup, d *document) {
 			return
 		}
 		if canInsertMarkdown() {
-			off, ok := editorDropOffsetAt(d.edit, el, at)
+			off, ok := editorDropOffsetAtBelowSticky(d.edit, el, at, currentStickyH())
 			a.insertDroppedMarkdownFiles(d, drag.paths, off, ok)
 			return
 		}
@@ -477,6 +569,7 @@ func (a *app) bindEditorFileDrop(el ui.Element, g *editorGroup, d *document) {
 		}
 		a.openPath(files[0])
 	})
+	return drawDrop
 }
 
 func (a *app) openFilesInGroup(g *editorGroup, side editorDrop, paths []string) {
@@ -485,7 +578,7 @@ func (a *app) openFilesInGroup(g *editorGroup, side editorDrop, paths []string) 
 	}
 	root := a.root.Peek()
 	dest := g
-	if dest == nil || !slices.Contains(a.tabs.layout.Peek().groups(), dest) {
+	if dest == nil || !a.tabs.containsGroup(dest) {
 		dest = a.tabs.active.Peek()
 	}
 	if side != dropNone && side != dropCenter && dest != nil && dest.current() != nil {
@@ -508,7 +601,7 @@ func (a *app) openFilesInGroup(g *editorGroup, side editorDrop, paths []string) 
 				return
 			}
 			if d != nil {
-				if !slices.Contains(a.tabs.layout.Peek().groups(), dest) {
+				if !a.tabs.containsGroup(dest) {
 					dest = a.tabs.active.Peek()
 				}
 				if dest != nil {
