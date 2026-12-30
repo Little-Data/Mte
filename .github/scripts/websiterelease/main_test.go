@@ -21,7 +21,9 @@ func TestBuildReleaseData(t *testing.T) {
 	}
 	if err := os.WriteFile(goModPath, []byte(`module mte
 
-go 1.27.5
+go 1.27.3
+
+toolchain go1.27.5
 
 require (
 	github.com/egoist/mygo v1.0.0-beta.14
@@ -63,8 +65,8 @@ require (
 	if got.Date != "2026-12-30" {
 		t.Fatalf("Date = %q, want 2026-12-30", got.Date)
 	}
-	if got.GoVersion != "1.27.5" {
-		t.Fatalf("GoVersion = %q, want 1.27.5", got.GoVersion)
+	if got.GoVersion != "1.27.3" {
+		t.Fatalf("GoVersion = %q, want 1.27.3", got.GoVersion)
 	}
 	if got.MyGoVersion != "v1.0.0-beta.14" {
 		t.Fatalf("MyGoVersion = %q, want v1.0.0-beta.14", got.MyGoVersion)

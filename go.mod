@@ -1,6 +1,8 @@
 module mte
 
-go 1.27.5
+go 1.27.3
+
+toolchain go1.27.5
 
 tool github.com/egoist/mygo/cmd/mygo
 
