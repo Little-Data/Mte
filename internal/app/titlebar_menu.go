@@ -60,27 +60,63 @@ func (a *app) quit() {
 	mygo.App.Quit()
 }
 
-// titleMenuLayout computes how many top-level menus fit directly on the
-// Windows/Linux title bar (overflowing the rest into a "⋯" button) and the
-// width of the centered Quick Open pill.
-func titleMenuLayout(avail float32, total int) (visible int, searchW float32) {
+type titlebarSpec struct {
+	visibleMenus   int
+	collapseLayout bool
+	searchWidth    float32
+}
+
+// computeTitlebarLayout computes VS Code-style responsive titlebar collapsing
+// for both Windows/Linux (with in-window menus) and macOS (without in-window
+// menus), calibrated to the main window minimum width (740px).
+//
+// On Windows/Linux, wide windows show all menus inline, medium windows overflow
+// trailing menus into "⋯", compact windows collapse all menus into a single
+// hamburger menu button ("≡", visibleMenus == 0), and small windows (< ~860px,
+// including MinWidth 740px) also collapse the three layout toggles into a
+// single layout controls popover button.
+// On macOS, small windows (< ~860px, including MinWidth 740px) collapse the
+// three layout toggles into the same layout controls popover button.
+func computeTitlebarLayout(avail float32, showMenu bool, totalMenus int) titlebarSpec {
+	if !showMenu {
+		if avail <= 0 || avail >= 820 {
+			return titlebarSpec{searchWidth: 410}
+		}
+		if avail >= 760 {
+			return titlebarSpec{searchWidth: min(410, max(280, avail-380))}
+		}
+		return titlebarSpec{
+			collapseLayout: true,
+			searchWidth:    max(120, min(340, avail-240)),
+		}
+	}
 	if avail <= 0 {
-		return total, 410
+		return titlebarSpec{visibleMenus: totalMenus, searchWidth: 410}
 	}
 	switch {
-	case avail >= 950:
-		return total, 410
-	case avail >= 820:
-		return total, min(410, max(280, avail-540))
-	case avail >= 740:
-		return min(5, total), min(320, max(230, avail-505))
-	case avail >= 660:
-		return min(4, total), min(280, max(200, avail-450))
-	case avail >= 570:
-		return min(3, total), min(240, max(175, avail-390))
+	case avail >= 1000:
+		return titlebarSpec{visibleMenus: totalMenus, searchWidth: 410}
+	case avail >= 860:
+		return titlebarSpec{visibleMenus: totalMenus, searchWidth: min(410, max(260, avail-590))}
+	case avail >= 780:
+		return titlebarSpec{visibleMenus: min(5, totalMenus), searchWidth: min(300, max(220, avail-555))}
+	case avail >= 700:
+		return titlebarSpec{visibleMenus: 0, searchWidth: min(360, max(240, avail-300))}
 	default:
-		return min(2, total), max(140, min(180, avail-330))
+		return titlebarSpec{
+			visibleMenus:   0,
+			collapseLayout: true,
+			searchWidth:    max(120, min(320, avail-240)),
+		}
 	}
+}
+
+// titleMenuLayout computes how many top-level menus fit directly on the
+// Windows/Linux title bar (overflowing the rest into a "⋯" or "≡" button) and
+// the width of the centered Quick Open pill.
+func titleMenuLayout(avail float32, total int) (visible int, searchW float32) {
+	spec := computeTitlebarLayout(avail, true, total)
+	return spec.visibleMenus, spec.searchWidth
 }
 
 func (a *app) titleBrandIcon() {
@@ -177,7 +213,12 @@ func (a *app) titleMenuBar(visibleCount *ui.Memo[int]) {
 			})
 		}
 		moreOpen := opens[moreIdx]
-		ui.ButtonBase().Label(loc.MoreMenus()).Tooltip(loc.MoreMenus()).KeepFocus().
+		ui.ButtonBase().Label(loc.MoreMenus()).Tooltip(func() string {
+			if visibleCount.Get() == 0 {
+				return loc.MenuBar()
+			}
+			return loc.MoreMenus()
+		}).KeepFocus().
 			Hidden(func() bool { return visibleCount.Get() >= len(menus) }).
 			Style(tool, s.TextColor(ink), a.whenTheme(moreOpen.Get, tpTitleMenuOpen)).
 			OnHover(switchOnHover(moreIdx)).
@@ -193,7 +234,12 @@ func (a *app) titleMenuBar(visibleCount *ui.Memo[int]) {
 				Item:      titleMenuItemStyle,
 				Separator: titleMenuSepStyle,
 			}).Children(func() {
-			icon(searchMoreIcon, 16)
+			ui.Icon(func() *ui.SVG {
+				if visibleCount.Get() == 0 {
+					return menuIcon.svg()
+				}
+				return searchMoreIcon.svg()
+			}).Style(s.Width(16), s.Height(16), s.NoShrink(true))
 		})
 	})
 }

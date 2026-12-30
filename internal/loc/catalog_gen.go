@@ -18213,3 +18213,15 @@ func CsvStatusSelection(rows string, cols string) string {
 func (msgs Messages) CsvStatusSelection(rows string, cols string) string {
 	return Catalog.Format(msgs.locale, "csvStatusSelection", map[string]any{"rows": rows, "cols": cols})
 }
+
+// LayoutControls says "布局切换"
+// in the language the app shows.
+func LayoutControls() string {
+	return Catalog.Say("layoutControls", nil)
+}
+
+// LayoutControls says "布局切换"
+// in the language of msgs.
+func (msgs Messages) LayoutControls() string {
+	return Catalog.Format(msgs.locale, "layoutControls", nil)
+}

@@ -1513,5 +1513,6 @@
   "csvStatusSummary": "{rows} 行 × {cols} 列",
   "csvStatusHeaderCell": "表头, 列 {col}",
   "csvStatusCell": "行 {row}, 列 {col}",
-  "csvStatusSelection": "已选 {rows} × {cols}"
+  "csvStatusSelection": "已选 {rows} × {cols}",
+  "layoutControls": "布局切换"
 }
