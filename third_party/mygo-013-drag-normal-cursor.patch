@@ -1,0 +1,73 @@
+diff --git a/internal/windows/surface_cursor_test.go b/internal/windows/surface_cursor_test.go
+index b8e73ba..a07cdee 100644
+--- a/internal/windows/surface_cursor_test.go
++++ b/internal/windows/surface_cursor_test.go
+@@ -202,3 +202,36 @@ func TestSurfaceMouseLeaveDuringDragPreservesOSCursor(t *testing.T) {
+ 		t.Fatalf("OS cursor after drag = %#x, want default cursor %#x", got, defaultCur)
+ 	}
+ }
++
++// TestGiveFeedbackKeepsNormalCursorWithoutDropEffect checks that GiveFeedback
++// gives OLE no effect to draw its no-drop cursor with when nothing takes the
++// drag (a tab torn out of the window), and still defers to OLE's cursors for
++// a real one.
++func TestGiveFeedbackKeepsNormalCursorWithoutDropEffect(t *testing.T) {
++	runtime.LockOSThread()
++	defer runtime.UnlockOSThread()
++
++	procGetCursor := user32.NewProc("GetCursor")
++	defaultCur := cursorHandle(platform.CursorDefault)
++	if defaultCur == 0 {
++		t.Fatalf("unexpected default cursor handle %#x", defaultCur)
++	}
++	original, _, _ := procGetCursor.Call()
++	defer procSetCursor.Call(original)
++
++	// No effect: the source keeps the normal cursor itself, for OLE's scroll
++	// bit alone counts as none.
++	for _, effect := range []uintptr{dropEffectNone, 0x80000000} {
++		if got := giveFeedback(effect); got != sOK {
++			t.Fatalf("giveFeedback(%#x) = %#x, want sOK so OLE draws no no-drop cursor", effect, got)
++		}
++	}
++	if got, _, _ := procGetCursor.Call(); got != defaultCur {
++		t.Fatalf("OS cursor without an effect = %#x, want default cursor %#x", got, defaultCur)
++	}
++	for _, effect := range []uintptr{dropEffectMove, dropEffectCopy} {
++		if got := giveFeedback(effect); got != dragDefaultCursors {
++			t.Fatalf("giveFeedback(%#x) = %#x, want DRAGDROP_S_USEDEFAULTCURSORS", effect, got)
++		}
++	}
++}
+diff --git a/internal/windows/surface_drag.go b/internal/windows/surface_drag.go
+index 429c2cc..1a9b2aa 100644
+--- a/internal/windows/surface_drag.go
++++ b/internal/windows/surface_drag.go
+@@ -255,7 +255,7 @@ func initDataSource() {
+ 			}
+ 			return sOK
+ 		}),
+-		syscall.NewCallback(func(this, effect uintptr) uintptr { return dragDefaultCursors }),
++		syscall.NewCallback(func(this, effect uintptr) uintptr { return giveFeedback(effect) }),
+ 	}
+ 	formatEnumVtbl = [7]uintptr{
+ 		syscall.NewCallback(func(this, riid, out uintptr) uintptr { return query(this, riid, out, iidIEnumFormatEtc) }),
+@@ -299,6 +299,18 @@ func initDataSource() {
+ 	}
+ }
+ 
++// giveFeedback is IDropSource::GiveFeedback. With no effect for OLE to show
++// it keeps the normal cursor instead of OLE's no-drop one, which a drag
++// leaving the window (a tab torn out) would show the whole way; a real effect
++// keeps OLE's move and copy cursors.
++func giveFeedback(effect uintptr) uintptr {
++	if effect&0x7FFFFFFF == 0 { // DROPEFFECT_NONE, without OLE's scroll bit
++		procSetCursor.Call(cursorHandle(platform.CursorDefault))
++		return sOK
++	}
++	return dragDefaultCursors
++}
++
+ func newFormatEnum(formats []formatEtc, n int) uintptr {
+ 	e := &formatEnum{vtbl: &formatEnumVtbl, refs: 1, formats: slices.Clone(formats), n: n}
+ 	p := uintptr(unsafe.Pointer(e))
