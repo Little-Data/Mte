@@ -25,6 +25,7 @@ type workspaceSession struct {
 	Root    string
 	Files   []sessionFile
 	Layout  *sessionLayout
+	Aux     []*sessionLayout `json:",omitempty"`
 }
 
 type sessionFile struct {
@@ -81,7 +82,7 @@ func (s *workspaceSession) exceedsLimit() bool {
 
 func (s *workspaceSession) write(store settings.Store) error {
 	path := sessionPath(store, s.Root)
-	if len(s.Files) == 0 && s.Layout == nil {
+	if len(s.Files) == 0 && s.Layout == nil && len(s.Aux) == 0 {
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}

@@ -1514,5 +1514,10 @@
   "csvStatusHeaderCell": "表头, 列 {col}",
   "csvStatusCell": "行 {row}, 列 {col}",
   "csvStatusSelection": "已选 {rows} × {cols}",
-  "layoutControls": "布局切换"
+  "layoutControls": "布局切换",
+  "moveIntoNewWindow": "移至新窗口",
+  "moveToMainWindow": "移回主窗口",
+  "mergeWindowIntoMain": "合并回主窗口",
+  "toggleAlwaysOnTop": "窗口置顶",
+  "toggleCompactMode": "紧凑模式"
 }

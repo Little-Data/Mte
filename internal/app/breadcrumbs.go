@@ -26,7 +26,7 @@ func crumbSeparator() {
 }
 
 func (a *app) breadcrumbs(g *editorGroup, view documentView) {
-	ui.Show(func() bool { return a.prefs.get(breadcrumbsEnabled, workspaceScope) == "true" }, func() {
+	ui.Show(func() bool { return !a.isCompactGroup(g) && a.prefs.get(breadcrumbsEnabled, workspaceScope) == "true" }, func() {
 		ui.Row().Role(ui.RoleNavigation).Label(loc.Breadcrumbs()).Style(fixedRow, s.Width(s.Fill),
 			s.Height(24), s.PaddingX(8), s.Gap(6)).Children(func() {
 			ui.Row().Style(fixedRow, flex, s.Width(0), s.Height(s.Fill), s.Overflow(s.ScrollX)).

@@ -41,7 +41,7 @@ func (a *app) view() {
 	ui.Watch(func() string {
 		var b strings.Builder
 		b.WriteString(a.root.Get())
-		for _, g := range a.tabs.layout.Get().groups() {
+		for _, g := range a.tabs.allGroups() {
 			for _, d := range g.tabs.Get() {
 				if d.diff != nil || d.edit == nil || d.forcedBinary || d.isUntitled() {
 					continue
@@ -359,7 +359,7 @@ func (a *app) activityBar() {
 
 func (a *app) editors() {
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinWidth(0), s.Background(canvas)).Children(func() {
-		ui.Show(func() bool { return len(a.tabs.Get()) > 0 || a.searchOptions.preview.Get() != nil }, func() {
+		ui.Show(func() bool { return a.tabs.hasMainTabs() || a.searchOptions.preview.Get() != nil }, func() {
 			ui.DynamicOn(a.tabs.layout.Get, a.editorLayout)
 		}, a.welcome)
 	})
@@ -392,7 +392,9 @@ func (a *app) editorPane(g *editorGroup) {
 		}
 	})
 	pane.Children(func() {
-		a.tabbar(g)
+		ui.Show(func() bool { return !a.isCompactGroup(g) }, func() {
+			a.tabbar(g)
+		})
 		// Keep the source mounted to preserve unsaved edits, scroll and selection.
 		preview := func() comparisonEditor { return a.previewFor(g) }
 		ui.DynamicOn(preview, func(p comparisonEditor) {
@@ -453,7 +455,16 @@ func (a *app) tabbar(g *editorGroup) {
 			a.selectGroup(g)
 		})
 		tabs.List.Style(s.Grow(1), s.Width(0), s.NoShrink(false), s.Height(s.Fill), s.Overflow(s.ScrollX), s.Align(s.Stretch)).
-			ScrollbarStyle(ui.ScrollbarStyle{TrackWidth: 3, ThumbWidth: 3}).Children(func() {
+			ScrollbarStyle(ui.ScrollbarStyle{TrackWidth: 3, ThumbWidth: 3}).
+			OnPointer(func(ev ui.PointerEvent) {
+				if ev.Kind == ui.PointerPress && ev.Button == 0 {
+					a.selectGroup(g)
+					if ev.Clicks == 2 {
+						a.dismissComparison()
+						a.newUntitled()
+					}
+				}
+			}).Children(func() {
 			ui.For(g.tabs, func(d *document) *document { return d }, func(d *document) {
 				if d.pinned == nil {
 					d.pinned = ui.NewSignal(false)
@@ -466,7 +477,7 @@ func (a *app) tabbar(g *editorGroup) {
 				if d.panelView != "" {
 					a.attachViewDrag(tab, d.panelView)
 				} else {
-					tab.Drag(d)
+					a.attachTabDrag(tab, d)
 				}
 				elements[d] = tab
 				ui.OnCleanup(func() { delete(elements, d) })
@@ -714,7 +725,7 @@ func (a *app) statusbar() {
 			if a.searchOptions.preview.Get() != nil || a.localHistory.Get() != nil {
 				return statusView{preview: true}
 			}
-			return statusView{documentView: a.currentView()}
+			return statusView{documentView: a.tabs.mainCurrentView()}
 		}, func(view statusView) {
 			if view.preview {
 				diffEditorPane{}.RenderStatus(a, nil)

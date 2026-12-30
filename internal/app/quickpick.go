@@ -25,8 +25,13 @@ type statusPicker struct {
 	onCancel  func()
 }
 
+func (a *app) showPicker(p *statusPicker) {
+	a.setModalHost(a.focusedAux)
+	a.picker.Set(p)
+}
+
 func (a *app) pick(title string, items []pickItem, choose func(string)) {
-	a.picker.Set(&statusPicker{title: title, items: items, choose: choose})
+	a.showPicker(&statusPicker{title: title, items: items, choose: choose})
 }
 
 var (
@@ -71,7 +76,16 @@ func quickPickPanel(open *ui.Signal[bool], title string, content func()) {
 }
 
 func (a *app) pickerView() {
-	ui.DynamicOn(a.picker.Get, func(p *statusPicker) {
+	a.pickerViewFor(nil)
+}
+
+func (a *app) pickerViewFor(host *auxWindow) {
+	ui.DynamicOn(func() *statusPicker {
+		if !a.isModalHost(host) {
+			return nil
+		}
+		return a.picker.Get()
+	}, func(p *statusPicker) {
 		if p == nil {
 			return
 		}

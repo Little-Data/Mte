@@ -73,6 +73,9 @@ func filterKeybindings(rows []keyRow, search string, modified bool) []keyRow {
 
 func (a *app) openKeybindings() {
 	if a.canRunMenu(false) {
+		if a.focusedAux != nil {
+			a.focusMainWindow()
+		}
 		a.keys.open.Set(true)
 	}
 }

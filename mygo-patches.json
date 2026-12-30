@@ -13,6 +13,7 @@
     "third_party/mygo-008-data-drag-move.patch",
     "third_party/mygo-009-editor-scope-headerer.patch",
     "third_party/mygo-010-diff-split-resize.patch",
-    "third_party/mygo-011-drop-description-and-mods.patch"
+    "third_party/mygo-011-drop-description-and-mods.patch",
+    "third_party/mygo-012-drag-no-cancel-animation.patch"
   ]
 }

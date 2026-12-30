@@ -41,6 +41,9 @@ func (a *app) openSettingsAt(key string) {
 	if a.confirm.Peek() || a.picker.Peek() != nil {
 		return
 	}
+	if a.focusedAux != nil {
+		a.focusMainWindow()
+	}
 	a.prefs.dialog = settingsDialog{
 		large: ui.NewSignal(false), modified: ui.NewSignal(false),
 		scope: ui.NewSignal(userScope), section: ui.NewSignal(sectionCommon),

@@ -399,7 +399,7 @@ func (a *app) addTab(doc *document, line, col int, preview bool, replace *docume
 		// Reopening with another encoding replaces the shared buffer in
 		// every group. Leaving one view behind would allow a stale save.
 		if replace.edit != nil && doc.edit != nil && replace.textModel != doc.textModel {
-			for _, other := range a.tabs.layout.Peek().groups() {
+			for _, other := range a.tabs.peekAllGroups() {
 				if other == g {
 					continue
 				}
@@ -468,12 +468,17 @@ func (a *app) activateWithFocus(g *editorGroup, index, line, col int, focus bool
 		d.edit.GoTo(editor.Pos{Line: line - 1, Col: max(0, col-1)})
 		a.nav.record(locationOf(g, d), true)
 	}
-	if focus && same && d.edit != nil {
-		switch d.peekKind() {
-		case editorText:
-			g.editor.Focus()
-		case editorCSV:
-			g.focus()
+	if focus {
+		if w := a.tabs.windowOf(g); w != nil {
+			a.focusAuxWindow(w)
+		}
+		if same && d.edit != nil {
+			switch d.peekKind() {
+			case editorText:
+				g.editor.Focus()
+			case editorCSV:
+				g.focus()
+			}
 		}
 	}
 }
@@ -628,10 +633,10 @@ func (a *app) openFilesToSide(paths []string) {
 	root, src := a.root.Peek(), a.tabs.active.Peek()
 	var dest *editorGroup
 	ensureDest := func() *editorGroup {
-		if dest != nil && slices.Contains(a.tabs.layout.Peek().groups(), dest) {
+		if dest != nil && a.tabs.containsGroup(dest) {
 			return dest
 		}
-		groups := a.tabs.layout.Peek().groups()
+		groups := a.tabs.windowGroups(src)
 		if i := slices.Index(groups, src); i >= 0 && i+1 < len(groups) {
 			dest = groups[i+1]
 		} else if src.current() != nil {
@@ -1012,8 +1017,8 @@ func (a *app) closeCurrent() {
 		if !d.isPinned() {
 			a.closeTab(d)
 		}
-	} else if a.win != nil {
-		a.win.Close()
+	} else {
+		a.closeCurrentWindow()
 	}
 }
 
@@ -1060,6 +1065,7 @@ func (a *app) guardMany(targets []*document, proceed func()) {
 	a.pending = dirty
 	a.pendingGuard = targets
 	a.proceed = proceed
+	a.setModalHost(a.focusedAux)
 	a.confirm.Set(true)
 }
 
@@ -1074,7 +1080,22 @@ func (a *app) confirmation() {
 			}
 		}
 	})
-	confirmDialog(a.confirm, func(bool) confirmation {
+	a.confirmationFor(nil)
+}
+
+func (a *app) confirmationFor(host *auxWindow) {
+	localOpen := ui.NewSignal(false)
+	ui.Watch(func() bool {
+		return a.confirm.Get() && a.isModalHost(host)
+	}, func(on, _ bool) {
+		localOpen.Set(on)
+	})
+	ui.Watch(localOpen.Get, func(on, was bool) {
+		if !on && was && a.confirm.Peek() && (a.modalHost == nil || a.modalHost.Peek() == host) {
+			a.confirm.Set(false)
+		}
+	})
+	confirmDialog(localOpen, func(bool) confirmation {
 		targets, pending, proceed := a.pendingGuard, a.pending, a.proceed
 		action := loc.Save()
 		if len(pending) > 1 {

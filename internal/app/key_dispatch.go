@@ -150,7 +150,7 @@ func (a *app) runWorkbench(id string) {
 		a.splitEditorTo(a.tabs.active.Peek(), side)
 	case "workbench.group1", "workbench.group2", "workbench.group3":
 		i := int(id[len(id)-1] - '1')
-		groups := a.tabs.layout.Peek().groups()
+		groups := a.tabs.windowGroups(a.tabs.active.Peek())
 		if i < len(groups) {
 			a.selectGroup(groups[i])
 			groups[i].focus()
@@ -224,7 +224,7 @@ func (k *keymapState) indexBindings() {
 	k.indexEditorKeys()
 }
 
-func (a *app) shortcuts() {
+func (a *app) bindWindowShortcuts() {
 	k := a.keys
 	// Register only the strokes that are active now, including when the
 	// welcome page has no focused child to receive OnKey.
@@ -259,6 +259,15 @@ func (a *app) shortcuts() {
 		}
 	})
 	ui.OnCleanup(a.endChord)
+}
+
+func (a *app) shortcuts() {
+	k := a.keys
+	type subscription struct {
+		version int
+		prefix  ui.KeyShortcut
+	}
+	a.bindWindowShortcuts()
 	if a.win != nil || a.manager != nil {
 		// Menu accelerators may win before the focused view, especially on
 		// Windows and Linux. Let the recorder or pending chord see those keys.

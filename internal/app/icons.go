@@ -163,9 +163,10 @@ const (
 	newFileIcon   uiIcon = "new-file"
 	newFolderIcon uiIcon = "new-folder"
 
-	pinnedIcon     uiIcon = "pinned"
-	navBackIcon    uiIcon = "nav-back"
-	navForwardIcon uiIcon = "nav-forward"
+	pinnedIcon      uiIcon = "pinned"
+	navBackIcon     uiIcon = "nav-back"
+	navForwardIcon  uiIcon = "nav-forward"
+	mergeWindowIcon uiIcon = "merge-window"
 
 	terminalIcon     uiIcon = "terminal"
 	killTerminalIcon uiIcon = "kill-terminal"

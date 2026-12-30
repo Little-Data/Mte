@@ -71,6 +71,15 @@ func (a *app) tabMenu(d *document) func(*ui.Menu) {
 		if d.panelView != "" {
 			m.Separator()
 			a.viewMoveMenu(m, d.panelView)
+		} else {
+			m.Separator()
+			a.scopedMenuItem(m, loc.MoveIntoNewWindow(), "workbench.moveTabToNewWindow").
+				Disabled(!a.canMoveTabToNewWindow(d)).
+				OnClick(func() { a.moveTabToNewWindow(d) })
+			if g, _ := a.tabs.locate(d); a.tabs.windowOf(g) != nil {
+				a.scopedMenuItem(m, loc.MoveToMainWindow(), "workbench.moveTabToMainWindow").
+					OnClick(func() { a.moveTabToMainWindow(d) })
+			}
 		}
 		if a.canShowLocalHistory(d) {
 			a.scopedMenuItem(m, loc.ShowLocalHistory(), "workbench.localHistory").OnClick(func() { a.showLocalHistory(d) })

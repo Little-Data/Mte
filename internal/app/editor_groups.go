@@ -105,32 +105,151 @@ func (l *editorLayout) replace(g *editorGroup, next *editorLayout) *editorLayout
 }
 
 type editorTabs struct {
-	layout  *ui.Signal[*editorLayout]
-	active  *ui.Signal[*editorGroup]
-	editors *editorRegistry
+	layout     *ui.Signal[*editorLayout]
+	active     *ui.Signal[*editorGroup]
+	mainActive *ui.Signal[*editorGroup]
+	aux        *ui.Signal[[]*auxWindow]
+	editors    *editorRegistry
+	onAuxEmpty func(*auxWindow)
 }
 
 func newEditorTabs() editorTabs {
 	g := newEditorGroup(nil)
-	return editorTabs{layout: ui.NewSignal(&editorLayout{group: g}), active: ui.NewSignal(g)}
+	return editorTabs{
+		layout:     ui.NewSignal(&editorLayout{group: g}),
+		active:     ui.NewSignal(g),
+		mainActive: ui.NewSignal(g),
+		aux:        ui.NewSignalFunc[[]*auxWindow](nil, nil),
+	}
 }
 
 func newEditorTabsWithRegistry(reg *editorRegistry) editorTabs {
 	g := newEditorGroup(nil)
 	g.editors = reg
-	return editorTabs{layout: ui.NewSignal(&editorLayout{group: g}), active: ui.NewSignal(g), editors: reg}
+	return editorTabs{
+		layout:     ui.NewSignal(&editorLayout{group: g}),
+		active:     ui.NewSignal(g),
+		mainActive: ui.NewSignal(g),
+		aux:        ui.NewSignalFunc[[]*auxWindow](nil, nil),
+		editors:    reg,
+	}
+}
+
+func (t editorTabs) allGroups() []*editorGroup {
+	groups := t.layout.Get().groups()
+	if t.aux == nil {
+		return groups
+	}
+	aux := t.aux.Get()
+	if len(aux) == 0 {
+		return groups
+	}
+	out := slices.Clone(groups)
+	for _, w := range aux {
+		out = append(out, w.layout.Get().groups()...)
+	}
+	return out
+}
+
+func (t editorTabs) peekAllGroups() []*editorGroup {
+	groups := t.layout.Peek().groups()
+	if t.aux == nil {
+		return groups
+	}
+	aux := t.aux.Peek()
+	if len(aux) == 0 {
+		return groups
+	}
+	out := slices.Clone(groups)
+	for _, w := range aux {
+		out = append(out, w.layout.Peek().groups()...)
+	}
+	return out
+}
+
+func (t editorTabs) hasMainTabs() bool {
+	for _, g := range t.layout.Get().groups() {
+		if len(g.tabs.Get()) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func (t editorTabs) windowOf(g *editorGroup) *auxWindow {
+	if g == nil || t.aux == nil {
+		return nil
+	}
+	for _, w := range t.aux.Peek() {
+		if slices.Contains(w.layout.Peek().groups(), g) {
+			return w
+		}
+	}
+	return nil
+}
+
+func (t editorTabs) windowGroups(g *editorGroup) []*editorGroup {
+	if w := t.windowOf(g); w != nil {
+		return w.layout.Peek().groups()
+	}
+	return t.layout.Peek().groups()
+}
+
+func (t editorTabs) layoutSignalFor(g *editorGroup) *ui.Signal[*editorLayout] {
+	if w := t.windowOf(g); w != nil {
+		return w.layout
+	}
+	return t.layout
+}
+
+func (t editorTabs) containsGroup(g *editorGroup) bool {
+	return g != nil && slices.Contains(t.peekAllGroups(), g)
+}
+
+func (t editorTabs) mainActiveGroup() *editorGroup {
+	groups := t.layout.Peek().groups()
+	if t.mainActive != nil {
+		if g := t.mainActive.Peek(); g != nil && slices.Contains(groups, g) {
+			return g
+		}
+	}
+	if len(groups) > 0 {
+		return groups[0]
+	}
+	return nil
+}
+
+func (t editorTabs) mainCurrentView() documentView {
+	var g *editorGroup
+	if t.mainActive != nil {
+		g = t.mainActive.Get()
+	}
+	if g == nil {
+		groups := t.layout.Get().groups()
+		if len(groups) > 0 {
+			g = groups[0]
+		}
+	}
+	if g == nil {
+		return documentView{}
+	}
+	return g.currentView()
 }
 
 // Search, replacement and workspace save guards visit each shared file
 // once, even when the first tab showing it is not the active view.
 func (t editorTabs) Get() []*document {
 	root := t.layout.Get()
-	if root.group != nil {
+	var aux []*auxWindow
+	if t.aux != nil {
+		aux = t.aux.Get()
+	}
+	if root.group != nil && len(aux) == 0 {
 		return root.group.tabs.Get()
 	}
 	var docs []*document
 	seen := make(map[*textModel]bool)
-	for _, g := range root.groups() {
+	for _, g := range t.allGroups() {
 		for _, d := range g.tabs.Get() {
 			if d.textModel != nil {
 				if seen[d.textModel] {
@@ -151,11 +270,14 @@ func (t editorTabs) Set(docs []*document) {
 	g := newEditorGroup(docs)
 	g.editors = t.editors
 	t.active.Set(g)
+	if t.mainActive != nil {
+		t.mainActive.Set(g)
+	}
 	t.layout.Set(&editorLayout{group: g})
 }
 
 func (t editorTabs) views(yield func(*document) bool) {
-	for _, g := range t.layout.Peek().groups() {
+	for _, g := range t.peekAllGroups() {
 		for _, d := range g.tabs.Peek() {
 			if !yield(d) {
 				return
@@ -211,7 +333,7 @@ func composingText(views []*document) bool {
 }
 
 func (t editorTabs) locate(d *document) (*editorGroup, int) {
-	for _, g := range t.layout.Peek().groups() {
+	for _, g := range t.peekAllGroups() {
 		if i := slices.Index(g.tabs.Peek(), d); i >= 0 {
 			return g, i
 		}
@@ -220,15 +342,43 @@ func (t editorTabs) locate(d *document) (*editorGroup, int) {
 }
 
 func (t editorTabs) closeEmpty(g *editorGroup) {
+	if len(g.tabs.Peek()) != 0 {
+		return
+	}
+	if w := t.windowOf(g); w != nil {
+		root := w.layout.Peek()
+		if root.group != nil {
+			if t.onAuxEmpty != nil {
+				t.onAuxEmpty(w)
+			}
+			return
+		}
+		next := root.replace(g, nil)
+		groups := next.groups()
+		at := slices.Index(root.groups(), g)
+		fallback := groups[min(at, len(groups)-1)]
+		if w.active.Peek() == g {
+			w.active.Set(fallback)
+		}
+		if t.active.Peek() == g {
+			t.active.Set(fallback)
+		}
+		w.layout.Set(next)
+		return
+	}
 	root := t.layout.Peek()
-	if root.group != nil || len(g.tabs.Peek()) != 0 {
+	if root.group != nil {
 		return
 	}
 	next := root.replace(g, nil)
+	groups := next.groups()
+	at := slices.Index(root.groups(), g)
+	fallback := groups[min(at, len(groups)-1)]
+	if t.mainActive != nil && t.mainActive.Peek() == g {
+		t.mainActive.Set(fallback)
+	}
 	if t.active.Peek() == g {
-		groups := next.groups()
-		at := slices.Index(root.groups(), g)
-		t.active.Set(groups[min(at, len(groups)-1)])
+		t.active.Set(fallback)
 	}
 	t.layout.Set(next)
 }
@@ -238,8 +388,19 @@ func (a *app) current() *document { return a.tabs.active.Get().current() }
 func (a *app) activeEditor() ui.Element { return a.tabs.active.Peek().editor }
 
 func (a *app) selectGroup(g *editorGroup) {
-	if a.terminals.maximized.Peek() {
-		a.restoreEditorArea(g)
+	if w := a.tabs.windowOf(g); w != nil {
+		a.focusedAux = w
+		if w.active.Peek() != g {
+			w.active.Set(g)
+		}
+	} else {
+		a.focusedAux = nil
+		if a.tabs.mainActive != nil && a.tabs.mainActive.Peek() != g {
+			a.tabs.mainActive.Set(g)
+		}
+		if a.terminals.maximized.Peek() {
+			a.restoreEditorArea(g)
+		}
 	}
 	if a.tabs.active.Peek() != g {
 		a.stopLoad()
@@ -266,10 +427,13 @@ func (a *app) transferTab(d *document, target *editorGroup, side editorDrop, bef
 		duplicate = false
 	}
 	source, from := a.tabs.locate(d)
-	root := a.tabs.layout.Peek()
-	if source == nil || side == dropNone || !slices.Contains(root.groups(), target) {
+	if source == nil || side == dropNone || !a.tabs.containsGroup(target) {
 		return
 	}
+	if a.draggedTab == d {
+		a.draggedTabHandled = true
+	}
+	crossWindow := a.tabs.windowOf(source) != a.tabs.windowOf(target)
 	switch side {
 	case dropTab:
 		before = min(max(0, before), len(target.tabs.Peek()))
@@ -288,6 +452,9 @@ func (a *app) transferTab(d *document, target *editorGroup, side editorDrop, bef
 		target, before = a.addEditorGroup(target, side), 0
 	}
 	a.stopLoad()
+	if crossWindow && !duplicate {
+		a.closeLSPPeek(d)
+	}
 	d.preview.Set(false)
 	if source != target && !duplicate {
 		source.remove(from)
@@ -320,7 +487,10 @@ func (a *app) transferTab(d *document, target *editorGroup, side editorDrop, bef
 		target.tabs.Set(slices.Insert(slices.Clone(tabs), before, d))
 	}
 	target.index.Set(before)
-	a.tabs.active.Set(target)
+	a.selectGroup(target)
+	if crossWindow {
+		a.focusGroupWindow(target)
+	}
 	if visible {
 		target.focus()
 	}
@@ -336,6 +506,7 @@ func (a *app) addEditorGroup(target *editorGroup, side editorDrop) *editorGroup 
 	if side == dropLeft || side == dropTop {
 		split.first, split.second = split.second, split.first
 	}
-	a.tabs.layout.Set(a.tabs.layout.Peek().replace(target, split))
+	layoutSig := a.tabs.layoutSignalFor(target)
+	layoutSig.Set(layoutSig.Peek().replace(target, split))
 	return added
 }

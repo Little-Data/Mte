@@ -255,7 +255,7 @@ func (a *app) writeVersion(d *document, enc textfile.Encoding, target string, do
 // the same editor and undo history in every view, just as for a rename.
 func (a *app) adoptSavePath(d *document, target string, file *textfile.File) {
 	d.file = file
-	for _, g := range a.tabs.layout.Peek().groups() {
+	for _, g := range a.tabs.peekAllGroups() {
 		if view := g.viewOf(d); view != nil {
 			tabs := slices.Clone(g.tabs.Peek())
 			view.preview.Set(false)

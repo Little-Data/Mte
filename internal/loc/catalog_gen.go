@@ -18225,3 +18225,63 @@ func LayoutControls() string {
 func (msgs Messages) LayoutControls() string {
 	return Catalog.Format(msgs.locale, "layoutControls", nil)
 }
+
+// MoveIntoNewWindow says "移至新窗口"
+// in the language the app shows.
+func MoveIntoNewWindow() string {
+	return Catalog.Say("moveIntoNewWindow", nil)
+}
+
+// MoveIntoNewWindow says "移至新窗口"
+// in the language of msgs.
+func (msgs Messages) MoveIntoNewWindow() string {
+	return Catalog.Format(msgs.locale, "moveIntoNewWindow", nil)
+}
+
+// MoveToMainWindow says "移回主窗口"
+// in the language the app shows.
+func MoveToMainWindow() string {
+	return Catalog.Say("moveToMainWindow", nil)
+}
+
+// MoveToMainWindow says "移回主窗口"
+// in the language of msgs.
+func (msgs Messages) MoveToMainWindow() string {
+	return Catalog.Format(msgs.locale, "moveToMainWindow", nil)
+}
+
+// MergeWindowIntoMain says "合并回主窗口"
+// in the language the app shows.
+func MergeWindowIntoMain() string {
+	return Catalog.Say("mergeWindowIntoMain", nil)
+}
+
+// MergeWindowIntoMain says "合并回主窗口"
+// in the language of msgs.
+func (msgs Messages) MergeWindowIntoMain() string {
+	return Catalog.Format(msgs.locale, "mergeWindowIntoMain", nil)
+}
+
+// ToggleAlwaysOnTop says "窗口置顶"
+// in the language the app shows.
+func ToggleAlwaysOnTop() string {
+	return Catalog.Say("toggleAlwaysOnTop", nil)
+}
+
+// ToggleAlwaysOnTop says "窗口置顶"
+// in the language of msgs.
+func (msgs Messages) ToggleAlwaysOnTop() string {
+	return Catalog.Format(msgs.locale, "toggleAlwaysOnTop", nil)
+}
+
+// ToggleCompactMode says "紧凑模式"
+// in the language the app shows.
+func ToggleCompactMode() string {
+	return Catalog.Say("toggleCompactMode", nil)
+}
+
+// ToggleCompactMode says "紧凑模式"
+// in the language of msgs.
+func (msgs Messages) ToggleCompactMode() string {
+	return Catalog.Format(msgs.locale, "toggleCompactMode", nil)
+}

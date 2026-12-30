@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"slices"
 
 	"github.com/egoist/mygo/ui"
 
@@ -91,6 +92,11 @@ func (a *app) captureSession(discard bool) *workspaceSession {
 		return out
 	}
 	s.Layout = capture(a.tabs.layout.Peek())
+	for _, w := range a.tabs.aux.Peek() {
+		if auxLayout := capture(w.layout.Peek()); auxLayout != nil {
+			s.Aux = append(s.Aux, auxLayout)
+		}
+	}
 	return s
 }
 
@@ -223,11 +229,45 @@ func (a *app) restoreTabs(s *workspaceSession, docs []*document) {
 		}
 		return &editorLayout{group: g}
 	}
-	if root := build(s.Layout); root != nil {
-		if active == nil {
+	var root *editorLayout
+	if s.Layout != nil {
+		root = build(s.Layout)
+	}
+	mainActive := active
+	for _, auxL := range s.Aux {
+		auxRoot := build(auxL)
+		if auxRoot == nil {
+			continue
+		}
+		if root == nil {
+			root = auxRoot
+			mainActive = active
+			continue
+		}
+		dest := mainActive
+		if dest == nil || !slices.Contains(root.groups(), dest) {
+			dest = root.groups()[0]
+		}
+		for _, g := range auxRoot.groups() {
+			for _, d := range g.tabs.Peek() {
+				if dest.viewOf(d) != nil {
+					continue
+				}
+				tabs := dest.tabs.Peek()
+				at := tabSlot(tabs, d.isPinned(), len(tabs))
+				dest.tabs.Set(slices.Insert(slices.Clone(tabs), at, d))
+			}
+		}
+	}
+	if root != nil {
+		active = mainActive
+		if active == nil || !slices.Contains(root.groups(), active) {
 			active = root.groups()[0]
 		}
 		a.tabs.active.Set(active)
+		if a.tabs.mainActive != nil {
+			a.tabs.mainActive.Set(active)
+		}
 		a.tabs.layout.Set(root)
 	}
 }

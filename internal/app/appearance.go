@@ -762,8 +762,11 @@ func (a *app) applyResolvedTheme(next *themePalette) {
 	// source is set before App.Run, before the native window exists.
 	if a.manager != nil {
 		a.manager.syncTheme(a)
-	} else if a.win != nil && mygo.Theme.Source() != next.mode {
-		mygo.Theme.SetSource(next.mode)
+	} else if a.win != nil {
+		if mygo.Theme.Source() != next.mode {
+			mygo.Theme.SetSource(next.mode)
+		}
+		a.syncAuxThemes(next.mode)
 	}
 	applyPaletteToContext(ui.Current(), next)
 	a.refreshThemedViews(next)
@@ -974,7 +977,7 @@ func (a *app) openThemePicker() {
 		addGroup(customs, loc.ThemeGroupCustom())
 	}
 
-	a.picker.Set(&statusPicker{
+	a.showPicker(&statusPicker{
 		title:     loc.ThemePickerTitle(),
 		items:     items,
 		initial:   current,

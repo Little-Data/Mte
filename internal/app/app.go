@@ -71,7 +71,13 @@ type app struct {
 	treeRefresh        *ui.Signal[int]
 	watchFiles         watchFilesFunc
 
-	tabs            editorTabs
+	tabs              editorTabs
+	focusedAux        *auxWindow
+	modalHost         *ui.Signal[*auxWindow]
+	auxHooks          *auxWindowHooks
+	nativeTabDrag   *bool
+	draggedTab      *document
+	draggedTabHandled bool
 	terminals       terminalPanel
 	dock            *workbenchDock
 	output          *outputManager
@@ -173,10 +179,17 @@ func newWorkbenchWithLanguages(root string, history *openHistory, langs *languag
 		formatter: newFormatterManager(history.store),
 		mdImages:  newMarkdownImageStore(),
 		loading:   ui.NewSignal(false), picker: ui.NewSignal[*statusPicker](nil),
-		confirm: ui.NewSignal(false), updateAvailable: ui.NewSignal(""),
+		modalHost: ui.NewSignal[*auxWindow](nil),
+		confirm:   ui.NewSignal(false), updateAvailable: ui.NewSignal(""),
 	}
 	cc, tc := a.effectiveThemeCustomizations()
 	a.theme = newThemeState(themes, a.pref(colorTheme), cc, tc)
+	a.tabs.onAuxEmpty = func(w *auxWindow) {
+		w.allowClose = true
+		w.suppressHistory = true
+		a.removeAuxWindow(w)
+		a.closeAuxWindowHandle(w, a.draggedTab != nil)
+	}
 	return a
 }
 
@@ -291,6 +304,7 @@ func (a *app) openPath(path string) {
 		a.leaveSession()
 		a.returnAllEditorViews()
 		a.releaseAllTabResources()
+		a.closeAllAuxWindows()
 		a.tabs.Set(nil)
 		a.files.clip.Set(fileClip{})
 		a.files.compare = ""
@@ -312,6 +326,7 @@ func (a *app) closeFolder() {
 		a.leaveSession()
 		a.returnAllEditorViews()
 		a.releaseAllTabResources()
+		a.closeAllAuxWindows()
 		a.tabs.Set(nil)
 		a.files.clip.Set(fileClip{})
 		a.files.compare = ""
@@ -527,6 +542,9 @@ func (a *app) menu(goos string) *mygo.Menu {
 
 func (a *app) onClose(e *mygo.CloseEvent) {
 	if a.allowClose || (!a.sessionEnabled() && !hasChanges(a.tabs.Peek())) {
+		if !e.Quitting {
+			a.closeAllAuxWindows()
+		}
 		return
 	}
 	e.PreventDefault()
@@ -544,6 +562,7 @@ func (a *app) onClose(e *mygo.CloseEvent) {
 					mygo.App.Quit()
 				}
 			} else {
+				a.closeAllAuxWindows()
 				a.win.Close()
 			}
 		})

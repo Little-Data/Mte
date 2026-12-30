@@ -42,7 +42,23 @@ func newQuickOpenState() quickOpenState {
 	}
 }
 
-func (a *app) quickOpen() { a.quick.open.Set(true) }
+func (a *app) setModalHost(host *auxWindow) {
+	if a.modalHost != nil {
+		a.modalHost.Set(host)
+	}
+}
+
+func (a *app) isModalHost(host *auxWindow) bool {
+	if a.modalHost == nil {
+		return host == nil
+	}
+	return a.modalHost.Get() == host
+}
+
+func (a *app) quickOpen() {
+	a.setModalHost(a.focusedAux)
+	a.quick.open.Set(true)
+}
 
 func (a *app) quickMode(prefix string) {
 	q := &a.quick
@@ -164,7 +180,28 @@ func (a *app) quickOpenView() {
 		}
 		q.recent = slices.Insert(q.recent[:min(19, len(q.recent))], 0, d.path)
 	})
-	quickPickPanel(q.open, loc.QuickOpenFile(), func() {
+	a.quickOpenDialogFor(nil)
+	ui.Watch(q.open.Get, func(open, _ bool) {
+		if !open {
+			q.cancelJump()
+		}
+	})
+}
+
+func (a *app) quickOpenDialogFor(host *auxWindow) {
+	q := &a.quick
+	localOpen := ui.NewSignal(false)
+	ui.Watch(func() bool {
+		return q.open.Get() && a.isModalHost(host)
+	}, func(on, _ bool) {
+		localOpen.Set(on)
+	})
+	ui.Watch(localOpen.Get, func(on, was bool) {
+		if !on && was && q.open.Peek() && (a.modalHost == nil || a.modalHost.Peek() == host) {
+			q.open.Set(false)
+		}
+	})
+	quickPickPanel(localOpen, loc.QuickOpenFile(), func() {
 		initial := q.initial
 		q.initial = ""
 		if q.jump.Peek() != nil {
@@ -239,11 +276,6 @@ func (a *app) quickOpenView() {
 				}
 			}
 		})
-	})
-	ui.Watch(q.open.Get, func(open, _ bool) {
-		if !open {
-			q.cancelJump()
-		}
 	})
 }
 

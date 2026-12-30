@@ -685,7 +685,7 @@ func (a *app) pickImageZoom(d *document) {
 			}
 		})
 	}
-	a.picker.Set(&statusPicker{
+	a.showPicker(&statusPicker{
 		title: loc.ImageZoomSelect(),
 		items: items,
 		choose: func(id string) {
