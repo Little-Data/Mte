@@ -576,10 +576,10 @@ func (s *Store) CheckChange() (ChangeKind, Fingerprint, error) {
 		}
 		return ChangeReplaced, cur, nil
 	}
-	if newSize == prev.Size && newMod == prev.ModTimeNano {
-		return ChangeNone, prev, nil
-	}
 
+	// Always verify the lightweight 8 KiB head+tail sample even when size and
+	// mtime match, because Windows NTFS/FAT32 mtime resolution (~15.6ms to 2s)
+	// can miss rapid same-size in-place rewrites within the same clock tick.
 	cur, err := computeFingerprint(f, newSize, newMod)
 	if err != nil {
 		return ChangeReplaced, Fingerprint{}, err

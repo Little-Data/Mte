@@ -300,14 +300,16 @@ func verifyUnchanged(path string, expected Fingerprint) error {
 	if err != nil {
 		return err
 	}
-	if info.Size() == expected.Size && info.ModTime().UnixNano() == expected.ModTimeNano {
-		return nil
+	if info.Size() != expected.Size {
+		return ErrExternalModified
 	}
+	// Always verify the lightweight 8 KiB head+tail sample so rapid same-size
+	// external edits within a coarse Windows mtime tick are never missed.
 	cur, err := computeFingerprint(f, info.Size(), info.ModTime().UnixNano())
 	if err != nil {
 		return err
 	}
-	if cur.Size != expected.Size || cur.HeadHash != expected.HeadHash || cur.TailHash != expected.TailHash {
+	if cur.HeadHash != expected.HeadHash || cur.TailHash != expected.TailHash {
 		return ErrExternalModified
 	}
 	return nil
