@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/egoist/mygo/ui/editor"
 
@@ -13,23 +12,19 @@ import (
 )
 
 // lspCompletionItems adapts generic LSP completion items to MyGo's native
-// completion menu. When buffer is non-nil, TextEdit ranges are reconciled
-// against [req.Offset-len(req.Prefix), req.Offset]; edits that cannot be
-// represented as a prefix replacement fall back to InsertText or Label.
+// completion menu. When buffer is non-nil, valid TextEdit ranges are mapped to
+// per-item editor.Completion.Range byte ranges (including edits that start
+// before the typed prefix or extend past the caret); invalid edits fall back to
+// InsertText or Label.
 // The caller remains responsible for requesting the server and checking the
 // document version before showing the result.
 func lspCompletionItems(buffer *editor.Buffer, req editor.CompletionRequest, items []lsp.CompletionItem, encoding lsp.PositionEncoding) []editor.Completion {
-	var (
-		text        string
-		lineIndex   *lsp.LineIndex
-		prefixStart = req.Offset - len(req.Prefix)
-		caret       = req.Offset
-	)
-	if buffer != nil && prefixStart >= 0 {
+	var lineIndex *lsp.LineIndex
+	if buffer != nil {
 		for _, item := range items {
 			if item.TextEdit != nil {
-				text = buffer.String()
-				if caret <= len(text) {
+				text := buffer.String()
+				if req.Offset <= len(text) {
 					lineIndex, _ = lsp.NewLineIndex(text)
 				}
 				break
@@ -42,7 +37,7 @@ func lspCompletionItems(buffer *editor.Buffer, req editor.CompletionRequest, ite
 		if item.Label == "" {
 			continue
 		}
-		insert, ok := resolveLSPCompletionTextEdit(text, lineIndex, prefixStart, caret, item.TextEdit, encoding)
+		insert, editRange, ok := resolveLSPCompletionTextEdit(lineIndex, item.TextEdit, encoding)
 		if !ok {
 			insert = item.InsertText
 		}
@@ -52,6 +47,7 @@ func lspCompletionItems(buffer *editor.Buffer, req editor.CompletionRequest, ite
 			Kind:          lspCompletionKind(item.Kind),
 			Documentation: lspDocumentation(item.Documentation),
 			FilterText:    item.FilterText,
+			Range:         editRange,
 		}
 		if item.InsertTextFormat == lsp.InsertTextFormatSnippet {
 			source := insert
@@ -60,6 +56,8 @@ func lspCompletionItems(buffer *editor.Buffer, req editor.CompletionRequest, ite
 			}
 			if snippet, err := editor.ParseSnippet(source); err == nil {
 				comp.Snippet = snippet
+			} else {
+				comp.Range = nil
 			}
 		} else {
 			comp.Insert = insert
@@ -69,32 +67,19 @@ func lspCompletionItems(buffer *editor.Buffer, req editor.CompletionRequest, ite
 	return out
 }
 
-func resolveLSPCompletionTextEdit(text string, idx *lsp.LineIndex, prefixStart, caret int, edit *lsp.TextEdit, encoding lsp.PositionEncoding) (string, bool) {
+func resolveLSPCompletionTextEdit(idx *lsp.LineIndex, edit *lsp.TextEdit, encoding lsp.PositionEncoding) (string, *editor.Range, bool) {
 	if edit == nil || idx == nil {
-		return "", false
+		return "", nil, false
 	}
 	start, err := idx.PositionToOffset(edit.Range.Start, encoding)
 	if err != nil {
-		return "", false
+		return "", nil, false
 	}
 	end, err := idx.PositionToOffset(edit.Range.End, encoding)
-	if err != nil || end < start || end != caret {
-		return "", false
+	if err != nil || end < start {
+		return "", nil, false
 	}
-	switch {
-	case start == prefixStart:
-		return edit.NewText, true
-	case start < prefixStart:
-		extra := text[start:prefixStart]
-		if !strings.HasPrefix(edit.NewText, extra) {
-			return "", false
-		}
-		return edit.NewText[len(extra):], true
-	case start <= caret:
-		return text[prefixStart:start] + edit.NewText, true
-	default:
-		return "", false
-	}
+	return edit.NewText, &editor.Range{Start: start, End: end}, true
 }
 
 func lspCompletionKind(kind int) editor.CompletionKind {
