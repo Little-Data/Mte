@@ -7,6 +7,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+
+	"mte/internal/osutil"
 )
 
 const defaultSaveBufferSize = 256 << 10
@@ -67,7 +69,9 @@ func stageTempFile(ctx context.Context, target string, opts SaveOptions, writeFn
 	}
 
 	mode := opts.Mode
+	targetExisted := false
 	if info, statErr := os.Stat(target); statErr == nil {
+		targetExisted = true
 		if mode == 0 {
 			mode = info.Mode().Perm()
 		}
@@ -97,8 +101,10 @@ func stageTempFile(ctx context.Context, target string, opts SaveOptions, writeFn
 		}
 	}()
 
-	if err := tmp.Chmod(mode); err != nil {
-		return "", err
+	if targetExisted {
+		if err := osutil.PreserveFileACL(tmp, target); err != nil {
+			return "", err
+		}
 	}
 
 	bufSize := opts.BufferSize
@@ -127,6 +133,9 @@ func stageTempFile(ctx context.Context, target string, opts SaveOptions, writeFn
 	if err := tmp.Sync(); err != nil {
 		return "", err
 	}
+	if err := tmp.Chmod(mode); err != nil {
+		return "", err
+	}
 	if err := tmp.Close(); err != nil {
 		return "", err
 	}
@@ -146,7 +155,7 @@ func SaveAtomic(ctx context.Context, path string, opts SaveOptions, writeFn func
 	if err != nil {
 		return Fingerprint{}, err
 	}
-	if err := os.Rename(tmpPath, target); err != nil {
+	if err := osutil.ReplaceFile(tmpPath, target); err != nil {
 		_ = os.Remove(tmpPath)
 		return Fingerprint{}, err
 	}
@@ -211,11 +220,11 @@ func (s *Store) saveAndReopenHooked(
 			s.file = nil
 			s.reader = nil
 		}
-		if err := os.Rename(tmpPath, target); err != nil {
+		if err := osutil.ReplaceFile(tmpPath, target); err != nil {
 			_ = os.Remove(tmpPath)
 			// Best-effort reopen of the previous file so Store stays usable;
 			// if reopen also fails, mark Store closed to avoid nil dereferences.
-			if f, rerr := os.Open(path); rerr == nil {
+			if f, rerr := osutil.OpenReadShared(path); rerr == nil {
 				s.file = f
 				s.reader = f
 				s.generation++
@@ -229,7 +238,7 @@ func (s *Store) saveAndReopenHooked(
 			}
 			return Fingerprint{}, err
 		}
-		f, err := os.Open(path)
+		f, err := osutil.OpenReadShared(path)
 		if err != nil {
 			s.closed = true
 			s.clearCacheLocked()
@@ -269,7 +278,7 @@ func (s *Store) saveAndReopenHooked(
 }
 
 func fingerprintFile(path string) (Fingerprint, error) {
-	f, err := os.Open(path)
+	f, err := osutil.OpenReadShared(path)
 	if err != nil {
 		return Fingerprint{}, err
 	}
@@ -282,7 +291,7 @@ func fingerprintFile(path string) (Fingerprint, error) {
 }
 
 func verifyUnchanged(path string, expected Fingerprint) error {
-	f, err := os.Open(path)
+	f, err := osutil.OpenReadShared(path)
 	if err != nil {
 		return err
 	}

@@ -7,6 +7,8 @@ import (
 	"io"
 	"os"
 	"sync"
+
+	"mte/internal/osutil"
 )
 
 const (
@@ -122,7 +124,7 @@ type Store struct {
 
 // Open opens path for paged reading using os.File.ReadAt and a bounded LRU cache.
 func Open(path string, opts Options) (*Store, error) {
-	f, err := os.Open(path)
+	f, err := osutil.OpenReadShared(path)
 	if err != nil {
 		return nil, err
 	}
@@ -255,7 +257,7 @@ func (s *Store) Reopen() error {
 	if path == "" {
 		return errors.New("pagedfile: Reopen requires a file-backed store")
 	}
-	f, err := os.Open(path)
+	f, err := osutil.OpenReadShared(path)
 	if err != nil {
 		return err
 	}
@@ -552,7 +554,7 @@ func (s *Store) CheckChange() (ChangeKind, Fingerprint, error) {
 	if path == "" {
 		return ChangeNone, prev, nil
 	}
-	f, err := os.Open(path)
+	f, err := osutil.OpenReadShared(path)
 	if err != nil {
 		return ChangeReplaced, Fingerprint{}, err
 	}

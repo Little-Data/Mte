@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"testing"
 )
@@ -168,7 +169,12 @@ func TestStoreCheckChangeAndAtomicSave(t *testing.T) {
 	}
 
 	// SaveAtomic with current fingerprint succeeds and preserves permissions.
+	// Release the Store handle before standalone SaveAtomic (on Windows,
+	// overwriting an open Store uses Store.SaveAndReopen).
 	fp := st.Fingerprint()
+	if err := st.Close(); err != nil {
+		t.Fatal(err)
+	}
 	newContent := []byte("replaced-atomically\n")
 	var lastProgress int64
 	savedFP, err := SaveAtomic(context.Background(), path, SaveOptions{
@@ -213,18 +219,28 @@ func TestStoreReplacedInodeSaveAndReopenAndSymlink(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Atomically replace target with a new inode that has identical prefix & previous tail + extra bytes.
-	// CheckChange must report ChangeReplaced (not ChangeGrown) because os.SameFile is false.
-	tmp := filepath.Join(dir, "other.dat")
-	bigger := append(bytes.Clone(orig), []byte("EXTRA_TAIL")...)
-	if err := os.WriteFile(tmp, bigger, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Rename(tmp, target); err != nil {
-		t.Fatal(err)
+	// Replace target externally: on Unix, atomically rename a distinct inode with
+	// identical prefix & previous tail + extra bytes to verify os.SameFile detects
+	// ChangeReplaced (not ChangeGrown). On Windows, MoveFileEx cannot replace an
+	// open file handle, so simulate an in-place external rewrite with altered prefix.
+	if runtime.GOOS != "windows" {
+		tmp := filepath.Join(dir, "other.dat")
+		bigger := append(bytes.Clone(orig), []byte("EXTRA_TAIL")...)
+		if err := os.WriteFile(tmp, bigger, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(tmp, target); err != nil {
+			t.Fatal(err)
+		}
+	} else {
+		rewritten := append([]byte("REPLACED"), orig[8:]...)
+		rewritten = append(rewritten, []byte("EXTRA_TAIL")...)
+		if err := os.WriteFile(target, rewritten, 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if kind, _, err := st.CheckChange(); err != nil || kind != ChangeReplaced {
-		t.Fatalf("expected ChangeReplaced after inode replacement, got kind=%v err=%v", kind, err)
+		t.Fatalf("expected ChangeReplaced after external replacement, got kind=%v err=%v", kind, err)
 	}
 
 	// SaveAndReopen via symlink preserves the symlink, updates target, and refreshes Store.

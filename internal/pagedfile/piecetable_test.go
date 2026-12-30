@@ -100,9 +100,18 @@ func TestPieceTableOverwriteInsertDeleteUndoRedoAndSave(t *testing.T) {
 		t.Fatalf("after 3 Redos: got %q", got)
 	}
 
-	// 5. Stream-save atomically via SaveAtomic.
-	fp := st.Fingerprint()
-	if _, err := SaveAtomic(context.Background(), path, SaveOptions{Expected: &fp}, func(w io.Writer) error {
+	// 5. Stream-save atomically via SaveAtomic to a target file (on Windows,
+	//    replacing the open backing Store itself requires SaveAndReopen / SaveAndReset,
+	//    which is tested in TestPieceTableDeltaUndoCompactBinarySearchAndSaveAndReset).
+	outPath := filepath.Join(dir, "saved.dat")
+	if err := os.WriteFile(outPath, orig, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	fp, err := fingerprintFile(outPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := SaveAtomic(context.Background(), outPath, SaveOptions{Expected: &fp}, func(w io.Writer) error {
 		_, err := pt.WriteTo(w)
 		return err
 	}); err != nil {
@@ -112,7 +121,7 @@ func TestPieceTableOverwriteInsertDeleteUndoRedoAndSave(t *testing.T) {
 	if pt.Modified() {
 		t.Fatal("expected Modified()==false after MarkSaved")
 	}
-	disk, err := os.ReadFile(path)
+	disk, err := os.ReadFile(outPath)
 	if err != nil || string(disk) != "0123WXABCDEF" {
 		t.Fatalf("saved file = %q err=%v", disk, err)
 	}

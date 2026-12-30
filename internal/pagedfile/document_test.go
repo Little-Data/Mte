@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -381,12 +382,18 @@ func TestDocumentReloadSaveTransformedProxyMethodsAndBoundsGenRace(t *testing.T)
 
 	// External replacement on disk -> CheckChange detects ChangeReplaced, Reload discards edits & rebuilds index.
 	newDisk := []byte("fresh-1\nfresh-2\nfresh-3\nfresh-4\n")
-	tmp := filepath.Join(dir, "ext.tmp")
-	if err := os.WriteFile(tmp, newDisk, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		t.Fatal(err)
+	if runtime.GOOS != "windows" {
+		tmp := filepath.Join(dir, "ext.tmp")
+		if err := os.WriteFile(tmp, newDisk, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(tmp, path); err != nil {
+			t.Fatal(err)
+		}
+	} else {
+		if err := os.WriteFile(path, newDisk, 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if kind, _, err := doc.CheckChange(); err != nil || kind != ChangeReplaced {
 		t.Fatalf("expected ChangeReplaced, got %v err=%v", kind, err)
