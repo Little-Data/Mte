@@ -302,7 +302,7 @@ func (a *app) runGitAt(root, label string, writesFiles bool, run gitCommand, suc
 		}
 		c.Post(func() {
 			sameWorkspace := func() bool { return workspaceRoot == a.root.Peek() }
-			current := func() bool { return sameWorkspace() && root == a.gitRoot() }
+			current := func() bool { return sameWorkspace() && pathutil.Same(root, a.gitRoot()) }
 			finish := func() {
 				if writesFiles {
 					a.files.busy, a.files.moving = false, ""

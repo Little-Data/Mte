@@ -588,7 +588,13 @@ func (a *app) gitTimelineActions(current func() *gitTimeline, status func() *git
 			})
 		})
 	})
-	iconButton(refreshIcon, loc.GitRefreshHistory(), a.readGit).Disabled(a.scm.busy).Style(s.Width(22), s.Height(22))
+	iconButton(refreshIcon, loc.GitRefreshHistory(), func() {
+		if t := current(); t != nil {
+			t.refresh()
+		} else {
+			a.refreshGitInteractive()
+		}
+	}).Disabled(a.scm.busy).Style(s.Width(22), s.Height(22))
 	ui.ButtonBase().Style(tool, s.Width(22), s.Height(22)).Label(loc.GitMoreTimelineActions()).Tooltip(loc.GitMore()).Menu(func(m *ui.Menu) {
 		a.stylePopupMenu(m)
 		g := status()

@@ -106,7 +106,7 @@ func history(ctx context.Context, root string, scope HistoryScope, limit int, pa
 		}
 		return nil, false, err
 	}
-	args := []string{"log", "--topo-order", "--no-patch", "--no-color", "--no-notes", "--no-show-signature",
+	args := []string{"log", "--date-order", "--no-patch", "--no-color", "--no-notes", "--no-show-signature",
 		"--encoding=UTF-8", "--decorate=full", "-z", "--format=%H%x00%P%x00%an%x00%ae%x00%aI%x00%s%x00%D",
 		"--max-count=" + strconv.Itoa(limit+1)}
 	tip := gitLines(head)

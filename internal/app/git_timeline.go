@@ -31,10 +31,13 @@ const (
 // A comparison always names two immutable revisions. Only the root commit
 // has no parent. All its child rows carry the same outgoing graph lanes.
 type timelineRevision struct {
-	commit *gitview.Commit
-	parent string
-	graph  *gitGraphRow
-	scope  gitview.HistoryScope
+	commit     *gitview.Commit
+	parent     string
+	graph      *gitGraphRow
+	scope      gitview.HistoryScope
+	headBranch string
+	upstream   string
+	detached   bool
 }
 
 type timelineNode struct {
@@ -255,6 +258,7 @@ type gitTimeline struct {
 	statusPeek         func() *gitview.Status
 	root               string
 	limit              *ui.Signal[int]
+	reload             *ui.Signal[int]
 	rows               *ui.Signal[[]*timelineNode]
 	selected           *ui.Signal[string]
 	message            *ui.Signal[func() string]
@@ -278,6 +282,7 @@ type gitTimeline struct {
 	hoverFollowStop    func()
 	more               bool
 	loadedLimit        int
+	scrollToTopOnNext  bool
 	baseRef            gitview.BranchBaseRef
 }
 
@@ -288,6 +293,7 @@ func (a *app) newTimeline() *gitTimeline {
 		statusPeek:         a.git.Peek,
 		root:               a.gitRoot(),
 		limit:              ui.NewSignal(historyPage),
+		reload:             ui.NewSignal(0),
 		rows:               ui.NewSignalFunc([]*timelineNode{}, nil),
 		selected:           ui.NewSignal(""),
 		message:            ui.NewSignalFunc[func() string](nil, nil),
@@ -296,6 +302,15 @@ func (a *app) newTimeline() *gitTimeline {
 		detailSelectedFile: ui.NewSignal(""),
 		hovered:            ui.NewSignal(timelineHoverTarget{}),
 	}
+}
+
+func (t *gitTimeline) refresh() {
+	if t.app.scm.running.Peek() != "" {
+		return
+	}
+	t.scrollToTopOnNext = true
+	t.reload.Update(func(n int) int { return n + 1 })
+	t.app.refreshGitInteractive()
 }
 
 func (t *gitTimeline) isSplit() bool {
@@ -335,19 +350,61 @@ func (t *gitTimeline) closeHover() {
 	}
 }
 
+type timelineTopInfo struct {
+	topHash  string
+	headHash string
+	headRefs []string
+}
+
+func timelineSnapshot(rows []*timelineNode) timelineTopInfo {
+	var info timelineTopInfo
+	for _, row := range rows {
+		if row.kind != commitRow || row.commit == nil {
+			continue
+		}
+		if info.topHash == "" {
+			info.topHash = row.commit.Hash
+		}
+		if row.commit.Head {
+			info.headHash = row.commit.Hash
+			info.headRefs = row.commit.Refs
+			break
+		}
+	}
+	return info
+}
+
+func commitsSnapshot(commits []gitview.Commit) (info timelineTopInfo, headIdx int) {
+	headIdx = -1
+	for i := range commits {
+		c := &commits[i]
+		if info.topHash == "" {
+			info.topHash = c.Hash
+		}
+		if c.Head {
+			info.headHash = c.Hash
+			info.headRefs = c.Refs
+			headIdx = i
+			break
+		}
+	}
+	return info, headIdx
+}
+
 func (t *gitTimeline) watch() {
 	type query struct {
 		root   string
 		status *gitview.Status
 		scope  gitview.HistoryScope
 		limit  int
+		reload int
 	}
 	queryEqual := func(a, b query) bool {
-		return a.root == b.root && a.status == b.status && a.scope.Equal(b.scope) && a.limit == b.limit
+		return a.root == b.root && a.status == b.status && a.scope.Equal(b.scope) && a.limit == b.limit && a.reload == b.reload
 	}
 	c := ui.Current()
 	ui.WatchFunc(func() query {
-		return query{t.app.activeGitRoot(), t.app.git.Get(), t.app.scm.historyScope.Get(), t.limit.Get()}
+		return query{t.app.activeGitRoot(), t.app.git.Get(), t.app.scm.historyScope.Get(), t.limit.Get(), t.reload.Get()}
 	}, func(q, prev query) {
 		if q.root != prev.root {
 			// Restore the saved per-repository scope when switching repositories
@@ -421,6 +478,18 @@ func (t *gitTimeline) watch() {
 					return
 				}
 				switched := q.root != t.root
+				scopeChanged := !switched && !q.scope.Equal(prev.scope)
+				isLoadMore := !switched && q.scope.Equal(prev.scope) && q.limit > prev.limit && prev.limit > 0
+				prevRows := t.rows.Peek()
+				hadRows := len(prevRows) > 0
+				prevInfo := timelineSnapshot(prevRows)
+				wasAtTop := false
+				if t.tree != nil {
+					first, _ := t.tree.Visible()
+					wasAtTop = first == 0
+				}
+				forceTop := t.scrollToTopOnNext
+				t.scrollToTopOnNext = false
 				t.root = q.root
 				t.loadedLimit = q.limit
 				t.baseRef = baseRef
@@ -441,12 +510,31 @@ func (t *gitTimeline) watch() {
 				default:
 					t.message.Set(nil)
 				}
-				t.apply(commits, graph, q.scope, more, !switched)
+				t.apply(commits, graph, q.scope, q.status, more, !switched)
 				if len(commits) > 0 {
 					t.app.prefetchCommitHoverData(q.root, "", "")
 				}
-				if switched && len(commits) > 0 && t.tree != nil {
-					t.tree.ScrollTo(0, s.Start)
+				if len(commits) > 0 && t.tree != nil {
+					nextInfo, headIdx := commitsSnapshot(commits)
+					headChanged := hadRows && nextInfo.headHash != "" && nextInfo.headHash != prevInfo.headHash
+					headRefsChanged := hadRows && nextInfo.headHash != "" && nextInfo.headHash == prevInfo.headHash && !slices.Equal(nextInfo.headRefs, prevInfo.headRefs)
+					topChanged := hadRows && nextInfo.topHash != "" && nextInfo.topHash != prevInfo.topHash
+					switch {
+					case switched || scopeChanged || !hadRows || forceTop:
+						t.tree.ScrollTo(0, s.Start)
+					case !isLoadMore && (headChanged || headRefsChanged):
+						if headIdx > 2 {
+							if idx := t.index(nextInfo.headHash); idx >= 0 {
+								t.tree.ScrollTo(idx, s.Start)
+							} else {
+								t.tree.ScrollTo(0, s.Start)
+							}
+						} else {
+							t.tree.ScrollTo(0, s.Start)
+						}
+					case !isLoadMore && topChanged && wasAtTop:
+						t.tree.ScrollTo(0, s.Start)
+					}
 				}
 			})
 		}()
@@ -521,10 +609,10 @@ func (t *gitTimeline) watch() {
 // Reuse unchanged rows and their file trees across status refreshes and
 // pagination, so a save does not collapse the comparison being read.
 func (t *gitTimeline) update(commits []gitview.Commit, graph []gitGraphRow, more bool) {
-	t.apply(commits, graph, t.app.scm.historyScope.Peek(), more, true)
+	t.apply(commits, graph, t.app.scm.historyScope.Peek(), t.statusPeek(), more, true)
 }
 
-func (t *gitTimeline) apply(commits []gitview.Commit, graph []gitGraphRow, scope gitview.HistoryScope, more, reuse bool) {
+func (t *gitTimeline) apply(commits []gitview.Commit, graph []gitGraphRow, scope gitview.HistoryScope, status *gitview.Status, more, reuse bool) {
 	t.more = more
 	var prior map[string]*timelineNode
 	if reuse {
@@ -537,9 +625,19 @@ func (t *gitTimeline) apply(commits []gitview.Commit, graph []gitGraphRow, scope
 	for i := range commits {
 		c := &commits[i]
 		rev := &timelineRevision{commit: c, graph: &graph[i], scope: scope}
+		if status != nil {
+			if c.Head {
+				rev.headBranch = status.Branch
+				rev.detached = status.Detached
+			}
+			if status.Upstream != "" && (c.Head || slices.Contains(c.RemoteBranches, status.Upstream)) {
+				rev.upstream = status.Upstream
+			}
+		}
 		if len(c.Parents) != 0 {
 			rev.parent = c.Parents[0]
 		}
+		var reuseFiles *ui.Signal[[]*timelineNode]
 		if old := prior[c.Hash]; old != nil {
 			if slices.Contains(c.Parents, old.parent) {
 				rev.parent = old.parent
@@ -548,8 +646,15 @@ func (t *gitTimeline) apply(commits []gitview.Commit, graph []gitGraphRow, scope
 				rows = append(rows, old)
 				continue
 			}
+			if old.parent == rev.parent && reflect.DeepEqual(old.graph, rev.graph) {
+				reuseFiles = old.files
+			}
 		}
-		rows = append(rows, newCommitRow(rev))
+		row := newCommitRow(rev)
+		if reuseFiles != nil {
+			row.files = reuseFiles
+		}
+		rows = append(rows, row)
 	}
 	t.rows.Set(rows)
 }

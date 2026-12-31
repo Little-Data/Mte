@@ -1487,3 +1487,95 @@ func TestTimelineScopePersistenceAcrossRestartAndDeletedRef(t *testing.T) {
 		t.Fatalf("repoB restored scope = %+v, want [refs/heads/dev]", got)
 	}
 }
+
+func TestTimelineAutoScrollsOnNewCommitPushAndRefresh(t *testing.T) {
+	root, git := gitWorkspace(t)
+	remote := filepath.Join(t.TempDir(), "remote.git")
+	git("init", "--bare", remote)
+	git("remote", "add", "origin", remote)
+	for i := 1; i <= 24; i++ {
+		git("commit", "--allow-empty", "-m", fmt.Sprintf("commit %02d", i))
+	}
+	git("push", "-u", "origin", "main")
+
+	a := newApp(root)
+	g, err := gitview.Read(t.Context(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.git.Set(&g)
+	history := a.newTimeline()
+	tt := ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(defaultPaletteFor(mygo.ThemeSystem).panelBG)).Children(func() {
+			history.header()
+			history.list()
+		})
+	}, 360, 220)
+	defer tt.Close()
+
+	until(t, tt, func() bool { return tt.HasExactText("commit 24") })
+	if first, _ := history.tree.Visible(); first != 0 {
+		t.Fatalf("initial first visible row = %d, want 0", first)
+	}
+
+	// 1. New commit while at the top must stay at row 0 and display the new commit
+	// immediately (rather than letting virtual list anchor-pinning hide it above).
+	git("commit", "--allow-empty", "-m", "brand new commit")
+	g2, err := gitview.Read(t.Context(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.git.Set(&g2)
+	until(t, tt, func() bool {
+		first, _ := history.tree.Visible()
+		return first == 0 && tt.HasExactText("brand new commit")
+	})
+
+	// 2. Scroll down into older commits; an unchanged status refresh (like saving a file)
+	// must NOT yank the viewport back to the top.
+	history.tree.ScrollTo(12, s.Start)
+	tt.Frame()
+	if first, _ := history.tree.Visible(); first < 8 {
+		t.Fatalf("failed to scroll down: first=%d", first)
+	}
+	gSame, err := gitview.Read(t.Context(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.git.Set(&gSame)
+	tt.Advance(50 * time.Millisecond)
+	until(t, tt, func() bool { return len(history.rows.Peek()) == 26 })
+	if first, _ := history.tree.Visible(); first < 8 {
+		t.Fatalf("unchanged history refresh yanked scroll back to top: first=%d", first)
+	}
+
+	// 3. Pushing updates HEAD's remote refs (origin/main) and scrolls HEAD back into view.
+	git("push", "origin", "main")
+	gPushed, err := gitview.Read(t.Context(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.git.Set(&gPushed)
+	until(t, tt, func() bool {
+		first, _ := history.tree.Visible()
+		return first == 0 && tt.HasExactText("brand new commit")
+	})
+
+	// 4. Scroll down again and click the explicit Refresh History button:
+	// must reload history and scroll back to top even when scrolled down.
+	history.tree.ScrollTo(12, s.Start)
+	tt.Frame()
+	if first, _ := history.tree.Visible(); first < 8 {
+		t.Fatalf("failed to scroll down before refresh: first=%d", first)
+	}
+	git("commit", "--allow-empty", "-m", "after manual refresh")
+	click(t, tt, loc.GitRefreshHistory())
+	until(t, tt, func() bool {
+		first, _ := history.tree.Visible()
+		return first == 0 && tt.HasExactText("after manual refresh")
+	})
+
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
+	}
+}

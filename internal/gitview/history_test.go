@@ -3,7 +3,9 @@ package gitview
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -448,5 +450,71 @@ func TestResolveRemoteCommitLink(t *testing.T) {
 	}
 	if got := ResolveRemoteIssueURL(RemoteCommitLink{Provider: "GitHub", URL: "https://github.com/Open-Mte/Mte/commit/" + sha}, "abc"); got != "" {
 		t.Fatalf("accepted non-numeric issue = %q", got)
+	}
+}
+
+func TestHistoryDateOrderKeepsRecentHeadInFirstPage(t *testing.T) {
+	dir, git, _ := repository(t)
+	ctx := t.Context()
+	commitAt := func(msg string, ts int64) {
+		t.Helper()
+		cmd := exec.CommandContext(ctx, "git", "commit", "--allow-empty", "-m", msg)
+		cmd.Dir = dir
+		when := fmt.Sprintf("%d +0000", ts)
+		cmd.Env = append(os.Environ(), "GIT_AUTHOR_DATE="+when, "GIT_COMMITTER_DATE="+when)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("commit %q: %s %v", msg, out, err)
+		}
+	}
+
+	commitAt("base", 1700000000)
+	git("switch", "-c", "other")
+	for i := range 12 {
+		commitAt(fmt.Sprintf("other-%d", i), 1700000100+int64(i)*10)
+	}
+	git("switch", "main")
+	// Slightly older than other-11: under --topo-order all 12 commits of "other"
+	// would precede HEAD and push HEAD past limit=10. Under --date-order HEAD
+	// stays right near the top of the first page.
+	commitAt("recent-head", 1700000100+11*10-5)
+
+	commits, more, err := HistoryFor(ctx, dir, HistoryScope{Mode: HistoryAll}, 10)
+	if err != nil || !more || len(commits) != 10 {
+		t.Fatalf("HistoryFor: len=%d more=%v err=%v", len(commits), more, err)
+	}
+	if !commits[1].Head || commits[1].Subject != "recent-head" {
+		t.Fatalf("expected recent-head at index 1 under --date-order, got top=%q second=%q (head=%v)",
+			commits[0].Subject, commits[1].Subject, commits[1].Head)
+	}
+}
+
+func TestGitDirs(t *testing.T) {
+	dir, git, _ := repository(t)
+	ctx := t.Context()
+	git("commit", "--allow-empty", "-m", "base")
+
+	dirs, err := GitDirs(ctx, dir)
+	if err != nil || len(dirs) != 1 {
+		t.Fatalf("root GitDirs: %v %v", dirs, err)
+	}
+
+	sub := filepath.Join(dir, "nested", "dir")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	subDirs, err := GitDirs(ctx, sub)
+	if err != nil || len(subDirs) != 1 {
+		t.Fatalf("subfolder GitDirs: %v %v", subDirs, err)
+	}
+
+	wt := filepath.Join(t.TempDir(), "wt")
+	git("worktree", "add", "-b", "wt-branch", wt)
+	wtDirs, err := GitDirs(ctx, wt)
+	if err != nil || len(wtDirs) != 2 {
+		t.Fatalf("worktree GitDirs = %v, err=%v; want 2 distinct dirs (git-dir + common-dir)", wtDirs, err)
+	}
+
+	if _, err := GitDirs(ctx, t.TempDir()); !errors.Is(err, ErrNotRepository) {
+		t.Fatalf("non-repo GitDirs err = %v, want ErrNotRepository", err)
 	}
 }
