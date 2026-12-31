@@ -10570,6 +10570,42 @@ func (msgs Messages) GitChooseDetachedRef() string {
 	return Catalog.Format(msgs.locale, "gitChooseDetachedRef", nil)
 }
 
+// GitAddToGitignore says "添加到 .gitignore"
+// in the language the app shows.
+func GitAddToGitignore() string {
+	return Catalog.Say("gitAddToGitignore", nil)
+}
+
+// GitAddToGitignore says "添加到 .gitignore"
+// in the language of msgs.
+func (msgs Messages) GitAddToGitignore() string {
+	return Catalog.Format(msgs.locale, "gitAddToGitignore", nil)
+}
+
+// GitAddedToGitignore says "已将“{path}”添加到 .gitignore"
+// in the language the app shows.
+func GitAddedToGitignore(path string) string {
+	return Catalog.Say("gitAddedToGitignore", map[string]any{"path": path})
+}
+
+// GitAddedToGitignore says "已将“{path}”添加到 .gitignore"
+// in the language of msgs.
+func (msgs Messages) GitAddedToGitignore(path string) string {
+	return Catalog.Format(msgs.locale, "gitAddedToGitignore", map[string]any{"path": path})
+}
+
+// GitAlreadyInGitignore says "“{path}”已在 .gitignore 中"
+// in the language the app shows.
+func GitAlreadyInGitignore(path string) string {
+	return Catalog.Say("gitAlreadyInGitignore", map[string]any{"path": path})
+}
+
+// GitAlreadyInGitignore says "“{path}”已在 .gitignore 中"
+// in the language of msgs.
+func (msgs Messages) GitAlreadyInGitignore(path string) string {
+	return Catalog.Format(msgs.locale, "gitAlreadyInGitignore", map[string]any{"path": path})
+}
+
 // SearchReplaceStale says "搜索结果已变化，请重新搜索后重试。"
 // in the language the app shows.
 func SearchReplaceStale() string {
