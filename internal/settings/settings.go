@@ -124,11 +124,16 @@ const maxBytes = 64 << 10
 var errTooLarge = loc.Error(loc.SettingsTooLarge)
 
 func Default() (Store, error) {
+	return DefaultFor("MTE")
+}
+
+// DefaultFor returns a Store under os.UserConfigDir()/<name>.
+func DefaultFor(name string) (Store, error) {
 	dir, err := os.UserConfigDir()
 	if err != nil {
 		return Store{}, err
 	}
-	return Store{Dir: filepath.Join(dir, "MTE")}, nil
+	return Store{Dir: filepath.Join(dir, name)}, nil
 }
 
 // WorkspaceDirName is the project-local directory holding workspace settings.

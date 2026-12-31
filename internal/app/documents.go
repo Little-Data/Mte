@@ -68,6 +68,7 @@ type document struct {
 	repoRoot    string
 	comparePath string
 	diff            *editor.DiffState
+	multiDiff       *multiDiffDoc
 	revealFirstHunk bool
 	panelView       workbenchViewID // Non-empty when hosting a docked workbench view.
 	workspaceTrust  bool            // True when hosting the Workspace Trust management tab.
@@ -76,7 +77,7 @@ type document struct {
 func (d *document) isFileCompare() bool { return d.diff != nil && d.comparePath != "" }
 
 func (d *document) isGitPreview() bool {
-	return d != nil && d.image != nil && d.diff == nil && (d.commit != nil || d.change.Path != "")
+	return d != nil && d.diff == nil && ((d.image != nil && (d.commit != nil || d.change.Path != "")) || (d.edit != nil && d.commit != nil))
 }
 
 func (d *document) kind() editorID {
@@ -91,6 +92,9 @@ func (d *document) kind() editorID {
 	}
 	if d.diff != nil {
 		return editorDiff
+	}
+	if d.multiDiff != nil {
+		return editorMultiDiff
 	}
 	if d.merge != nil && d.merge.Get() != nil {
 		return editorMerge
@@ -142,6 +146,9 @@ func (d *document) setEditorKind(id editorID) {
 func (d *document) releaseResources() {
 	if d == nil {
 		return
+	}
+	if d.multiDiff != nil {
+		d.multiDiff.cancelAll()
 	}
 	if d.video != nil {
 		d.video.close()
@@ -304,6 +311,9 @@ func (d *document) title() string {
 	if d.workspaceTrust {
 		return loc.WorkspaceTrustTabTitle()
 	}
+	if d.multiDiff != nil {
+		return d.multiDiff.title
+	}
 	name := filepath.Base(d.path)
 	if d.isFileCompare() {
 		return filepath.Base(d.comparePath) + " ↔ " + name
@@ -421,6 +431,11 @@ func (a *app) addTab(doc *document, line, col int, preview bool, replace *docume
 				}
 			}
 		}
+	case doc.isGitPreview() && doc.edit != nil:
+		i = slices.IndexFunc(tabs, func(d *document) bool {
+			return d.isGitPreview() && d.edit != nil && d.commit != nil && doc.commit != nil &&
+				d.commit.Hash == doc.commit.Hash && pathutil.Same(d.path, doc.path)
+		})
 	case doc.diff != nil || doc.isGitPreview():
 		// History, live changes and file comparisons use separate slots. After
 		// a merge there can be several of each kind, so refresh the visible one.

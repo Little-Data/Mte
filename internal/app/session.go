@@ -57,6 +57,7 @@ func (a *app) sessionView() {
 		if s.busy.Get() || s.blocked {
 			return
 		}
+		a.scm.historyScope.Get()
 		for _, g := range a.tabs.allGroups() {
 			for _, d := range g.tabs.Get() {
 				if d.diff == nil {
@@ -145,6 +146,7 @@ func (a *app) resumeSession(initial string) {
 				s.blocked = true
 				a.notifyError("", loc.SessionRestoreError(err.Error()), "")
 			} else if snapshot != nil {
+				a.restoreGitHistoryScopes(snapshot.GitHistoryScopes)
 				a.restoreTabs(snapshot, docs)
 				if missing != 0 {
 					a.notifyWarn("", loc.SessionMissing(strconv.Itoa(missing)))

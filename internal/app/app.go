@@ -18,6 +18,7 @@ import (
 	"mte/internal/gitview"
 	"mte/internal/languages"
 	"mte/internal/loc"
+	"mte/internal/osutil"
 	"mte/internal/pathutil"
 	"mte/internal/settings"
 	"mte/internal/textfile"
@@ -46,7 +47,9 @@ type app struct {
 	manager            *windowManager
 	reclaimer          *memoryReclaimer
 	goos               string
+	isAdmin            bool
 	win                *mygo.Window
+	alwaysOnTop        *ui.Signal[bool]
 	setLocale          func(string)
 	root               *ui.Signal[string]
 	panel              *ui.Signal[panel]
@@ -85,6 +88,7 @@ type app struct {
 	lsp             *lspManager
 	formatter       *formatterManager
 	markdownClient  *http.Client                                 // Optional HTTP client override for tests.
+	avatarClient    *http.Client                                 // Optional HTTP client override for commit avatar tests.
 	openVideo       func(path string) (*ui.VideoPlayer, error)   // Optional video opener override for tests.
 	openAudio       func(path string) (*audioOpenResult, error)  // Optional audio opener override for tests.
 	mdImages        *markdownImageStore
@@ -165,6 +169,7 @@ func newWorkbenchWithLanguages(root string, history *openHistory, langs *languag
 		keys: newKeymap(profileStore), langs: langs, editorReg: editorReg, prefs: prefs,
 		profiles: newProfileState(baseStore, profileCfg, activeProfileID),
 		history:  history, quick: newQuickOpenState(),
+		isAdmin:      osutil.IsAdmin(),
 		localHistory: ui.NewSignal[*historyComparison](nil),
 		diffUI:       diffUI,
 		historyUI:    historyState{recover: ui.NewSignal[*historyRecovery](nil), restore: ui.NewSignal[*historyComparison](nil)},
@@ -180,6 +185,7 @@ func newWorkbenchWithLanguages(root string, history *openHistory, langs *languag
 		mdImages:  newMarkdownImageStore(),
 		loading:   ui.NewSignal(false), picker: ui.NewSignal[*statusPicker](nil),
 		modalHost:     ui.NewSignal[*auxWindow](nil),
+		alwaysOnTop:   ui.NewSignal(false),
 		notifications: newNotificationServiceWithStore(baseStore),
 		confirm:       ui.NewSignal(false), updateAvailable: ui.NewSignal(""),
 	}
@@ -376,6 +382,7 @@ func (a *app) switchWorkspace(path string) {
 	a.git.Set(nil)
 	a.gitError.Set(nil)
 	a.gitHint = false
+	a.resetGitHistoryScopes()
 	a.scm.resetRepositories()
 	a.scm.draft.Set("")
 	a.scm.question.Set(nil)
@@ -458,6 +465,28 @@ func (a *app) workbenchReady(allowQuickOpen bool) bool {
 		a.picker.Peek() == nil && !a.prefs.open.Peek() && (allowQuickOpen || !a.quick.open.Peek())
 }
 
+func (a *app) toggleAlwaysOnTop() {
+	if a.alwaysOnTop == nil {
+		return
+	}
+	next := !a.alwaysOnTop.Peek()
+	a.alwaysOnTop.Set(next)
+	if a.manager != nil && a.manager.setWinAlwaysOnTop != nil {
+		a.manager.setWinAlwaysOnTop(a, next)
+	} else if a.win != nil && !a.win.IsDestroyed() {
+		a.win.SetAlwaysOnTop(next)
+	}
+	a.refreshMenu()
+}
+
+func (a *app) toggleActiveWindowAlwaysOnTop() {
+	if w := a.focusedAux; w != nil && !w.closed {
+		w.toggleAlwaysOnTop()
+		return
+	}
+	a.toggleAlwaysOnTop()
+}
+
 // With a hidden title bar, MyGo opens the Windows and Linux menus on Alt or F10.
 func (a *app) menu(goos string) *mygo.Menu {
 	inTerminal := goos != "darwin" && a.terminalFocused()
@@ -474,6 +503,8 @@ func (a *app) menu(goos string) *mygo.Menu {
 	}
 	auto := item(loc.AutoSave(), "workbench.autoSave")
 	auto.Type, auto.Checked = mygo.MenuItemCheckbox, actions.auto
+	alwaysOnTop := item(loc.ToggleAlwaysOnTop(), "workbench.alwaysOnTop")
+	alwaysOnTop.Type, alwaysOnTop.Checked = mygo.MenuItemCheckbox, actions.alwaysOnTop
 	pin := loc.PinTab()
 	if actions.pinned {
 		pin = loc.UnpinTab()
@@ -520,7 +551,7 @@ func (a *app) menu(goos string) *mygo.Menu {
 			item(loc.Terminal(), "workbench.terminal"),
 			item(loc.ToggleSidebar(), "workbench.sidebar"),
 			item(pin, "workbench.pin"),
-			mygo.Separator(), {Role: mygo.RoleToggleFullScreen},
+			mygo.Separator(), alwaysOnTop, {Role: mygo.RoleToggleFullScreen},
 		}},
 		{Label: loc.CmdGo(), Submenu: []*mygo.MenuItem{
 			item(loc.GoBack(), "workbench.goBack"), item(loc.GoForward(), "workbench.goForward"),
@@ -610,6 +641,13 @@ func (h *openHistory) startPath(args []string) (root, file string) {
 	return root, ""
 }
 
+func defaultSettingsStore(isDev bool) (settings.Store, error) {
+	if isDev {
+		return settings.DefaultFor("MTE-Dev")
+	}
+	return settings.Default()
+}
+
 // Run starts MTE and runs its event loop until the application exits.
 func Run() {
 	if gitview.RunAskpass(os.Args[1:]) {
@@ -625,7 +663,7 @@ func Run() {
 	if !mygo.App.RequestSingleInstanceLock() {
 		return
 	}
-	store, err := settings.Default()
+	store, err := defaultSettingsStore(mygo.IsDev())
 	if err != nil {
 		log.Printf("无法使用设置目录：%v", err)
 	}

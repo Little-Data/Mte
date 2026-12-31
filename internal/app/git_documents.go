@@ -38,7 +38,7 @@ func (a *app) refreshGitDocuments(root string, done func()) {
 			pending = append(pending, request{doc: d})
 			continue
 		}
-		if d.edit == nil || d.forcedBinary || d.saving.Peek() || d.modified() {
+		if d.edit == nil || d.isGitPreview() || d.forcedBinary || d.saving.Peek() || d.modified() {
 			continue
 		}
 		enc := d.encoding.Peek()

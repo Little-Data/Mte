@@ -20,6 +20,10 @@ func TestPathsAndLazyCreation(t *testing.T) {
 	if err != nil || s.Path("") != filepath.Join(base, "MTE", "settings.json") {
 		t.Fatalf("default = %v, %v", s, err)
 	}
+	devStore, err := DefaultFor("MTE-Dev")
+	if err != nil || devStore.Path("") != filepath.Join(base, "MTE-Dev", "settings.json") {
+		t.Fatalf("default dev = %v, %v", devStore, err)
+	}
 	tmp := t.TempDir()
 	t.Chdir(tmp)
 	s = Store{Dir: filepath.Join(tmp, "MTE")}

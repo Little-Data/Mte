@@ -79,6 +79,7 @@ type themePalette struct {
 	tabInactiveBG           s.Color
 	tabInactiveFG           s.Color
 	tabHoverBG              s.Color
+	tabDragDropBorder       s.Color
 	line                  s.Color
 	borderStrong          s.Color
 	hover                 s.Color
@@ -248,6 +249,7 @@ func buildThemePalette(mode mygo.ThemeSource, light, dark *theme.Resolved) *them
 		tabInactiveBG:           pairColor(light.TabInactiveBG, dark.TabInactiveBG),
 		tabInactiveFG:           pairColor(light.TabInactiveFG, dark.TabInactiveFG),
 		tabHoverBG:              pairColor(light.TabHoverBG, dark.TabHoverBG),
+		tabDragDropBorder:       pairColor(light.TabDragDropBorder, dark.TabDragDropBorder),
 		line:                  pairColor(light.Border, dark.Border),
 		borderStrong:          pairColor(light.BorderStrong, dark.BorderStrong),
 		hover:                 pairColor(light.Hover, dark.Hover),

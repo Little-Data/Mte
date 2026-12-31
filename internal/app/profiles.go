@@ -612,6 +612,7 @@ func (a *app) importProfileAsNew(name string, data []byte) error {
 }
 
 func (a *app) buildProfilesMenu(m *ui.Menu) {
+	m.MaxWidth(280)
 	if a.profiles == nil || a.profiles.store.Dir == "" {
 		m.Item(loc.SessionOnly()).Disabled(true)
 		return
@@ -624,7 +625,7 @@ func (a *app) buildProfilesMenu(m *ui.Menu) {
 	})
 	for _, p := range cfg.Profiles {
 		id := p.ID
-		m.Item(p.Name).Checked(activeID == id).OnClick(func() {
+		m.Item(p.Name).Tooltip(p.Name).Checked(activeID == id).OnClick(func() {
 			a.switchProfile(id)
 		})
 	}
