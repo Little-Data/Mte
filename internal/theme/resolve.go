@@ -43,6 +43,7 @@ type Resolved struct {
 	TabInactiveBG           s.Color
 	TabInactiveFG           s.Color
 	TabHoverBG              s.Color
+	TabDragDropBorder       s.Color
 	ElevatedBG              s.Color
 	ElevatedBorder          s.Color
 	NotificationBG          s.Color
@@ -527,6 +528,7 @@ func resolveFromMerged(id, name, typ string, semanticHighlighting bool, raw map[
 		tabInactiveFGFallback = r.TabActiveFG
 	}
 	r.TabInactiveFG = pick(tabInactiveFGFallback, "tab.inactiveForeground")
+	r.TabDragDropBorder = pick(r.TabActiveFG, "tab.dragAndDropBorder")
 
 	elevatedFallback := hslDarken(r.Background, 0.03)
 	if dark {

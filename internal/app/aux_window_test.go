@@ -310,6 +310,14 @@ func TestNativeTabDragDataTearOutAndReposition(t *testing.T) {
 	if !dd.Options.NoCancelAnimation {
 		t.Fatal("expected native tab drag to disable cancel snap-back animation")
 	}
+	if dd.Options.Preview == nil {
+		t.Fatal("expected native tab drag to provide a tab preview image")
+	}
+	if b := dd.Options.Preview.Bounds(); b.Dx() <= 0 || b.Dy() <= 0 {
+		t.Fatalf("expected non-empty tab drag preview bounds, got %v", b)
+	} else if !dd.Options.Hotspot.In(b) {
+		t.Fatalf("expected tab drag hotspot %v within preview bounds %v", dd.Options.Hotspot, b)
+	}
 	// Escape cancels without detaching.
 	tt.FinishDataDrag(transfer.Result{Canceled: true, Escaped: true, Point: image.Point{X: 1600, Y: 400}})
 	tt.ReleaseButton(ui.Point{X: tabCenter.X + 20, Y: tabCenter.Y + 20}, 0)
