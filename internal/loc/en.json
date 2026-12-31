@@ -1619,5 +1619,6 @@
   "notificationsManage": "Manage Notification",
   "notificationsCopyText": "Copy Text",
   "notificationsSilenceSource": "Silence Notifications from \"{source}\"",
-  "notificationsUnsilenceSource": "Unsilence Notifications from \"{source}\""
+  "notificationsUnsilenceSource": "Unsilence Notifications from \"{source}\"",
+  "titlebarAdminBrand": "MTE [Administrator]"
 }

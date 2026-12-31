@@ -19485,3 +19485,15 @@ func NotificationsUnsilenceSource(source string) string {
 func (msgs Messages) NotificationsUnsilenceSource(source string) string {
 	return Catalog.Format(msgs.locale, "notificationsUnsilenceSource", map[string]any{"source": source})
 }
+
+// TitlebarAdminBrand says "MTE[管理员]"
+// in the language the app shows.
+func TitlebarAdminBrand() string {
+	return Catalog.Say("titlebarAdminBrand", nil)
+}
+
+// TitlebarAdminBrand says "MTE[管理员]"
+// in the language of msgs.
+func (msgs Messages) TitlebarAdminBrand() string {
+	return Catalog.Format(msgs.locale, "titlebarAdminBrand", nil)
+}

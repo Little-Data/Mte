@@ -18,6 +18,7 @@ import (
 	"mte/internal/gitview"
 	"mte/internal/languages"
 	"mte/internal/loc"
+	"mte/internal/osutil"
 	"mte/internal/pathutil"
 	"mte/internal/settings"
 	"mte/internal/textfile"
@@ -46,6 +47,7 @@ type app struct {
 	manager            *windowManager
 	reclaimer          *memoryReclaimer
 	goos               string
+	isAdmin            bool
 	win                *mygo.Window
 	alwaysOnTop        *ui.Signal[bool]
 	setLocale          func(string)
@@ -167,6 +169,7 @@ func newWorkbenchWithLanguages(root string, history *openHistory, langs *languag
 		keys: newKeymap(profileStore), langs: langs, editorReg: editorReg, prefs: prefs,
 		profiles: newProfileState(baseStore, profileCfg, activeProfileID),
 		history:  history, quick: newQuickOpenState(),
+		isAdmin:      osutil.IsAdmin(),
 		localHistory: ui.NewSignal[*historyComparison](nil),
 		diffUI:       diffUI,
 		historyUI:    historyState{recover: ui.NewSignal[*historyRecovery](nil), restore: ui.NewSignal[*historyComparison](nil)},

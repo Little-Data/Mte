@@ -1619,5 +1619,6 @@
   "notificationsManage": "管理通知",
   "notificationsCopyText": "复制文本",
   "notificationsSilenceSource": "静默来自“{source}”的通知",
-  "notificationsUnsilenceSource": "取消静默来自“{source}”的通知"
+  "notificationsUnsilenceSource": "取消静默来自“{source}”的通知",
+  "titlebarAdminBrand": "MTE[管理员]"
 }

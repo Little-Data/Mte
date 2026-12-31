@@ -138,6 +138,13 @@ func (a *app) view() {
 	a.watchDockPersistence()
 }
 
+func (a *app) titlebarBrand() string {
+	if a.isAdmin {
+		return loc.TitlebarAdminBrand()
+	}
+	return "MTE"
+}
+
 func (a *app) titlebar() {
 	bar := ui.Current().TitleBar()
 	showMenu := a.showsTitlebarMenu()
@@ -187,10 +194,11 @@ func (a *app) titlebar() {
 			Label(loc.QuickOpen()).Tooltip(a.keys.hint(loc.FindByName(), "workbench.quickOpen")).KeepFocus().OnClick(a.quickOpen).Children(func() {
 			icon(searchIcon, 14).Style(s.Opacity(0.75))
 			ui.Text(func() string {
+				brand := a.titlebarBrand()
 				if root := a.root.Get(); root != "" {
-					return filepath.Base(root) + "  —  MTE"
+					return filepath.Base(root) + "  —  " + brand
 				}
-				return "MTE"
+				return brand
 			}).Style(single, s.FontSize(12))
 		})
 		ui.Row().Style(rightStyle).Children(func() {

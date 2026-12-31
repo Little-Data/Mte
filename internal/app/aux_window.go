@@ -228,10 +228,11 @@ func (w *auxWindow) titlebar() {
 				if name != "" {
 					return name
 				}
+				brand := a.titlebarBrand()
 				if root != "" {
-					return filepath.Base(root) + "  —  MTE"
+					return filepath.Base(root) + "  —  " + brand
 				}
-				return "MTE"
+				return brand
 			}).Style(single, s.FontSize(12), s.FontWeight(s.Medium))
 		}, func() {
 			ui.ButtonBase().Style(fixedRow, s.Justify(s.Center), searchStyle, s.Height(25), s.Gap(7), s.Radius(6), a.themeStyle(tpSearchBtn)).
@@ -242,13 +243,14 @@ func (w *auxWindow) titlebar() {
 				}).Children(func() {
 				icon(searchIcon, 14).Style(s.Opacity(0.75))
 				ui.Text(func() string {
+					brand := a.titlebarBrand()
 					if root := a.root.Get(); root != "" {
-						return filepath.Base(root) + "  —  MTE"
+						return filepath.Base(root) + "  —  " + brand
 					}
 					if d := w.current(); d != nil {
-						return d.title() + "  —  MTE"
+						return d.title() + "  —  " + brand
 					}
-					return "MTE"
+					return brand
 				}).Style(single, s.FontSize(12))
 			})
 		})
