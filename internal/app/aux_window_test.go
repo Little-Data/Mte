@@ -669,4 +669,3 @@ func TestAuxWindowHidesMenuBarOnWindowsAndLinux(t *testing.T) {
 		})
 	}
 }
-
