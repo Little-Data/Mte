@@ -641,6 +641,13 @@ func (h *openHistory) startPath(args []string) (root, file string) {
 	return root, ""
 }
 
+func defaultSettingsStore(isDev bool) (settings.Store, error) {
+	if isDev {
+		return settings.DefaultFor("MTE-Dev")
+	}
+	return settings.Default()
+}
+
 // Run starts MTE and runs its event loop until the application exits.
 func Run() {
 	if gitview.RunAskpass(os.Args[1:]) {
@@ -656,7 +663,7 @@ func Run() {
 	if !mygo.App.RequestSingleInstanceLock() {
 		return
 	}
-	store, err := settings.Default()
+	store, err := defaultSettingsStore(mygo.IsDev())
 	if err != nil {
 		log.Printf("无法使用设置目录：%v", err)
 	}

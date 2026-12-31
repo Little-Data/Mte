@@ -408,3 +408,18 @@ func TestGuardRechecksCleanTabs(t *testing.T) {
 		t.Fatal("lost intervening edit")
 	}
 }
+
+func TestDefaultSettingsStoreIsolatesDevMode(t *testing.T) {
+	base, err := os.UserConfigDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	prod, err := defaultSettingsStore(false)
+	if err != nil || prod.Dir != filepath.Join(base, "MTE") {
+		t.Fatalf("defaultSettingsStore(false) = (%+v, %v), want %q", prod, err, filepath.Join(base, "MTE"))
+	}
+	dev, err := defaultSettingsStore(true)
+	if err != nil || dev.Dir != filepath.Join(base, "MTE-Dev") {
+		t.Fatalf("defaultSettingsStore(true) = (%+v, %v), want %q", dev, err, filepath.Join(base, "MTE-Dev"))
+	}
+}
