@@ -640,7 +640,6 @@ func (m *windowManager) syncMenuFor(a *app) {
 	if menu := a.menu(m.goos); menu != nil {
 		m.setWinMenu(a, menu)
 	}
-	a.syncAuxMenus(m.goos)
 }
 
 func (m *windowManager) syncMenu() {

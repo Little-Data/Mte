@@ -622,3 +622,51 @@ func TestAuxWindowTitlebarQuickOpenAndAlwaysOnTop(t *testing.T) {
 	}
 }
 
+func TestAuxWindowHidesMenuBarOnWindowsAndLinux(t *testing.T) {
+	for _, goos := range []string{"windows", "linux"} {
+		t.Run(goos, func(t *testing.T) {
+			root := t.TempDir()
+			write(t, root, "a.txt", "alpha")
+			write(t, root, "b.txt", "beta")
+			a, tt := testAppOnPlatform(t, root, goos, 1180, 680)
+			tt.SetTitleBar(ui.TitleBar{Height: 38, Right: 138, Bottom: 38})
+			h := attachAuxHarness(t, a)
+
+			openPreferenceFile(t, a, tt, "a.txt")
+			tt.Key(ui.Cmd, ui.KeyS)
+			second := openPreferenceFile(t, a, tt, "b.txt")
+			w := a.moveTabToNewWindow(second)
+			auxTT := h.testers[w]
+			if auxTT == nil {
+				t.Fatal("missing auxiliary window tester")
+			}
+			auxTT.SetTitleBar(ui.TitleBar{Height: 38, Right: 138, Bottom: 38})
+			auxTT.Frame()
+
+			if _, ok := auxTT.AccessByRole(ui.RoleMenuBar, loc.MenuBar()); ok {
+				t.Fatalf("%s aux window should hide titlebar menu bar", goos)
+			}
+			for _, label := range []string{loc.File() + "(F)", loc.CmdEdit() + "(E)", loc.View() + "(V)"} {
+				if _, ok := auxTT.Find(label); ok {
+					t.Fatalf("%s aux window should not show menu %q", goos, label)
+				}
+			}
+			if _, ok := auxTT.AccessByRole(ui.RoleImage, "MTE"); !ok {
+				t.Fatalf("%s aux window missing brand icon", goos)
+			}
+			if _, ok := auxTT.Find(loc.QuickOpen()); !ok {
+				t.Fatalf("%s aux window missing Quick Open pill", goos)
+			}
+			if _, ok := auxTT.Find(loc.MergeWindowIntoMain()); !ok {
+				t.Fatalf("%s aux window missing merge button", goos)
+			}
+			if u := auxTT.Untracked(); len(u) != 0 {
+				t.Fatalf("aux window untracked signal reads: %v", u)
+			}
+			if se := auxTT.StaticEffects(); len(se) != 0 {
+				t.Fatalf("aux window static effects: %v", se)
+			}
+		})
+	}
+}
+
