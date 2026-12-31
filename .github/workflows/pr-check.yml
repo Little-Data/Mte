@@ -52,6 +52,67 @@ jobs:
           fi
           go run ./.github/scripts/releasenotes -version "$version" > /dev/null
 
+      - name: Check Go formatting
+        if: matrix.runner == 'ubuntu-24.04'
+        shell: bash
+        run: |
+          set -euo pipefail
+          unformatted=$(git ls-files -z '*.go' | xargs -0 -r gofmt -l)
+          if [[ -n "$unformatted" ]]; then
+            echo '::error::The following Go files are not formatted with gofmt:'
+            printf '%s\n' "$unformatted"
+            exit 1
+          fi
+
+      - name: Run race detector tests
+        if: matrix.runner == 'ubuntu-24.04'
+        shell: bash
+        env:
+          CGO_ENABLED: '1'
+        run: go test -race ./...
+
+      - name: Scan Go vulnerabilities
+        if: matrix.runner == 'ubuntu-24.04'
+        shell: bash
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+
+  website:
+    name: Check website
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out pull request
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Generate latest release metadata
+        shell: bash
+        run: go run ./.github/scripts/websiterelease -o website/src/data/release.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f8c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+
+      - name: Install website dependencies
+        working-directory: website
+        run: npm ci
+
+      - name: Check Astro site
+        working-directory: website
+        run: npm run check
+
+      - name: Build Astro site
+        working-directory: website
+        run: npm run build
+
   dependency-review:
     name: Dependency review
     runs-on: ubuntu-24.04
