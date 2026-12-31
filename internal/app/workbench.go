@@ -525,7 +525,7 @@ func (a *app) tabbar(g *editorGroup) {
 						icon(dockViewIcon(d.panelView), 15).Style(s.TextColor(muted))
 					} else if d.workspaceTrust {
 						icon(shieldIcon, 15).Style(s.TextColor(muted))
-					} else if d.diff != nil {
+					} else if d.diff != nil || d.multiDiff != nil {
 						icon(diffIcon, 15).Style(a.fg(tpLink))
 					} else {
 						fileMark(d.path)

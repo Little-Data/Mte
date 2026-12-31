@@ -10606,6 +10606,54 @@ func (msgs Messages) GitAlreadyInGitignore(path string) string {
 	return Catalog.Format(msgs.locale, "gitAlreadyInGitignore", map[string]any{"path": path})
 }
 
+// GitMultiDiffCommitTitle says "{hash} - {subject} ({count, number} 文件)"
+// in the language the app shows.
+func GitMultiDiffCommitTitle(hash string, subject string, count int) string {
+	return Catalog.Say("gitMultiDiffCommitTitle", map[string]any{"hash": hash, "subject": subject, "count": count})
+}
+
+// GitMultiDiffCommitTitle says "{hash} - {subject} ({count, number} 文件)"
+// in the language of msgs.
+func (msgs Messages) GitMultiDiffCommitTitle(hash string, subject string, count int) string {
+	return Catalog.Format(msgs.locale, "gitMultiDiffCommitTitle", map[string]any{"hash": hash, "subject": subject, "count": count})
+}
+
+// GitMultiDiffCompareTitle says "{base} ↔ {target} ({count, number} 文件)"
+// in the language the app shows.
+func GitMultiDiffCompareTitle(base string, target string, count int) string {
+	return Catalog.Say("gitMultiDiffCompareTitle", map[string]any{"base": base, "target": target, "count": count})
+}
+
+// GitMultiDiffCompareTitle says "{base} ↔ {target} ({count, number} 文件)"
+// in the language of msgs.
+func (msgs Messages) GitMultiDiffCompareTitle(base string, target string, count int) string {
+	return Catalog.Format(msgs.locale, "gitMultiDiffCompareTitle", map[string]any{"base": base, "target": target, "count": count})
+}
+
+// GitMultiDiffExpandAll says "展开所有文件"
+// in the language the app shows.
+func GitMultiDiffExpandAll() string {
+	return Catalog.Say("gitMultiDiffExpandAll", nil)
+}
+
+// GitMultiDiffExpandAll says "展开所有文件"
+// in the language of msgs.
+func (msgs Messages) GitMultiDiffExpandAll() string {
+	return Catalog.Format(msgs.locale, "gitMultiDiffExpandAll", nil)
+}
+
+// GitMultiDiffCollapseAll says "折叠所有文件"
+// in the language the app shows.
+func GitMultiDiffCollapseAll() string {
+	return Catalog.Say("gitMultiDiffCollapseAll", nil)
+}
+
+// GitMultiDiffCollapseAll says "折叠所有文件"
+// in the language of msgs.
+func (msgs Messages) GitMultiDiffCollapseAll() string {
+	return Catalog.Format(msgs.locale, "gitMultiDiffCollapseAll", nil)
+}
+
 // SearchReplaceStale says "搜索结果已变化，请重新搜索后重试。"
 // in the language the app shows.
 func SearchReplaceStale() string {
