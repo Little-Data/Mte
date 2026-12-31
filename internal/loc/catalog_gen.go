@@ -8674,6 +8674,78 @@ func (msgs Messages) GitAll() string {
 	return Catalog.Format(msgs.locale, "gitAll", nil)
 }
 
+// GitAuto says "自动"
+// in the language the app shows.
+func GitAuto() string {
+	return Catalog.Say("gitAuto", nil)
+}
+
+// GitAuto says "自动"
+// in the language of msgs.
+func (msgs Messages) GitAuto() string {
+	return Catalog.Format(msgs.locale, "gitAuto", nil)
+}
+
+// GitHistoryRefsAllDescription says "所有历史记录项引用"
+// in the language the app shows.
+func GitHistoryRefsAllDescription() string {
+	return Catalog.Say("gitHistoryRefsAllDescription", nil)
+}
+
+// GitHistoryRefsAllDescription says "所有历史记录项引用"
+// in the language of msgs.
+func (msgs Messages) GitHistoryRefsAllDescription() string {
+	return Catalog.Format(msgs.locale, "gitHistoryRefsAllDescription", nil)
+}
+
+// GitHistoryRefsAutoDescription says "当前历史记录项引用"
+// in the language the app shows.
+func GitHistoryRefsAutoDescription() string {
+	return Catalog.Say("gitHistoryRefsAutoDescription", nil)
+}
+
+// GitHistoryRefsAutoDescription says "当前历史记录项引用"
+// in the language of msgs.
+func (msgs Messages) GitHistoryRefsAutoDescription() string {
+	return Catalog.Format(msgs.locale, "gitHistoryRefsAutoDescription", nil)
+}
+
+// GitHistoryRefsPlaceholder says "选择要查看的一个或多个历史记录项引用，键入以筛选"
+// in the language the app shows.
+func GitHistoryRefsPlaceholder() string {
+	return Catalog.Say("gitHistoryRefsPlaceholder", nil)
+}
+
+// GitHistoryRefsPlaceholder says "选择要查看的一个或多个历史记录项引用，键入以筛选"
+// in the language of msgs.
+func (msgs Messages) GitHistoryRefsPlaceholder() string {
+	return Catalog.Format(msgs.locale, "gitHistoryRefsPlaceholder", nil)
+}
+
+// GitHistoryRefTagAt says "{hash} 处的标记"
+// in the language the app shows.
+func GitHistoryRefTagAt(hash string) string {
+	return Catalog.Say("gitHistoryRefTagAt", map[string]any{"hash": hash})
+}
+
+// GitHistoryRefTagAt says "{hash} 处的标记"
+// in the language of msgs.
+func (msgs Messages) GitHistoryRefTagAt(hash string) string {
+	return Catalog.Format(msgs.locale, "gitHistoryRefTagAt", map[string]any{"hash": hash})
+}
+
+// QuickPickConfirm says "确定"
+// in the language the app shows.
+func QuickPickConfirm() string {
+	return Catalog.Say("quickPickConfirm", nil)
+}
+
+// QuickPickConfirm says "确定"
+// in the language of msgs.
+func (msgs Messages) QuickPickConfirm() string {
+	return Catalog.Format(msgs.locale, "quickPickConfirm", nil)
+}
+
 // GitLocateHead says "定位当前提交"
 // in the language the app shows.
 func GitLocateHead() string {
@@ -8804,6 +8876,18 @@ func GitCommitDateLayout() string {
 // in the language of msgs.
 func (msgs Messages) GitCommitDateLayout() string {
 	return Catalog.Format(msgs.locale, "gitCommitDateLayout", nil)
+}
+
+// GitCoAuthor says "共同创作者"
+// in the language the app shows.
+func GitCoAuthor() string {
+	return Catalog.Say("gitCoAuthor", nil)
+}
+
+// GitCoAuthor says "共同创作者"
+// in the language of msgs.
+func (msgs Messages) GitCoAuthor() string {
+	return Catalog.Format(msgs.locale, "gitCoAuthor", nil)
 }
 
 // GitCommitChangedFiles says "已更改 {count, number} 个文件"

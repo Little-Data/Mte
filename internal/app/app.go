@@ -85,6 +85,7 @@ type app struct {
 	lsp             *lspManager
 	formatter       *formatterManager
 	markdownClient  *http.Client                                 // Optional HTTP client override for tests.
+	avatarClient    *http.Client                                 // Optional HTTP client override for commit avatar tests.
 	openVideo       func(path string) (*ui.VideoPlayer, error)   // Optional video opener override for tests.
 	openAudio       func(path string) (*audioOpenResult, error)  // Optional audio opener override for tests.
 	mdImages        *markdownImageStore
@@ -376,6 +377,7 @@ func (a *app) switchWorkspace(path string) {
 	a.git.Set(nil)
 	a.gitError.Set(nil)
 	a.gitHint = false
+	a.resetGitHistoryScopes()
 	a.scm.resetRepositories()
 	a.scm.draft.Set("")
 	a.scm.question.Set(nil)

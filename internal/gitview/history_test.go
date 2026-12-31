@@ -38,7 +38,7 @@ func TestHistoryGraphAndMerge(t *testing.T) {
 		t.Fatalf("history: %+v %v %v", log, more, err)
 	}
 	merge := log[0]
-	if !merge.Head || merge.Subject != "合并, feature" || merge.Author != "MTE tests" || merge.Date.IsZero() || len(merge.Parents) != 2 {
+	if !merge.Head || merge.Subject != "合并, feature" || merge.Author != "MTE tests" || merge.AuthorEmail != "test@example.invalid" || merge.Date.IsZero() || len(merge.Parents) != 2 {
 		t.Fatalf("merge metadata: %+v", merge)
 	}
 	if len(merge.Refs) != 3 || !merge.HasRemote || merge.Refs[0] != "main" ||
@@ -91,6 +91,67 @@ func TestHistoryAllAndDetached(t *testing.T) {
 		if c.Head != (c.Subject == "detached") || !c.Head && !slices.Contains(c.Refs, want[c.Subject]) {
 			t.Fatalf("unexpected refs: %+v", c)
 		}
+	}
+}
+
+func TestHistoryForScopes(t *testing.T) {
+	dir, git, _ := repository(t)
+	ctx := t.Context()
+	git("commit", "--allow-empty", "-m", "base")
+	git("tag", "v1.0")
+	git("switch", "-c", "feat/a")
+	git("commit", "--allow-empty", "-m", "feat a")
+	git("switch", "main")
+	git("switch", "-c", "side")
+	git("commit", "--allow-empty", "-m", "side only")
+	git("switch", "main")
+	git("commit", "--allow-empty", "-m", "local main")
+	// Simulate an upstream branch with an incoming commit that main has not pulled yet.
+	git("remote", "add", "origin", "https://example.invalid/repo.git")
+	git("switch", "--detach", "HEAD^")
+	git("commit", "--allow-empty", "-m", "remote incoming")
+	git("update-ref", "refs/remotes/origin/main", "HEAD")
+	git("switch", "main")
+	git("branch", "--set-upstream-to=origin/main", "main")
+
+	subjects := func(commits []Commit) []string {
+		out := make([]string, len(commits))
+		for i, c := range commits {
+			out[i] = c.Subject
+		}
+		return out
+	}
+
+	// HistoryAuto walks HEAD + upstream, excluding unrelated branches.
+	auto, more, err := HistoryFor(ctx, dir, HistoryScope{Mode: HistoryAuto}, 20)
+	if err != nil || more {
+		t.Fatalf("auto history: %+v %v %v", auto, more, err)
+	}
+	gotAuto := subjects(auto)
+	if !slices.Contains(gotAuto, "local main") || !slices.Contains(gotAuto, "remote incoming") || !slices.Contains(gotAuto, "base") {
+		t.Fatalf("auto missing HEAD or upstream commits: %v", gotAuto)
+	}
+	if slices.Contains(gotAuto, "side only") || slices.Contains(gotAuto, "feat a") {
+		t.Fatalf("auto leaked unrelated branch commits: %v", gotAuto)
+	}
+
+	// HistoryRefs walks only the explicitly selected refs, ignoring missing/invalid/prefix collisions.
+	selected, more, err := HistoryFor(ctx, dir, HistoryScope{
+		Mode: HistoryRefs,
+		Refs: []string{"refs/heads/side", "refs/tags/v1.0", "refs/heads/feat", "refs/heads/missing", "--all"},
+	}, 20)
+	if err != nil || more {
+		t.Fatalf("refs history: %+v %v %v", selected, more, err)
+	}
+	gotSel := subjects(selected)
+	if !slices.Equal(gotSel, []string{"side only", "base"}) {
+		t.Fatalf("selected refs = %v, want [side only base]", gotSel)
+	}
+
+	// Selecting only missing or invalid refs returns an empty slice cleanly without error.
+	empty, more, err := HistoryFor(ctx, dir, HistoryScope{Mode: HistoryRefs, Refs: []string{"refs/heads/nope", "HEAD"}}, 20)
+	if err != nil || more || len(empty) != 0 {
+		t.Fatalf("missing refs = %+v %v %v", empty, more, err)
 	}
 }
 
@@ -378,5 +439,14 @@ func TestResolveRemoteCommitLink(t *testing.T) {
 				t.Fatalf("got %+v, want %+v", got, tc.want)
 			}
 		})
+	}
+	if got := ResolveRemoteIssueURL(RemoteCommitLink{Provider: "GitHub", URL: "https://github.com/Open-Mte/Mte/commit/" + sha}, "21"); got != "https://github.com/Open-Mte/Mte/issues/21" {
+		t.Fatalf("github issue URL = %q", got)
+	}
+	if got := ResolveRemoteIssueURL(RemoteCommitLink{Provider: "GitLab", URL: "https://gitlab.com/org/team/repo/-/commit/" + sha}, "9"); got != "https://gitlab.com/org/team/repo/-/issues/9" {
+		t.Fatalf("gitlab issue URL = %q", got)
+	}
+	if got := ResolveRemoteIssueURL(RemoteCommitLink{Provider: "GitHub", URL: "https://github.com/Open-Mte/Mte/commit/" + sha}, "abc"); got != "" {
+		t.Fatalf("accepted non-numeric issue = %q", got)
 	}
 }

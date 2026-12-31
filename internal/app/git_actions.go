@@ -28,7 +28,8 @@ type gitControls struct {
 	treeView                    *ui.Signal[bool]
 	changeSort                  *ui.Signal[changeSort]
 	hideTimeline                *ui.Signal[bool]
-	allBranches                 *ui.Signal[bool]
+	historyScope                *ui.Signal[gitview.HistoryScope]
+	historyScopes               map[string]gitview.HistoryScope
 	cancelRead                  context.CancelFunc
 	readGen                     int
 	autoFetchRun                func(context.Context, string, string) error
@@ -43,7 +44,9 @@ func newGitControls() gitControls {
 		question: ui.NewSignal[*gitQuestion](nil),
 		askpass:  ui.NewSignal[*gitAskpassPrompt](nil),
 		treeView: ui.NewSignal(false), changeSort: ui.NewSignal(changeSortPath),
-		hideChanges: ui.NewSignal(false), hideTimeline: ui.NewSignal(false), allBranches: ui.NewSignal(true),
+		hideChanges: ui.NewSignal(false), hideTimeline: ui.NewSignal(false),
+		historyScope:  ui.NewSignalFunc(gitview.HistoryScope{Mode: gitview.HistoryAuto}, gitview.HistoryScope.Equal),
+		historyScopes: make(map[string]gitview.HistoryScope),
 	}
 }
 
@@ -61,6 +64,124 @@ func (s gitControls) busyFor(root, activeRoot string) bool {
 
 func (s gitControls) dialogOpen() bool {
 	return s.creating.Peek() || s.prompt.Peek() != nil || s.question.Peek() != nil || s.askpass.Peek() != nil
+}
+
+func normalizeHistoryScope(scope gitview.HistoryScope) gitview.HistoryScope {
+	switch scope.Mode {
+	case gitview.HistoryAll:
+		return gitview.HistoryScope{Mode: gitview.HistoryAll}
+	case gitview.HistoryRefs:
+		seen := make(map[string]bool, len(scope.Refs))
+		refs := make([]string, 0, len(scope.Refs))
+		for _, ref := range scope.Refs {
+			if seen[ref] || ref == "" || strings.HasPrefix(ref, "-") || strings.ContainsAny(ref, "\x00\r\n") {
+				continue
+			}
+			if !strings.HasPrefix(ref, "refs/heads/") && !strings.HasPrefix(ref, "refs/remotes/") && !strings.HasPrefix(ref, "refs/tags/") {
+				continue
+			}
+			seen[ref] = true
+			refs = append(refs, ref)
+		}
+		if len(refs) == 0 {
+			return gitview.HistoryScope{Mode: gitview.HistoryAuto}
+		}
+		return gitview.HistoryScope{Mode: gitview.HistoryRefs, Refs: refs}
+	default:
+		return gitview.HistoryScope{Mode: gitview.HistoryAuto}
+	}
+}
+
+func (a *app) historyScopeFor(root string) gitview.HistoryScope {
+	if root == "" || len(a.scm.historyScopes) == 0 {
+		return gitview.HistoryScope{Mode: gitview.HistoryAuto}
+	}
+	clean := filepath.Clean(root)
+	if sc, ok := a.scm.historyScopes[clean]; ok {
+		return normalizeHistoryScope(sc)
+	}
+	for k, sc := range a.scm.historyScopes {
+		if pathutil.Same(k, clean) {
+			return normalizeHistoryScope(sc)
+		}
+	}
+	return gitview.HistoryScope{Mode: gitview.HistoryAuto}
+}
+
+func (a *app) setHistoryScopeFor(root string, scope gitview.HistoryScope) {
+	scope = normalizeHistoryScope(scope)
+	if root != "" {
+		clean := filepath.Clean(root)
+		if a.scm.historyScopes == nil {
+			a.scm.historyScopes = make(map[string]gitview.HistoryScope)
+		}
+		for k := range a.scm.historyScopes {
+			if k == clean || pathutil.Same(k, clean) {
+				delete(a.scm.historyScopes, k)
+			}
+		}
+		if scope.Mode != gitview.HistoryAuto {
+			a.scm.historyScopes[clean] = scope
+		}
+	}
+	active := a.activeGitRoot()
+	if root == "" || active == "" || pathutil.Same(root, active) {
+		a.scm.historyScope.Set(scope)
+	}
+}
+
+func (a *app) setHistoryScope(scope gitview.HistoryScope) {
+	a.setHistoryScopeFor(a.activeGitRoot(), scope)
+}
+
+func (a *app) resetGitHistoryScopes() {
+	clear(a.scm.historyScopes)
+	a.scm.historyScope.Set(gitview.HistoryScope{Mode: gitview.HistoryAuto})
+}
+
+func (a *app) snapshotGitHistoryScopes() map[string]sessionGitHistoryScope {
+	if len(a.scm.historyScopes) == 0 {
+		return nil
+	}
+	out := make(map[string]sessionGitHistoryScope, len(a.scm.historyScopes))
+	for root, sc := range a.scm.historyScopes {
+		sc = normalizeHistoryScope(sc)
+		switch sc.Mode {
+		case gitview.HistoryAll:
+			out[root] = sessionGitHistoryScope{Mode: "all"}
+		case gitview.HistoryRefs:
+			out[root] = sessionGitHistoryScope{Mode: "refs", Refs: append([]string(nil), sc.Refs...)}
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+func (a *app) restoreGitHistoryScopes(saved map[string]sessionGitHistoryScope) {
+	clear(a.scm.historyScopes)
+	if a.scm.historyScopes == nil {
+		a.scm.historyScopes = make(map[string]gitview.HistoryScope)
+	}
+	for root, entry := range saved {
+		if root == "" {
+			continue
+		}
+		var sc gitview.HistoryScope
+		switch entry.Mode {
+		case "all":
+			sc = gitview.HistoryScope{Mode: gitview.HistoryAll}
+		case "refs":
+			sc = normalizeHistoryScope(gitview.HistoryScope{Mode: gitview.HistoryRefs, Refs: entry.Refs})
+		default:
+			continue
+		}
+		if sc.Mode != gitview.HistoryAuto {
+			a.scm.historyScopes[filepath.Clean(root)] = sc
+		}
+	}
+	a.scm.historyScope.Set(a.historyScopeFor(a.activeGitRoot()))
 }
 
 type gitQuestion struct {

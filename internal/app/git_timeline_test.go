@@ -3,6 +3,13 @@ package app
 import (
 	"bytes"
 	"fmt"
+	"image"
+	"image/color"
+	"image/png"
+	"io"
+	"net/http"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +19,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"mte/internal/gitview"
+	"mte/internal/loc"
 	"mte/internal/settings"
 )
 
@@ -106,14 +114,66 @@ func TestTimelineMergeParents(t *testing.T) {
 
 func TestTimelineScopeAndRefresh(t *testing.T) {
 	root, git := gitWorkspace(t)
+	git("tag", "v0.1.0")
 	git("switch", "-c", "side")
 	git("commit", "--allow-empty", "-m", "only on side")
+	git("switch", "-c", "extra")
+	git("commit", "--allow-empty", "-m", "only on extra")
 	git("switch", "main")
 	a, tt := sourceApp(t, root)
-	until(t, tt, func() bool { return tt.HasExactText("only on side") })
+	// Default scope is Auto: shows current branch (main) without unrelated branches,
+	// and toolbar shows Auto + Fetch / Pull / Publish Branch / Refresh.
+	until(t, tt, func() bool { return tt.HasExactText("base") && tt.HasExactText(loc.GitAuto()) })
+	if tt.HasExactText("only on side") || tt.HasExactText("only on extra") {
+		t.Fatalf("default auto scope leaked other branches: %q", tt.Texts())
+	}
+	for _, want := range []string{loc.GitFetch(), loc.GitPull(), loc.GitPublishBranch(), loc.GitRefreshHistory()} {
+		if !tt.HasExactText(want) {
+			t.Fatalf("missing timeline toolbar action %q: %q", want, tt.Texts())
+		}
+	}
+
+	// Open the multi-select ref picker and switch to All.
 	click(t, tt, "筛选分支")
-	chooseMenuItem(t, tt, "当前分支")
-	until(t, tt, func() bool { return tt.HasExactText("base") && !tt.HasExactText("only on side") })
+	until(t, tt, func() bool {
+		return a.picker.Peek() != nil && tt.HasExactText(loc.GitHistoryRefsAllDescription()) &&
+			tt.HasExactText(loc.GitHistoryRefsAutoDescription()) && tt.HasExactText("side") && tt.HasExactText("v0.1.0")
+	})
+	click(t, tt, loc.GitAll())
+	click(t, tt, loc.QuickPickConfirm())
+	until(t, tt, func() bool {
+		return tt.HasExactText(loc.GitAll()) && tt.HasExactText("only on side") && tt.HasExactText("only on extra")
+	})
+
+	// Multi-select specific refs ("side" + "v0.1.0") automatically unchecks All.
+	click(t, tt, "筛选分支")
+	until(t, tt, func() bool { return a.picker.Peek() != nil && tt.HasExactText("side") })
+	click(t, tt, "side")
+	click(t, tt, "v0.1.0")
+	click(t, tt, loc.QuickPickConfirm())
+	until(t, tt, func() bool {
+		return tt.HasExactText("side +1") && tt.HasExactText("only on side") && !tt.HasExactText("only on extra")
+	})
+
+	// Switch back to Auto via the ref picker.
+	click(t, tt, "筛选分支")
+	until(t, tt, func() bool { return a.picker.Peek() != nil && tt.HasExactText(loc.GitAuto()) })
+	click(t, tt, loc.GitAuto())
+	click(t, tt, loc.QuickPickConfirm())
+	until(t, tt, func() bool {
+		return tt.HasExactText(loc.GitAuto()) && tt.HasExactText("base") && !tt.HasExactText("only on side")
+	})
+
+	// More Timeline Actions menu exposes filter, locate, collapse, pull/publish/fetch actions.
+	click(t, tt, loc.GitMoreTimelineActions())
+	moreLabels := openMenuLabels(tt)
+	for _, want := range []string{loc.GitFilterBranches(), loc.GitLocateHead(), loc.GitCollapseCommits(), loc.GitPull(), loc.GitPublishMenu(), loc.GitFetch(), loc.GitFetchPrune(), loc.GitFetchAll()} {
+		if !strings.Contains(strings.Join(moreLabels, "\n"), want) {
+			t.Fatalf("more timeline menu missing %q: %q", want, moreLabels)
+		}
+	}
+	closeOpenMenu(tt)
+
 	click(t, tt, "定位当前提交")
 	tt.Key(0, ui.KeyEnter)
 	until(t, tt, func() bool { return tt.HasExactText("readme.md") })
@@ -231,9 +291,9 @@ func TestTimelineScrollClipsRowsBelowHeader(t *testing.T) {
 		if end == 0 || !bytes.Equal(before.Pix[:end], after.Pix[:end]) {
 			t.Fatalf("scroll painted a commit over the timeline toolbar (dark=%v)", dark)
 		}
-		click(t, tt, "筛选分支")
+		click(t, tt, "更多时间线操作")
 		if len(openMenuLabels(tt)) == 0 {
-			t.Fatal("timeline rows intercepted the filter button")
+			t.Fatal("timeline rows intercepted the more actions button")
 		}
 		closeOpenMenu(tt)
 	}
@@ -704,6 +764,7 @@ func TestTimelineRefBadgeScalesWithListWidth(t *testing.T) {
 	git("switch", "main")
 
 	a, tt := sourceApp(t, root)
+	a.scm.historyScope.Set(gitview.HistoryScope{Mode: gitview.HistoryAll})
 	tt.Resize(1400, 720)
 	until(t, tt, func() bool { return tt.HasExactText(branch) })
 	narrowRef, ok := tt.Find(branch)
@@ -786,5 +847,309 @@ func TestGitTimelineHeightDefaultAndPersistence(t *testing.T) {
 	restarted := newConfiguredApp(root, store)
 	if got := restarted.dock.gitTimelineHeight.Peek(); got != after {
 		t.Fatalf("timeline height did not persist across restart: got %.1f want %.1f", got, after)
+	}
+}
+
+func TestCommitRefBadgesRules(t *testing.T) {
+	allScope := gitview.HistoryScope{Mode: gitview.HistoryAll}
+	autoScope := gitview.HistoryScope{Mode: gitview.HistoryAuto}
+
+	// 1. Local branch only -> single local badge.
+	localOnly := &gitview.Commit{LocalBranches: []string{"feature"}}
+	got := commitRefBadges(localOnly, nil, allScope, 2)
+	want := []commitRefBadge{{kind: refBadgeLocal, label: "feature", color: 2}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("local-only badges = %+v, want %+v", got, want)
+	}
+
+	// 2. Local + matching remote branch -> local badge + matching-color remote badge.
+	localAndRemote := &gitview.Commit{
+		LocalBranches:  []string{"abstract_notification_service"},
+		RemoteBranches: []string{"origin/abstract_notification_service"},
+	}
+	got = commitRefBadges(localAndRemote, nil, allScope, 3)
+	want = []commitRefBadge{
+		{kind: refBadgeLocal, label: "abstract_notification_service", color: 3},
+		{kind: refBadgeRemote, label: "origin/abstract_notification_service", color: 3},
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("local+remote badges = %+v, want %+v", got, want)
+	}
+
+	// 3. Remote-only branch (no local branch) -> single remote badge (cloud icon inside pill, no duplicate).
+	remoteOnly := &gitview.Commit{
+		RemoteBranches: []string{"origin/feat/pagedfile"},
+		HasRemote:      true,
+	}
+	got = commitRefBadges(remoteOnly, nil, allScope, 1)
+	want = []commitRefBadge{{kind: refBadgeRemote, label: "origin/feat/pagedfile", color: 1}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("remote-only badges = %+v, want %+v", got, want)
+	}
+	// In Auto mode, unrelated remote-only commits show no badge.
+	if gotAuto := commitRefBadges(remoteOnly, &gitview.Status{Branch: "feat/issue-24"}, autoScope, 1); len(gotAuto) != 0 {
+		t.Fatalf("auto mode leaked unrelated remote badge: %+v", gotAuto)
+	}
+
+	// 4. HEAD + unrelated remote (origin/main) + other local (main) -> HEAD, distinct-color remote, local.
+	headMulti := &gitview.Commit{
+		Head:           true,
+		LocalBranches:  []string{"feat/issue-24", "main"},
+		RemoteBranches: []string{"origin/main"},
+	}
+	status := &gitview.Status{Branch: "feat/issue-24"}
+	got = commitRefBadges(headMulti, status, allScope, 0)
+	want = []commitRefBadge{
+		{kind: refBadgeHead, label: "feat/issue-24", color: 0},
+		{kind: refBadgeRemote, label: "origin/main", color: 1},
+		{kind: refBadgeLocal, label: "main", color: 0},
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("HEAD+remote+local badges = %+v, want %+v", got, want)
+	}
+
+	// 5. Tag-only commit -> single tag badge.
+	tagOnly := &gitview.Commit{Tags: []string{"v0.1.8"}}
+	got = commitRefBadges(tagOnly, nil, allScope, 0)
+	want = []commitRefBadge{{kind: refBadgeTag, label: "v0.1.8", color: 0}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("tag-only badges = %+v, want %+v", got, want)
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (fn roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) { return fn(req) }
+
+func TestCommitAuthorAvatarURLAndHoverCard(t *testing.T) {
+	if got := commitAuthorAvatarURL("31614024+MaLuns@users.noreply.github.com"); got != "https://avatars.githubusercontent.com/u/31614024?s=40" {
+		t.Fatalf("github numeric noreply URL = %q", got)
+	}
+	if got := commitAuthorAvatarURL("Octocat@users.noreply.github.com"); got != "https://github.com/octocat.png?size=40" {
+		t.Fatalf("github login noreply URL = %q", got)
+	}
+	if got := commitAuthorAvatarURL("dev@openmte.dev"); !strings.HasPrefix(got, "https://www.gravatar.com/avatar/") || !strings.HasSuffix(got, "?s=40&d=404") {
+		t.Fatalf("gravatar URL = %q", got)
+	}
+	for _, skip := range []string{"", "not.committed.yet", "tests@example.com", "a@localhost", "invalid"} {
+		if got := commitAuthorAvatarURL(skip); got != "" {
+			t.Fatalf("commitAuthorAvatarURL(%q) = %q, want empty", skip, got)
+		}
+	}
+
+	var pngBuf bytes.Buffer
+	img := image.NewRGBA(image.Rect(0, 0, 2, 2))
+	img.Set(0, 0, color.RGBA{R: 0x33, G: 0x88, B: 0xff, A: 0xff})
+	if err := png.Encode(&pngBuf, img); err != nil {
+		t.Fatal(err)
+	}
+	pngBytes := pngBuf.Bytes()
+
+	root, git := gitWorkspace(t)
+	git("config", "user.email", "31614024+MaLuns@users.noreply.github.com")
+	write(t, root, "a.txt", "hello\n")
+	git("add", ".")
+	git("commit", "-m", "avatar commit")
+	git("tag", "v0.2.0")
+
+	var requestedURL string
+	a := newApp(root)
+	a.avatarClient = &http.Client{
+		Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			requestedURL = req.URL.String()
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"image/png"}},
+				Body:       io.NopCloser(bytes.NewReader(pngBytes)),
+			}, nil
+		}),
+	}
+	g, err := gitview.Read(t.Context(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.git.Set(&g)
+	history := a.newTimeline()
+	tt := ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(defaultPaletteFor(mygo.ThemeSystem).panelBG)).Children(func() {
+			history.header()
+			history.list()
+		})
+	}, 520, 320)
+	defer tt.Close()
+
+	until(t, tt, func() bool { return tt.HasExactText("avatar commit") })
+	rowEl, ok := tt.Find("avatar commit")
+	if !ok {
+		t.Fatal("commit row not found")
+	}
+	tt.MoveTo(rowEl.Center())
+	tt.Advance(timelineHoverDelay + 50*time.Millisecond)
+	until(t, tt, func() bool {
+		return tt.HasExactText("v0.2.0") && a.commitCards.avatar("31614024+maluns@users.noreply.github.com").src != nil
+	})
+	if requestedURL != "https://avatars.githubusercontent.com/u/31614024?s=40" {
+		t.Fatalf("requested avatar URL = %q", requestedURL)
+	}
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
+	}
+}
+
+func TestCommitMessageCoAuthorsAndMarkdownFormatting(t *testing.T) {
+	body := strings.Join([]string{
+		"* feat(app): 抽象消息通知服务",
+		"",
+		"Co-authored-by: copilot-swe-agent[bot] <198982749+Copilot@users.noreply.github.com>",
+		"Agent-Logs-Url: https://github.com/copilot/tasks/5af626cb",
+		"---------",
+		"Co-authored-by: copilot-swe-agent[bot] <198982749+Copilot@users.noreply.github.com>",
+	}, "\n")
+
+	coAuthors := parseCommitCoAuthors(body)
+	wantCo := []commitCoAuthor{{Name: "copilot-swe-agent[bot]", Email: "198982749+Copilot@users.noreply.github.com"}}
+	if !slices.Equal(coAuthors, wantCo) {
+		t.Fatalf("coAuthors = %+v, want %+v", coAuthors, wantCo)
+	}
+
+	remote := gitview.RemoteCommitLink{
+		Provider: "GitHub",
+		URL:      "https://github.com/Open-Mte/Mte/commit/c8de8e6000000000000000000000000000000000",
+	}
+	subj := linkifyCommitLine("feat(app): 抽象消息通知服务 (#21) `keep #99`", remote)
+	if !strings.Contains(subj, "[#21](https://github.com/Open-Mte/Mte/issues/21)") || !strings.Contains(subj, "`keep #99`") {
+		t.Fatalf("formatted subject = %q", subj)
+	}
+
+	md := formatCommitMarkdown(body, remote)
+	for _, want := range []string{
+		"[198982749+Copilot@users.noreply.github.com](mailto:198982749+Copilot@users.noreply.github.com)",
+		"[https://github.com/copilot/tasks/5af626cb](https://github.com/copilot/tasks/5af626cb)",
+		"\n\n---\n",
+	} {
+		if !strings.Contains(md, want) {
+			t.Fatalf("formatted body missing %q:\n%s", want, md)
+		}
+	}
+
+	// Render a squash commit with Co-authored-by in hover card and verify Co-author header appears.
+	root, git := gitWorkspace(t)
+	git("remote", "add", "origin", "https://github.com/Open-Mte/Mte.git")
+	write(t, root, "note.txt", "hi\n")
+	git("add", ".")
+	git("commit", "-m", "feat(app): squash pr (#21)", "-m", body)
+
+	a := newApp(root)
+	a.avatarClient = &http.Client{
+		Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader(""))}, nil
+		}),
+	}
+	g, err := gitview.Read(t.Context(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.git.Set(&g)
+	history := a.newTimeline()
+	tt := ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(defaultPaletteFor(mygo.ThemeSystem).panelBG)).Children(func() {
+			history.header()
+			history.list()
+		})
+	}, 520, 420)
+	defer tt.Close()
+
+	until(t, tt, func() bool { return tt.HasExactText("feat(app): squash pr (#21)") })
+	rowEl, ok := tt.Find("feat(app): squash pr (#21)")
+	if !ok {
+		t.Fatal("squash commit row not found")
+	}
+	tt.MoveTo(rowEl.Center())
+	tt.Advance(timelineHoverDelay + 50*time.Millisecond)
+	until(t, tt, func() bool {
+		return tt.HasExactText("copilot-swe-agent[bot]") && tt.HasExactText("("+loc.GitCoAuthor()+")")
+	})
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
+	}
+}
+
+func TestTimelineScopePersistenceAcrossRestartAndDeletedRef(t *testing.T) {
+	root, git := gitWorkspace(t)
+	git("switch", "-c", "side")
+	git("commit", "--allow-empty", "-m", "side commit")
+	git("switch", "-c", "ephemeral")
+	git("commit", "--allow-empty", "-m", "ephemeral commit")
+	git("switch", "main")
+	store := settings.Store{Dir: t.TempDir()}
+
+	// 1. Switch to All with 0 open editor tabs, close session, and verify persistence.
+	a1, tt1, c1 := sessionApp(t, root, store, "")
+	a1.panel.Set(source)
+	tt1.Frame()
+	until(t, tt1, func() bool { return tt1.HasExactText("base") && tt1.HasExactText(loc.GitAuto()) })
+	click(t, tt1, loc.GitFilterBranches())
+	until(t, tt1, func() bool { return a1.picker.Peek() != nil && tt1.HasExactText(loc.GitAll()) })
+	click(t, tt1, loc.GitAll())
+	click(t, tt1, loc.QuickPickConfirm())
+	until(t, tt1, func() bool { return tt1.HasExactText(loc.GitAll()) && tt1.HasExactText("side commit") })
+	closeSession(t, a1, tt1, c1)
+
+	saved, err := readSession(store, root)
+	if err != nil || saved == nil || saved.GitHistoryScopes[filepath.Clean(root)].Mode != "all" {
+		t.Fatalf("saved session missing All history scope: snap=%+v err=%v", saved, err)
+	}
+
+	// 2. Restart restores All automatically; then select specific ref "ephemeral" and save.
+	a2, tt2, c2 := sessionApp(t, root, store, "")
+	a2.panel.Set(source)
+	tt2.Frame()
+	until(t, tt2, func() bool {
+		return tt2.HasExactText(loc.GitAll()) && tt2.HasExactText("side commit") && tt2.HasExactText("ephemeral commit")
+	})
+	click(t, tt2, loc.GitFilterBranches())
+	until(t, tt2, func() bool { return a2.picker.Peek() != nil && tt2.HasExactText("ephemeral") })
+	click(t, tt2, "ephemeral")
+	click(t, tt2, loc.QuickPickConfirm())
+	until(t, tt2, func() bool {
+		return tt2.HasExactText("ephemeral") && tt2.HasExactText("ephemeral commit") && !tt2.HasExactText(loc.GitAll())
+	})
+	closeSession(t, a2, tt2, c2)
+
+	// 3. Delete "ephemeral" outside the app, restart -> falls back gracefully to Auto.
+	git("branch", "-D", "ephemeral")
+	a3, tt3, c3 := sessionApp(t, root, store, "")
+	a3.panel.Set(source)
+	tt3.Frame()
+	until(t, tt3, func() bool {
+		return tt3.HasExactText(loc.GitAuto()) && tt3.HasExactText("base") && !tt3.HasExactText("ephemeral commit")
+	})
+	if got := a3.scm.historyScope.Peek(); got.Mode != gitview.HistoryAuto {
+		t.Fatalf("expected fallback to Auto after deleted ref, got %+v", got)
+	}
+
+	// 4. Switching back to Auto with no open tabs removes the session file cleanly on close.
+	closeSession(t, a3, tt3, c3)
+	if after, err := readSession(store, root); err != nil || after != nil {
+		t.Fatalf("expected clean session removal after fallback to Auto: snap=%+v err=%v", after, err)
+	}
+
+	// 5. Per-repo scope map keeps independent scopes for multiple repositories.
+	a4 := newConfiguredApp(root, store)
+	repoA := filepath.Join(root, "repo-a")
+	repoB := filepath.Join(root, "repo-b")
+	a4.setHistoryScopeFor(repoA, gitview.HistoryScope{Mode: gitview.HistoryAll})
+	a4.setHistoryScopeFor(repoB, gitview.HistoryScope{Mode: gitview.HistoryRefs, Refs: []string{"refs/heads/dev"}})
+	snapScopes := a4.snapshotGitHistoryScopes()
+	a4.resetGitHistoryScopes()
+	if got := a4.historyScopeFor(repoA); got.Mode != gitview.HistoryAuto {
+		t.Fatalf("reset did not clear repoA scope: %+v", got)
+	}
+	a4.restoreGitHistoryScopes(snapScopes)
+	if got := a4.historyScopeFor(repoA); got.Mode != gitview.HistoryAll {
+		t.Fatalf("repoA restored scope = %+v, want All", got)
+	}
+	if got := a4.historyScopeFor(repoB); got.Mode != gitview.HistoryRefs || !slices.Equal(got.Refs, []string{"refs/heads/dev"}) {
+		t.Fatalf("repoB restored scope = %+v, want [refs/heads/dev]", got)
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -16,10 +17,13 @@ import (
 )
 
 type Commit struct {
-	Hash, Subject, Author string
-	Date                  time.Time
-	Parents, Refs         []string
-	Head, HasRemote       bool
+	Hash, Subject, Author, AuthorEmail string
+	Date                               time.Time
+	Parents, Refs                      []string
+	LocalBranches                      []string
+	RemoteBranches                     []string
+	Tags                               []string
+	Head, HasRemote                    bool
 }
 
 type CommitDetails struct {
@@ -34,10 +38,47 @@ type RemoteCommitLink struct {
 	URL      string
 }
 
+type HistoryMode int
+
+const (
+	HistoryAuto HistoryMode = iota
+	HistoryAll
+	HistoryRefs
+)
+
+type HistoryScope struct {
+	Mode HistoryMode
+	Refs []string
+}
+
+func (s HistoryScope) Equal(other HistoryScope) bool {
+	return s.Mode == other.Mode && slices.Equal(s.Refs, other.Refs)
+}
+
+func isValidHistoryRef(ref string) bool {
+	if ref == "" || strings.HasPrefix(ref, "-") || strings.ContainsAny(ref, "\x00\r\n") {
+		return false
+	}
+	return strings.HasPrefix(ref, "refs/heads/") ||
+		strings.HasPrefix(ref, "refs/remotes/") ||
+		strings.HasPrefix(ref, "refs/tags/")
+}
+
 // History walks the repository graph without a path filter. Filtering the
 // walk to a subfolder would rewrite parents and hide some merge commits.
 func History(ctx context.Context, root string, all bool, limit int) ([]Commit, bool, error) {
-	return history(ctx, root, all, limit, "")
+	mode := HistoryAuto
+	if all {
+		mode = HistoryAll
+	}
+	return HistoryFor(ctx, root, HistoryScope{Mode: mode}, limit)
+}
+
+// HistoryFor walks the repository graph for the requested scope: Auto (HEAD and
+// its upstream if present), All (every local/remote branch and tag), or Refs
+// (an explicit list of full ref names).
+func HistoryFor(ctx context.Context, root string, scope HistoryScope, limit int) ([]Commit, bool, error) {
+	return history(ctx, root, scope, limit, "")
 }
 
 // FileHistory limits the walk to the active file. Use a literal pathspec so
@@ -46,10 +87,10 @@ func FileHistory(ctx context.Context, root, path string, limit int) ([]Commit, b
 	if !validPath(path) {
 		return nil, false, errors.New(loc.GitInvalidPath())
 	}
-	return history(ctx, root, false, limit, path)
+	return history(ctx, root, HistoryScope{Mode: HistoryAuto}, limit, path)
 }
 
-func history(ctx context.Context, root string, all bool, limit int, path string) ([]Commit, bool, error) {
+func history(ctx context.Context, root string, scope HistoryScope, limit int, path string) ([]Commit, bool, error) {
 	if root == "" {
 		return nil, false, ErrNotRepository
 	}
@@ -66,16 +107,41 @@ func history(ctx context.Context, root string, all bool, limit int, path string)
 		return nil, false, err
 	}
 	args := []string{"log", "--topo-order", "--no-patch", "--no-color", "--no-notes", "--no-show-signature",
-		"--encoding=UTF-8", "--decorate=full", "-z", "--format=%H%x00%P%x00%an%x00%aI%x00%s%x00%D",
+		"--encoding=UTF-8", "--decorate=full", "-z", "--format=%H%x00%P%x00%an%x00%ae%x00%aI%x00%s%x00%D",
 		"--max-count=" + strconv.Itoa(limit+1)}
 	tip := gitLines(head)
-	if tip != "" {
+	if path != "" {
+		if tip == "" {
+			return nil, false, nil
+		}
 		args = append(args, tip)
-	} else if !all {
-		return nil, false, nil
-	}
-	if all {
-		args = append(args, "--branches", "--remotes", "--tags")
+	} else {
+		switch scope.Mode {
+		case HistoryAll:
+			if tip != "" {
+				args = append(args, tip)
+			}
+			args = append(args, "--branches", "--remotes", "--tags")
+		case HistoryRefs:
+			refs, err := existingHistoryRefs(ctx, root, scope.Refs)
+			if err != nil {
+				return nil, false, err
+			}
+			if len(refs) == 0 {
+				return nil, false, nil
+			}
+			args = append(args, refs...)
+		default: // HistoryAuto
+			if tip == "" {
+				return nil, false, nil
+			}
+			args = append(args, tip)
+			if upOut, upErr := outputCommand(ctx, root, "rev-parse", "--verify", "--quiet", "@{upstream}"); upErr == nil {
+				if upstream := gitLines(upOut); commitID(upstream) && upstream != tip {
+					args = append(args, upstream)
+				}
+			}
+		}
 	}
 	args = append(args, "--")
 	if path != "" {
@@ -87,7 +153,7 @@ func history(ctx context.Context, root string, all bool, limit int, path string)
 	}
 	// -z terminates each record, including one ending with an empty %D.
 	fields := strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00")
-	if len(fields)%6 != 0 {
+	if len(fields)%7 != 0 {
 		return nil, false, errors.New(loc.GitParseHistoryFailed())
 	}
 	var commits []Commit
@@ -95,22 +161,56 @@ func history(ctx context.Context, root string, all bool, limit int, path string)
 		if len(commits) == limit {
 			return commits, true, nil
 		}
-		date, err := time.Parse(time.RFC3339, fields[3])
+		date, err := time.Parse(time.RFC3339, fields[4])
 		if err != nil {
 			return nil, false, err
 		}
-		refs, remote := commitRefs(fields[5])
+		refs, locals, remotes, tags := commitRefs(fields[6])
 		commits = append(commits, Commit{
-			Hash: fields[0], Head: fields[0] == tip, Parents: strings.Fields(fields[1]),
-			Author: fields[2], Date: date, Subject: fields[4], Refs: refs, HasRemote: remote,
+			Hash: fields[0], Head: tip != "" && fields[0] == tip, Parents: strings.Fields(fields[1]),
+			Author: fields[2], AuthorEmail: fields[3], Date: date, Subject: fields[5], Refs: refs,
+			LocalBranches: locals, RemoteBranches: remotes, Tags: tags,
+			HasRemote: len(remotes) != 0,
 		})
-		fields = fields[6:]
+		fields = fields[7:]
 	}
 	return commits, false, nil
 }
 
-func commitRefs(decorations string) ([]string, bool) {
-	var branches, remotes, tags []string
+func existingHistoryRefs(ctx context.Context, root string, refs []string) ([]string, error) {
+	cleaned := make([]string, 0, len(refs))
+	want := make(map[string]bool, len(refs))
+	for _, ref := range refs {
+		if !isValidHistoryRef(ref) || want[ref] {
+			continue
+		}
+		want[ref] = true
+		cleaned = append(cleaned, ref)
+	}
+	if len(cleaned) == 0 {
+		return nil, nil
+	}
+	args := append([]string{"for-each-ref", "--format=%(refname)"}, cleaned...)
+	out, err := outputCommand(ctx, root, args...)
+	if err != nil {
+		return nil, err
+	}
+	found := make(map[string]bool, len(cleaned))
+	for line := range strings.SplitSeq(gitLines(out), "\n") {
+		if want[line] {
+			found[line] = true
+		}
+	}
+	existing := make([]string, 0, len(found))
+	for _, ref := range cleaned {
+		if found[ref] {
+			existing = append(existing, ref)
+		}
+	}
+	return existing, nil
+}
+
+func commitRefs(decorations string) (refs, branches, remotes, tags []string) {
 	// Spaces are not valid in refnames. A comma alone, however, is valid.
 	for ref := range strings.SplitSeq(decorations, ", ") {
 		ref = strings.TrimPrefix(ref, "HEAD -> ")
@@ -123,7 +223,11 @@ func commitRefs(decorations string) ([]string, bool) {
 			tags = append(tags, strings.TrimPrefix(ref, "tag: refs/tags/"))
 		}
 	}
-	return append(append(branches, remotes...), tags...), len(remotes) != 0
+	refs = make([]string, 0, len(branches)+len(remotes)+len(tags))
+	refs = append(refs, branches...)
+	refs = append(refs, remotes...)
+	refs = append(refs, tags...)
+	return refs, branches, remotes, tags
 }
 
 func commitID(id string) bool {
@@ -405,4 +509,21 @@ func parseRemoteCommitURL(rawURL, hash string) RemoteCommitLink {
 	default:
 		return RemoteCommitLink{}
 	}
+}
+
+// ResolveRemoteIssueURL derives a safe HTTPS issue or PR URL from a resolved
+// remote commit link and an all-digit issue number.
+func ResolveRemoteIssueURL(link RemoteCommitLink, number string) string {
+	if link.URL == "" || number == "" || strings.Trim(number, "0123456789") != "" {
+		return ""
+	}
+	for _, sep := range []string{"/-/commit/", "/commits/", "/commit/"} {
+		if base, _, ok := strings.Cut(link.URL, sep); ok && base != "" {
+			if sep == "/-/commit/" {
+				return base + "/-/issues/" + number
+			}
+			return base + "/issues/" + number
+		}
+	}
+	return ""
 }

@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"net/http"
 	"path"
 	"reflect"
 	"slices"
@@ -33,6 +34,7 @@ type timelineRevision struct {
 	commit *gitview.Commit
 	parent string
 	graph  *gitGraphRow
+	scope  gitview.HistoryScope
 }
 
 type timelineNode struct {
@@ -95,6 +97,11 @@ type timelineCommitDetail struct {
 	details gitview.CommitDetails
 }
 
+type commitAvatarEntry struct {
+	loaded bool
+	src    ui.ImageSource
+}
+
 type commitCardCache struct {
 	details       map[commitDetailKey]timelineCommitDetail
 	detailInFly   map[commitDetailKey]bool
@@ -102,6 +109,10 @@ type commitCardCache struct {
 	remotes       map[string][]gitview.Remote
 	remoteInFly   map[string]bool
 	remoteWaiters map[string][]func([]gitview.Remote)
+	avatars       map[string]commitAvatarEntry
+	avatarInFly   map[string]bool
+	avatarWaiters map[string][]func(commitAvatarEntry)
+	avatarClient  *http.Client
 }
 
 func (c *commitCardCache) detail(key commitDetailKey) timelineCommitDetail {
@@ -114,6 +125,7 @@ func (c *commitCardCache) detail(key commitDetailKey) timelineCommitDetail {
 const (
 	commitDetailCacheMax = 64
 	commitRemoteCacheMax = 8
+	commitAvatarCacheMax = 128
 	commitBodyCacheMax   = 4 << 10
 )
 
@@ -197,6 +209,36 @@ func (c *commitCardCache) invalidateRemotes(root string) {
 		return
 	}
 	delete(c.remotes, root)
+}
+
+func (c *commitCardCache) avatar(key string) commitAvatarEntry {
+	if c.avatars == nil {
+		return commitAvatarEntry{}
+	}
+	return c.avatars[key]
+}
+
+func (c *commitCardCache) finishAvatar(key string, entry commitAvatarEntry) {
+	delete(c.avatarInFly, key)
+	if c.avatars == nil {
+		c.avatars = make(map[string]commitAvatarEntry)
+	}
+	if len(c.avatars) >= commitAvatarCacheMax {
+		clear(c.avatars)
+	}
+	c.avatars[key] = entry
+	waiters := c.avatarWaiters[key]
+	delete(c.avatarWaiters, key)
+	for _, fn := range waiters {
+		fn(entry)
+	}
+}
+
+func (c *commitCardCache) addAvatarWaiter(key string, fn func(commitAvatarEntry)) {
+	if c.avatarWaiters == nil {
+		c.avatarWaiters = make(map[string][]func(commitAvatarEntry))
+	}
+	c.avatarWaiters[key] = append(c.avatarWaiters[key], fn)
 }
 
 type timelineHoverTarget struct {
@@ -296,20 +338,39 @@ func (t *gitTimeline) watch() {
 	type query struct {
 		root   string
 		status *gitview.Status
-		all    bool
+		scope  gitview.HistoryScope
 		limit  int
 	}
+	queryEqual := func(a, b query) bool {
+		return a.root == b.root && a.status == b.status && a.scope.Equal(b.scope) && a.limit == b.limit
+	}
 	c := ui.Current()
-	ui.Watch(func() query {
-		return query{t.app.activeGitRoot(), t.app.git.Get(), t.app.scm.allBranches.Get(), t.limit.Get()}
+	ui.WatchFunc(func() query {
+		return query{t.app.activeGitRoot(), t.app.git.Get(), t.app.scm.historyScope.Get(), t.limit.Get()}
 	}, func(q, prev query) {
-		if q.root != prev.root && prev.root != "" {
-			// Reset pagination for the newly selected repository while keeping
-			// the current rows on screen until its history arrives.
-			t.more = false
-			t.loadedLimit = 0
-			if q.limit != historyPage {
-				t.limit.Set(historyPage)
+		if q.root != prev.root {
+			// Restore the saved per-repository scope when switching repositories
+			// (or on initial repo discovery when a restored scope exists), and
+			// reset pagination while keeping current rows until history loads.
+			reset := false
+			if prev.root != "" {
+				t.more = false
+				t.loadedLimit = 0
+				if saved := t.app.historyScopeFor(q.root); !q.scope.Equal(saved) {
+					t.app.scm.historyScope.Set(saved)
+					reset = true
+				}
+				if q.limit != historyPage {
+					t.limit.Set(historyPage)
+					reset = true
+				}
+			} else if q.root != "" && q.scope.Mode == gitview.HistoryAuto {
+				if saved := t.app.historyScopeFor(q.root); saved.Mode != gitview.HistoryAuto {
+					t.app.scm.historyScope.Set(saved)
+					reset = true
+				}
+			}
+			if reset {
 				return
 			}
 		}
@@ -318,7 +379,7 @@ func (t *gitTimeline) watch() {
 			t.loadedLimit = 0
 			return
 		}
-		if q.all != prev.all && prev.status != nil && q.root == t.root {
+		if !q.scope.Equal(prev.scope) && prev.status != nil && q.root == t.root {
 			t.rows.Set(nil)
 			t.expanded.Clear()
 			t.detailExpanded.Clear()
@@ -338,13 +399,19 @@ func (t *gitTimeline) watch() {
 		ctx = t.app.gitContext(ctx)
 		ui.OnCleanup(cancel)
 		go func() {
-			commits, more, err := gitview.History(ctx, q.root, q.all, q.limit)
+			commits, more, err := gitview.HistoryFor(ctx, q.root, q.scope, q.limit)
 			if ctx.Err() != nil {
 				return
 			}
 			graph := buildGitGraph(commits)
 			c.Post(func() {
 				if ctx.Err() != nil || q.root != t.app.gitRoot() {
+					return
+				}
+				// If every explicitly selected ref was deleted since the last
+				// session, fall back cleanly to Auto rather than showing an empty graph.
+				if err == nil && len(commits) == 0 && q.scope.Mode == gitview.HistoryRefs && q.scope.Equal(t.app.scm.historyScope.Peek()) {
+					t.app.setHistoryScopeFor(q.root, gitview.HistoryScope{Mode: gitview.HistoryAuto})
 					return
 				}
 				switched := q.root != t.root
@@ -367,13 +434,16 @@ func (t *gitTimeline) watch() {
 				default:
 					t.message.Set(nil)
 				}
-				t.apply(commits, graph, more, !switched)
+				t.apply(commits, graph, q.scope, more, !switched)
+				if len(commits) > 0 {
+					t.app.prefetchCommitHoverData(q.root, "", "")
+				}
 				if switched && len(commits) > 0 && t.tree != nil {
 					t.tree.ScrollTo(0, s.Start)
 				}
 			})
 		}()
-	})
+	}, queryEqual)
 
 	// Observe expansion (and the selected commit in split layout) rather than
 	// clicks, so keyboard navigation, disclosure actions, and mouse clicks all
@@ -444,10 +514,10 @@ func (t *gitTimeline) watch() {
 // Reuse unchanged rows and their file trees across status refreshes and
 // pagination, so a save does not collapse the comparison being read.
 func (t *gitTimeline) update(commits []gitview.Commit, graph []gitGraphRow, more bool) {
-	t.apply(commits, graph, more, true)
+	t.apply(commits, graph, t.app.scm.historyScope.Peek(), more, true)
 }
 
-func (t *gitTimeline) apply(commits []gitview.Commit, graph []gitGraphRow, more, reuse bool) {
+func (t *gitTimeline) apply(commits []gitview.Commit, graph []gitGraphRow, scope gitview.HistoryScope, more, reuse bool) {
 	t.more = more
 	var prior map[string]*timelineNode
 	if reuse {
@@ -459,7 +529,7 @@ func (t *gitTimeline) apply(commits []gitview.Commit, graph []gitGraphRow, more,
 	rows := make([]*timelineNode, 0, len(commits))
 	for i := range commits {
 		c := &commits[i]
-		rev := &timelineRevision{commit: c, graph: &graph[i]}
+		rev := &timelineRevision{commit: c, graph: &graph[i], scope: scope}
 		if len(c.Parents) != 0 {
 			rev.parent = c.Parents[0]
 		}

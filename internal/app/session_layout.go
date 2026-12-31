@@ -97,6 +97,7 @@ func (a *app) captureSession(discard bool) *workspaceSession {
 			s.Aux = append(s.Aux, auxLayout)
 		}
 	}
+	s.GitHistoryScopes = a.snapshotGitHistoryScopes()
 	return s
 }
 
