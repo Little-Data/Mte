@@ -517,6 +517,7 @@ func (a *app) buildViewMenu(m *ui.Menu) {
 	}
 	item(pin, "workbench.pin")
 	m.Separator()
+	item(loc.ToggleAlwaysOnTop(), "workbench.alwaysOnTop").Checked(actions.alwaysOnTop)
 	m.Item(loc.CmdFullScreen()).Trailing("F11").Disabled(a.win == nil).OnClick(func() {
 		if a.win != nil {
 			a.win.ToggleFullScreen()

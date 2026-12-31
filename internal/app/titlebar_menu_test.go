@@ -391,3 +391,64 @@ func TestTitlebarSmallWindowCollapsesMenusAndLayoutControls(t *testing.T) {
 		}
 	})
 }
+
+func TestMainWindowAlwaysOnTopInViewMenu(t *testing.T) {
+	a := newApp(t.TempDir())
+	a.goos = "windows"
+	var recorded []bool
+	a.manager = &windowManager{
+		goos:              "windows",
+		history:           a.history,
+		updateTitle:       func(*app, string) {},
+		setWinMenu:        func(*app, *mygo.Menu) {},
+		setWinTheme:       func(*app, mygo.ThemeSource) {},
+		setWinAlwaysOnTop: func(_ *app, on bool) { recorded = append(recorded, on) },
+		runOnWindow:       func(_ *app, fn func()) { fn() },
+	}
+	tt := ui.NewTester(a.view, 1180, 760)
+	t.Cleanup(func() {
+		if u := tt.Untracked(); len(u) > 0 {
+			t.Errorf("untracked reads: %v", u)
+		}
+		if u := tt.StaticEffects(); len(u) > 0 {
+			t.Errorf("static effects: %v", u)
+		}
+		tt.Close()
+	})
+	tt.SetTitleBar(ui.TitleBar{Height: 38, Right: 138, Bottom: 38})
+
+	click(t, tt, loc.View()+"(V)")
+	if !tt.HasExactText(loc.ToggleAlwaysOnTop()) {
+		t.Fatalf("View menu missing %q: %q", loc.ToggleAlwaysOnTop(), tt.Texts())
+	}
+	click(t, tt, loc.ToggleAlwaysOnTop())
+	if !a.alwaysOnTop.Peek() || len(recorded) != 1 || !recorded[0] {
+		t.Fatalf("enabling always-on-top failed: state=%v recorded=%v", a.alwaysOnTop.Peek(), recorded)
+	}
+
+	// Desktop menu reflects checked state too.
+	findAlwaysOnTop := func(goos string) (found, checked bool) {
+		for _, top := range a.menu(goos).Items() {
+			if top.Label == loc.View() {
+				for _, it := range top.Submenu {
+					if it.Label == loc.ToggleAlwaysOnTop() {
+						return true, it.Checked
+					}
+				}
+			}
+		}
+		return false, false
+	}
+	if found, checked := findAlwaysOnTop("darwin"); !found || !checked {
+		t.Fatalf("desktop View menu always-on-top = (found=%v, checked=%v), want (true, true)", found, checked)
+	}
+
+	click(t, tt, loc.View()+"(V)")
+	click(t, tt, loc.ToggleAlwaysOnTop())
+	if a.alwaysOnTop.Peek() || len(recorded) != 2 || recorded[1] {
+		t.Fatalf("disabling always-on-top failed: state=%v recorded=%v", a.alwaysOnTop.Peek(), recorded)
+	}
+	if found, checked := findAlwaysOnTop("darwin"); !found || checked {
+		t.Fatalf("desktop View menu always-on-top after toggle = (found=%v, checked=%v), want (true, false)", found, checked)
+	}
+}

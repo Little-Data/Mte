@@ -47,6 +47,7 @@ type app struct {
 	reclaimer          *memoryReclaimer
 	goos               string
 	win                *mygo.Window
+	alwaysOnTop        *ui.Signal[bool]
 	setLocale          func(string)
 	root               *ui.Signal[string]
 	panel              *ui.Signal[panel]
@@ -181,6 +182,7 @@ func newWorkbenchWithLanguages(root string, history *openHistory, langs *languag
 		mdImages:  newMarkdownImageStore(),
 		loading:   ui.NewSignal(false), picker: ui.NewSignal[*statusPicker](nil),
 		modalHost:     ui.NewSignal[*auxWindow](nil),
+		alwaysOnTop:   ui.NewSignal(false),
 		notifications: newNotificationServiceWithStore(baseStore),
 		confirm:       ui.NewSignal(false), updateAvailable: ui.NewSignal(""),
 	}
@@ -460,6 +462,28 @@ func (a *app) workbenchReady(allowQuickOpen bool) bool {
 		a.picker.Peek() == nil && !a.prefs.open.Peek() && (allowQuickOpen || !a.quick.open.Peek())
 }
 
+func (a *app) toggleAlwaysOnTop() {
+	if a.alwaysOnTop == nil {
+		return
+	}
+	next := !a.alwaysOnTop.Peek()
+	a.alwaysOnTop.Set(next)
+	if a.manager != nil && a.manager.setWinAlwaysOnTop != nil {
+		a.manager.setWinAlwaysOnTop(a, next)
+	} else if a.win != nil && !a.win.IsDestroyed() {
+		a.win.SetAlwaysOnTop(next)
+	}
+	a.refreshMenu()
+}
+
+func (a *app) toggleActiveWindowAlwaysOnTop() {
+	if w := a.focusedAux; w != nil && !w.closed {
+		w.toggleAlwaysOnTop()
+		return
+	}
+	a.toggleAlwaysOnTop()
+}
+
 // With a hidden title bar, MyGo opens the Windows and Linux menus on Alt or F10.
 func (a *app) menu(goos string) *mygo.Menu {
 	inTerminal := goos != "darwin" && a.terminalFocused()
@@ -476,6 +500,8 @@ func (a *app) menu(goos string) *mygo.Menu {
 	}
 	auto := item(loc.AutoSave(), "workbench.autoSave")
 	auto.Type, auto.Checked = mygo.MenuItemCheckbox, actions.auto
+	alwaysOnTop := item(loc.ToggleAlwaysOnTop(), "workbench.alwaysOnTop")
+	alwaysOnTop.Type, alwaysOnTop.Checked = mygo.MenuItemCheckbox, actions.alwaysOnTop
 	pin := loc.PinTab()
 	if actions.pinned {
 		pin = loc.UnpinTab()
@@ -522,7 +548,7 @@ func (a *app) menu(goos string) *mygo.Menu {
 			item(loc.Terminal(), "workbench.terminal"),
 			item(loc.ToggleSidebar(), "workbench.sidebar"),
 			item(pin, "workbench.pin"),
-			mygo.Separator(), {Role: mygo.RoleToggleFullScreen},
+			mygo.Separator(), alwaysOnTop, {Role: mygo.RoleToggleFullScreen},
 		}},
 		{Label: loc.CmdGo(), Submenu: []*mygo.MenuItem{
 			item(loc.GoBack(), "workbench.goBack"), item(loc.GoForward(), "workbench.goForward"),

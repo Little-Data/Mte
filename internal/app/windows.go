@@ -66,10 +66,11 @@ type windowManager struct {
 	openWindow  func(a *app, opts mygo.WindowOptions, restoreSession bool, files []string)
 	focusWindow func(a *app)
 	closeWindow func(a *app)
-	updateTitle func(a *app, title string)
-	setWinMenu  func(a *app, menu *mygo.Menu)
-	setWinTheme func(a *app, mode mygo.ThemeSource)
-	runOnWindow func(a *app, fn func())
+	updateTitle       func(a *app, title string)
+	setWinMenu        func(a *app, menu *mygo.Menu)
+	setWinTheme       func(a *app, mode mygo.ThemeSource)
+	setWinAlwaysOnTop func(a *app, on bool)
+	runOnWindow       func(a *app, fn func())
 }
 
 func newWindowManager(store settings.Store, history *openHistory) *windowManager {
@@ -152,6 +153,11 @@ func newWindowManager(store settings.Store, history *openHistory) *windowManager
 		}
 		if a != nil && a.win != nil && !a.win.IsDestroyed() {
 			a.win.SetWindowButtonsTheme(mode)
+		}
+	}
+	m.setWinAlwaysOnTop = func(a *app, on bool) {
+		if a != nil && a.win != nil && !a.win.IsDestroyed() {
+			a.win.SetAlwaysOnTop(on)
 		}
 	}
 	m.runOnWindow = func(a *app, fn func()) {
