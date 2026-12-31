@@ -278,6 +278,7 @@ type gitTimeline struct {
 	hoverFollowStop    func()
 	more               bool
 	loadedLimit        int
+	baseRef            gitview.BranchBaseRef
 }
 
 func (a *app) newTimeline() *gitTimeline {
@@ -377,6 +378,7 @@ func (t *gitTimeline) watch() {
 		if q.status == nil {
 			t.more = false
 			t.loadedLimit = 0
+			t.baseRef = gitview.BranchBaseRef{}
 			return
 		}
 		if !q.scope.Equal(prev.scope) && prev.status != nil && q.root == t.root {
@@ -403,6 +405,10 @@ func (t *gitTimeline) watch() {
 			if ctx.Err() != nil {
 				return
 			}
+			baseRef, _ := gitview.BranchBase(ctx, q.root, q.status)
+			if ctx.Err() != nil {
+				return
+			}
 			graph := buildGitGraph(commits)
 			c.Post(func() {
 				if ctx.Err() != nil || q.root != t.app.gitRoot() {
@@ -417,6 +423,7 @@ func (t *gitTimeline) watch() {
 				switched := q.root != t.root
 				t.root = q.root
 				t.loadedLimit = q.limit
+				t.baseRef = baseRef
 				if switched {
 					t.expanded.Clear()
 					t.detailExpanded.Clear()

@@ -10606,6 +10606,210 @@ func (msgs Messages) GitAlreadyInGitignore(path string) string {
 	return Catalog.Format(msgs.locale, "gitAlreadyInGitignore", map[string]any{"path": path})
 }
 
+// GitCheckout says "签出"
+// in the language the app shows.
+func GitCheckout() string {
+	return Catalog.Say("gitCheckout", nil)
+}
+
+// GitCheckout says "签出"
+// in the language of msgs.
+func (msgs Messages) GitCheckout() string {
+	return Catalog.Format(msgs.locale, "gitCheckout", nil)
+}
+
+// GitCheckoutDetachedCommit says "签出 (已分离)"
+// in the language the app shows.
+func GitCheckoutDetachedCommit() string {
+	return Catalog.Say("gitCheckoutDetachedCommit", nil)
+}
+
+// GitCheckoutDetachedCommit says "签出 (已分离)"
+// in the language of msgs.
+func (msgs Messages) GitCheckoutDetachedCommit() string {
+	return Catalog.Format(msgs.locale, "gitCheckoutDetachedCommit", nil)
+}
+
+// GitDeleteBranchSubmenu says "删除分支"
+// in the language the app shows.
+func GitDeleteBranchSubmenu() string {
+	return Catalog.Say("gitDeleteBranchSubmenu", nil)
+}
+
+// GitDeleteBranchSubmenu says "删除分支"
+// in the language of msgs.
+func (msgs Messages) GitDeleteBranchSubmenu() string {
+	return Catalog.Format(msgs.locale, "gitDeleteBranchSubmenu", nil)
+}
+
+// GitDeleteTagSubmenu says "删除标记"
+// in the language the app shows.
+func GitDeleteTagSubmenu() string {
+	return Catalog.Say("gitDeleteTagSubmenu", nil)
+}
+
+// GitDeleteTagSubmenu says "删除标记"
+// in the language of msgs.
+func (msgs Messages) GitDeleteTagSubmenu() string {
+	return Catalog.Format(msgs.locale, "gitDeleteTagSubmenu", nil)
+}
+
+// GitCannotDeleteActiveBranch says "无法删除活动分支。"
+// in the language the app shows.
+func GitCannotDeleteActiveBranch() string {
+	return Catalog.Say("gitCannotDeleteActiveBranch", nil)
+}
+
+// GitCannotDeleteActiveBranch says "无法删除活动分支。"
+// in the language of msgs.
+func (msgs Messages) GitCannotDeleteActiveBranch() string {
+	return Catalog.Format(msgs.locale, "gitCannotDeleteActiveBranch", nil)
+}
+
+// GitCannotDeleteActiveRemoteBranch says "无法删除活动分支的远程分支。"
+// in the language the app shows.
+func GitCannotDeleteActiveRemoteBranch() string {
+	return Catalog.Say("gitCannotDeleteActiveRemoteBranch", nil)
+}
+
+// GitCannotDeleteActiveRemoteBranch says "无法删除活动分支的远程分支。"
+// in the language of msgs.
+func (msgs Messages) GitCannotDeleteActiveRemoteBranch() string {
+	return Catalog.Format(msgs.locale, "gitCannotDeleteActiveRemoteBranch", nil)
+}
+
+// GitCherryPick says "挑拣"
+// in the language the app shows.
+func GitCherryPick() string {
+	return Catalog.Say("gitCherryPick", nil)
+}
+
+// GitCherryPick says "挑拣"
+// in the language of msgs.
+func (msgs Messages) GitCherryPick() string {
+	return Catalog.Format(msgs.locale, "gitCherryPick", nil)
+}
+
+// GitCompareWithRemote says "与远程比较"
+// in the language the app shows.
+func GitCompareWithRemote() string {
+	return Catalog.Say("gitCompareWithRemote", nil)
+}
+
+// GitCompareWithRemote says "与远程比较"
+// in the language of msgs.
+func (msgs Messages) GitCompareWithRemote() string {
+	return Catalog.Format(msgs.locale, "gitCompareWithRemote", nil)
+}
+
+// GitCompareWithMergeBase says "与合并基础比较"
+// in the language the app shows.
+func GitCompareWithMergeBase() string {
+	return Catalog.Say("gitCompareWithMergeBase", nil)
+}
+
+// GitCompareWithMergeBase says "与合并基础比较"
+// in the language of msgs.
+func (msgs Messages) GitCompareWithMergeBase() string {
+	return Catalog.Format(msgs.locale, "gitCompareWithMergeBase", nil)
+}
+
+// GitCompareAgainst says "相较于…"
+// in the language the app shows.
+func GitCompareAgainst() string {
+	return Catalog.Say("gitCompareAgainst", nil)
+}
+
+// GitCompareAgainst says "相较于…"
+// in the language of msgs.
+func (msgs Messages) GitCompareAgainst() string {
+	return Catalog.Format(msgs.locale, "gitCompareAgainst", nil)
+}
+
+// GitCompareAgainstTitle says "选择要与之比较的引用"
+// in the language the app shows.
+func GitCompareAgainstTitle() string {
+	return Catalog.Say("gitCompareAgainstTitle", nil)
+}
+
+// GitCompareAgainstTitle says "选择要与之比较的引用"
+// in the language of msgs.
+func (msgs Messages) GitCompareAgainstTitle() string {
+	return Catalog.Format(msgs.locale, "gitCompareAgainstTitle", nil)
+}
+
+// GitCompareFilesTitle says "比较 {base} ↔ {target}"
+// in the language the app shows.
+func GitCompareFilesTitle(base string, target string) string {
+	return Catalog.Say("gitCompareFilesTitle", map[string]any{"base": base, "target": target})
+}
+
+// GitCompareFilesTitle says "比较 {base} ↔ {target}"
+// in the language of msgs.
+func (msgs Messages) GitCompareFilesTitle(base string, target string) string {
+	return Catalog.Format(msgs.locale, "gitCompareFilesTitle", map[string]any{"base": base, "target": target})
+}
+
+// GitNoComparisonChangesBetween says "“{base}”和“{target}”之间没有更改。"
+// in the language the app shows.
+func GitNoComparisonChangesBetween(base string, target string) string {
+	return Catalog.Say("gitNoComparisonChangesBetween", map[string]any{"base": base, "target": target})
+}
+
+// GitNoComparisonChangesBetween says "“{base}”和“{target}”之间没有更改。"
+// in the language of msgs.
+func (msgs Messages) GitNoComparisonChangesBetween(base string, target string) string {
+	return Catalog.Format(msgs.locale, "gitNoComparisonChangesBetween", map[string]any{"base": base, "target": target})
+}
+
+// GitNoMergeBase says "无法找到可比较的合并基础"
+// in the language the app shows.
+func GitNoMergeBase() string {
+	return Catalog.Say("gitNoMergeBase", nil)
+}
+
+// GitNoMergeBase says "无法找到可比较的合并基础"
+// in the language of msgs.
+func (msgs Messages) GitNoMergeBase() string {
+	return Catalog.Format(msgs.locale, "gitNoMergeBase", nil)
+}
+
+// GitCopyCommitHash says "复制提交哈希"
+// in the language the app shows.
+func GitCopyCommitHash() string {
+	return Catalog.Say("gitCopyCommitHash", nil)
+}
+
+// GitCopyCommitHash says "复制提交哈希"
+// in the language of msgs.
+func (msgs Messages) GitCopyCommitHash() string {
+	return Catalog.Format(msgs.locale, "gitCopyCommitHash", nil)
+}
+
+// GitCopyCommitMessage says "复制提交消息"
+// in the language the app shows.
+func GitCopyCommitMessage() string {
+	return Catalog.Say("gitCopyCommitMessage", nil)
+}
+
+// GitCopyCommitMessage says "复制提交消息"
+// in the language of msgs.
+func (msgs Messages) GitCopyCommitMessage() string {
+	return Catalog.Format(msgs.locale, "gitCopyCommitMessage", nil)
+}
+
+// GitRecentCommits says "提交"
+// in the language the app shows.
+func GitRecentCommits() string {
+	return Catalog.Say("gitRecentCommits", nil)
+}
+
+// GitRecentCommits says "提交"
+// in the language of msgs.
+func (msgs Messages) GitRecentCommits() string {
+	return Catalog.Format(msgs.locale, "gitRecentCommits", nil)
+}
+
 // GitMultiDiffCommitTitle says "{hash} - {subject} ({count, number} 文件)"
 // in the language the app shows.
 func GitMultiDiffCommitTitle(hash string, subject string, count int) string {

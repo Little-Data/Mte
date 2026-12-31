@@ -8,6 +8,7 @@ import (
 	"image/png"
 	"io"
 	"net/http"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -38,6 +39,7 @@ func TestTimelineExpandAndCompare(t *testing.T) {
 	git("add", ".")
 	write(t, root, name, "working\n")
 	a, tt := sourceApp(t, root)
+	a.scm.historyScope.Set(gitview.HistoryScope{Mode: gitview.HistoryAll})
 	click(t, tt, "工作区更改")
 	until(t, tt, func() bool { return tt.HasExactText("update view") })
 	click(t, tt, "update view")
@@ -66,7 +68,7 @@ func TestTimelineExpandAndCompare(t *testing.T) {
 	if err := tt.RightClick("add view"); err != nil {
 		t.Fatal(err)
 	}
-	chooseMenuItem(t, tt, "复制提交 ID")
+	chooseMenuItem(t, tt, "复制提交哈希")
 	if got := tt.Clipboard(); got != git("rev-parse", "HEAD^") {
 		t.Fatalf("wrong commit ID %q", got)
 	}
@@ -847,6 +849,338 @@ func TestGitTimelineHeightDefaultAndPersistence(t *testing.T) {
 	restarted := newConfiguredApp(root, store)
 	if got := restarted.dock.gitTimelineHeight.Peek(); got != after {
 		t.Fatalf("timeline height did not persist across restart: got %.1f want %.1f", got, after)
+	}
+}
+
+func TestTimelineCommitContextMenuActions(t *testing.T) {
+	root, git := gitWorkspace(t)
+	bare := t.TempDir()
+	git("init", "--bare", bare)
+	git("remote", "add", "origin", bare)
+	git("remote", "add", "gh", "https://github.com/Open-Mte/Mte.git")
+	git("push", "-u", "origin", "main")
+	baseHash := git("rev-parse", "HEAD")
+
+	git("switch", "-c", "feat-pick")
+	write(t, root, "pick.txt", "picked content\n")
+	git("add", ".")
+	git("commit", "-m", "feat: add pick", "-m", "detailed pick body")
+	pickHash := git("rev-parse", "HEAD")
+
+	git("switch", "main")
+	write(t, root, "main.txt", "main content\n")
+	git("add", ".")
+	git("commit", "-m", "chore: main work")
+
+	a, tt := sourceApp(t, root)
+	a.scm.historyScope.Set(gitview.HistoryScope{Mode: gitview.HistoryAll})
+	click(t, tt, "工作区更改")
+	until(t, tt, func() bool {
+		if !tt.HasExactText("feat: add pick") || !tt.HasExactText("chore: main work") {
+			return false
+		}
+		_, ok := a.commitCards.remotesFor(root)
+		return ok
+	})
+
+	rightClickCommit := func(subject string) {
+		t.Helper()
+		tt.MoveTo(ui.Point{X: 1, Y: 1})
+		tt.Key(0, ui.KeyEscape)
+		tt.Frame()
+		if err := tt.RightClick(subject); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// On main (tracking origin/main): Compare with Remote is enabled, Compare with Merge Base is disabled.
+	rightClickCommit("feat: add pick")
+	labels := openMenuLabels(tt)
+	for _, want := range []string{
+		loc.GitOpenChanges(),
+		loc.GitOpenOnRemote("GitHub"),
+		loc.GitCheckout(),
+		loc.GitCheckoutDetachedCommit(),
+		loc.GitCreateMenu(),
+		loc.GitDeleteBranchSubmenu(),
+		loc.GitCreateTag(),
+		loc.GitCherryPick(),
+		loc.GitCompareWithRemote(),
+		loc.GitCompareWithMergeBase(),
+		loc.GitCompareAgainst(),
+		loc.GitCopyCommitHash(),
+		loc.GitCopyCommitMessage(),
+	} {
+		if !strings.Contains(strings.Join(labels, "\n"), want) {
+			t.Fatalf("commit context menu missing %q: %q", want, labels)
+		}
+	}
+	if found, enabled := menuItemEnabled(tt, loc.GitCompareWithRemote()); !found || !enabled {
+		t.Fatalf("on main with upstream, Compare with Remote = (found=%v, enabled=%v), want (true, true)", found, enabled)
+	}
+	if found, enabled := menuItemEnabled(tt, loc.GitCompareWithMergeBase()); !found || enabled {
+		t.Fatalf("on main tracking origin/main, Compare with Merge Base = (found=%v, enabled=%v), want (true, false)", found, enabled)
+	}
+
+	// Copy Commit Message copies full message (subject + body).
+	chooseMenuItem(t, tt, loc.GitCopyCommitMessage())
+	until(t, tt, func() bool { return tt.Clipboard() == "feat: add pick\n\ndetailed pick body" })
+
+	// Open Changes opens a multi-file diff editor tab directly (no file picker).
+	rightClickCommit("feat: add pick")
+	chooseMenuItem(t, tt, loc.GitOpenChanges())
+	gitIdle(t, a, tt)
+	until(t, tt, func() bool {
+		d := a.current()
+		return d != nil && d.multiDiff != nil && d.multiDiff.target != nil &&
+			d.multiDiff.target.Hash == pickHash && len(d.multiDiff.entries) == 1 &&
+			d.multiDiff.entries[0].change.Path == "pick.txt" &&
+			d.multiDiff.entries[0].state.Peek().diff != nil
+	})
+	if a.picker.Peek() != nil {
+		t.Fatal("Open Changes should open multi-file diff tab directly without a file picker")
+	}
+
+	// Compare with Remote opens a multi-file diff editor tab directly comparing origin/main -> feat-pick.
+	a.closeCurrent()
+	tt.Frame()
+	rightClickCommit("feat: add pick")
+	chooseMenuItem(t, tt, loc.GitCompareWithRemote())
+	gitIdle(t, a, tt)
+	until(t, tt, func() bool {
+		d := a.current()
+		return d != nil && d.multiDiff != nil && d.multiDiff.baseHash == baseHash &&
+			d.multiDiff.target != nil && d.multiDiff.target.Hash == pickHash &&
+			len(d.multiDiff.entries) == 1 && d.multiDiff.entries[0].change.Path == "pick.txt" &&
+			d.multiDiff.entries[0].state.Peek().diff != nil
+	})
+
+	// Create Tag at commit, then verify Delete Tag submenu removes it.
+	rightClickCommit("feat: add pick")
+	chooseMenuItem(t, tt, loc.GitCreateTag())
+	until(t, tt, func() bool { return a.scm.prompt.Peek() != nil })
+	tt.Type("v0.9-pick")
+	tt.Key(0, ui.KeyEnter)
+	gitIdle(t, a, tt)
+	if got := git("rev-parse", "refs/tags/v0.9-pick"); got != pickHash {
+		t.Fatalf("tag v0.9-pick points to %q, want %q", got, pickHash)
+	}
+	until(t, tt, func() bool {
+		rightClickCommit("feat: add pick")
+		found := strings.Contains(strings.Join(openMenuLabels(tt), "\n"), loc.GitDeleteTagSubmenu())
+		closeOpenMenu(tt)
+		return found
+	})
+	rightClickCommit("feat: add pick")
+	chooseMenuItem(t, tt, loc.GitDeleteTagSubmenu(), "v0.9-pick")
+	until(t, tt, func() bool { return a.scm.question.Peek() != nil })
+	click(t, tt, loc.Delete())
+	gitIdle(t, a, tt)
+	if tags := git("tag", "--list", "v0.9-pick"); tags != "" {
+		t.Fatalf("Delete Tag submenu did not remove v0.9-pick: %q", tags)
+	}
+
+	// Checkout feat-pick via Checkout submenu (no upstream -> Compare with Remote disabled, Compare with Merge Base enabled).
+	rightClickCommit("feat: add pick")
+	chooseMenuItem(t, tt, loc.GitCheckout(), "feat-pick")
+	gitIdle(t, a, tt)
+	if got := git("branch", "--show-current"); got != "feat-pick" {
+		t.Fatalf("Checkout submenu did not switch to feat-pick: got %q", got)
+	}
+	until(t, tt, func() bool {
+		rightClickCommit("feat: add pick")
+		_, remoteOn := menuItemEnabled(tt, loc.GitCompareWithRemote())
+		_, baseOn := menuItemEnabled(tt, loc.GitCompareWithMergeBase())
+		closeOpenMenu(tt)
+		return !remoteOn && baseOn
+	})
+
+	// Compare with Merge Base on feat-pick opens multi-file diff tab comparing origin/main (baseHash) -> feat-pick (pickHash).
+	a.closeCurrent()
+	tt.Frame()
+	rightClickCommit("feat: add pick")
+	chooseMenuItem(t, tt, loc.GitCompareWithMergeBase())
+	gitIdle(t, a, tt)
+	until(t, tt, func() bool {
+		d := a.current()
+		return d != nil && d.multiDiff != nil && d.multiDiff.baseHash == baseHash &&
+			d.multiDiff.target != nil && d.multiDiff.target.Hash == pickHash &&
+			len(d.multiDiff.entries) == 1 && d.multiDiff.entries[0].change.Path == "pick.txt" &&
+			d.multiDiff.entries[0].state.Peek().diff != nil
+	})
+
+	// Trying to delete the currently active branch does not delete it and does not open confirmation.
+	rightClickCommit("feat: add pick")
+	chooseMenuItem(t, tt, loc.GitDeleteBranchSubmenu(), "feat-pick")
+	tt.Frame()
+	if a.scm.question.Peek() != nil {
+		t.Fatal("deleting active branch should show info notification instead of confirmation")
+	}
+	if got := git("branch", "--show-current"); got != "feat-pick" {
+		t.Fatalf("active branch unexpectedly changed: %q", got)
+	}
+
+	// Checkout (Detached) detaches HEAD to base commit.
+	rightClickCommit("base")
+	chooseMenuItem(t, tt, loc.GitCheckoutDetachedCommit())
+	gitIdle(t, a, tt)
+	if got := git("rev-parse", "HEAD"); got != baseHash {
+		t.Fatalf("Checkout (Detached) HEAD = %q, want %q", got, baseHash)
+	}
+	if got := git("branch", "--show-current"); got != "" {
+		t.Fatalf("expected detached HEAD, still on branch %q", got)
+	}
+
+	// Create Branch from base commit.
+	rightClickCommit("base")
+	chooseMenuItem(t, tt, loc.GitCreateMenu())
+	until(t, tt, func() bool { return a.scm.prompt.Peek() != nil })
+	tt.Type("from-base")
+	tt.Key(0, ui.KeyEnter)
+	gitIdle(t, a, tt)
+	if got := git("branch", "--show-current"); got != "from-base" {
+		t.Fatalf("Create Branch did not switch to from-base: got %q", got)
+	}
+	until(t, tt, func() bool { return tt.HasExactText("from-base") })
+
+	// Checkout main via Checkout submenu on chore: main work.
+	rightClickCommit("chore: main work")
+	chooseMenuItem(t, tt, loc.GitCheckout(), "main")
+	gitIdle(t, a, tt)
+	if got := git("branch", "--show-current"); got != "main" {
+		t.Fatalf("Checkout submenu did not switch to main: got %q", got)
+	}
+
+	// Delete Branch submenu removes non-current branch from-base on base commit after confirmation.
+	until(t, tt, func() bool {
+		rightClickCommit("base")
+		err := tryChooseMenuItem(tt, loc.GitDeleteBranchSubmenu(), "from-base")
+		if err != nil {
+			closeOpenMenu(tt)
+			return false
+		}
+		return true
+	})
+	until(t, tt, func() bool { return a.scm.question.Peek() != nil })
+	click(t, tt, loc.Delete())
+	gitIdle(t, a, tt)
+	if branches := git("branch", "--list", "from-base"); branches != "" {
+		t.Fatalf("Delete Branch did not remove from-base: %q", branches)
+	}
+
+	// Cherry-pick feat: add pick onto main.
+	rightClickCommit("feat: add pick")
+	chooseMenuItem(t, tt, loc.GitCherryPick())
+	gitIdle(t, a, tt)
+	pickedBytes, err := os.ReadFile(filepath.Join(root, "pick.txt"))
+	if err != nil || string(pickedBytes) != "picked content\n" {
+		t.Fatalf("cherry-pick did not apply pick.txt: %q, %v", string(pickedBytes), err)
+	}
+
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
+	}
+}
+
+func TestMultiDiffTabRendersMultipleFilesAndCollapseAll(t *testing.T) {
+	root, git := gitWorkspace(t)
+	write(t, root, "a.go", "package a\n")
+	write(t, root, "sub/b.go", "package b\n")
+	write(t, root, "sub/c.txt", strings.Repeat("hello\n", 160))
+	git("add", ".")
+	git("commit", "-m", "multi file commit")
+
+	a, tt := sourceApp(t, root)
+	click(t, tt, "工作区更改")
+	until(t, tt, func() bool { return tt.HasExactText("multi file commit") })
+
+	if err := tt.RightClick("multi file commit"); err != nil {
+		t.Fatal(err)
+	}
+	chooseMenuItem(t, tt, loc.GitOpenChanges())
+	gitIdle(t, a, tt)
+
+	until(t, tt, func() bool {
+		d := a.current()
+		if d == nil || d.multiDiff == nil || len(d.multiDiff.entries) != 3 {
+			return false
+		}
+		for _, e := range d.multiDiff.entries {
+			if !e.state.Peek().loaded {
+				return false
+			}
+		}
+		return true
+	})
+	d := a.current()
+	if a.picker.Peek() != nil {
+		t.Fatal("multi-file Open Changes should not show file picker")
+	}
+	for _, e := range d.multiDiff.entries {
+		diff := e.state.Peek().diff
+		if diff == nil || !diff.FitContent || !diff.NoScrollbars || diff.ExpandUnchanged {
+			t.Fatalf("multi-diff entry %q should use FitContent, NoScrollbars, and collapsed unchanged regions by default", e.change.Path)
+		}
+	}
+	for _, name := range []string{"a.go", "b.go", "c.txt"} {
+		if !tt.HasExactText(name) {
+			t.Fatalf("multi-diff view missing file %q: %q", name, tt.Texts())
+		}
+	}
+
+	// Collapse All hides all entries; Expand All restores them.
+	click(t, tt, loc.GitMultiDiffCollapseAll())
+	if !d.multiDiff.allCollapsed() {
+		t.Fatal("Collapse All did not collapse all multi-diff entries")
+	}
+	click(t, tt, loc.GitMultiDiffExpandAll())
+	if d.multiDiff.allCollapsed() {
+		t.Fatal("Expand All did not expand multi-diff entries")
+	}
+
+	// Verify sticky file header stays pinned at top of the multi-diff viewport while scrolling through a tall file.
+	bHeaderBefore, ok := tt.Find("sub/b.go")
+	if !ok {
+		t.Fatal("sub/b.go header not found")
+	}
+	cHeaderBefore, ok := tt.Find("sub/c.txt")
+	if !ok {
+		t.Fatal("sub/c.txt header not found")
+	}
+	topY := a.tabs.active.Peek().body.Bounds().Y
+	// Scroll down into sub/c.txt (160 added lines) so a.go and sub/b.go scroll off while sub/c.txt sticks to the top.
+	scrollPt := ui.Point{X: cHeaderBefore.Center().X, Y: cHeaderBefore.Center().Y + 40}
+	for range 6 {
+		tt.Scroll(scrollPt, 0, 240)
+	}
+	tt.Frame()
+	if d.multiDiff.scroll.Y() <= 0 {
+		t.Fatalf("multi-diff scroll did not move: scrollY = %.1f", d.multiDiff.scroll.Y())
+	}
+	cHeaderAfter, ok := tt.Find("sub/c.txt")
+	if !ok {
+		t.Fatal("sub/c.txt header not found after scroll")
+	}
+	if delta := cHeaderAfter.Y - topY; delta < -2 || delta > 2 {
+		t.Fatalf("sticky sub/c.txt header Y = %.1f, want pinned near top %.1f (was %.1f; sub/b.go was %.1f; scrollY=%.1f)",
+			cHeaderAfter.Y, topY, cHeaderBefore.Y, bHeaderBefore.Y, d.multiDiff.scroll.Y())
+	}
+	// Scroll back to top so a.go is visible for clicking Open File.
+	for range 8 {
+		tt.Scroll(scrollPt, 0, -240)
+	}
+	tt.Frame()
+
+	// Clicking Open File on a file header opens the file at that commit read-only (not a single-file diff).
+	click(t, tt, loc.OpenFile())
+	until(t, tt, func() bool {
+		cur := a.current()
+		return cur != nil && cur.edit != nil && cur.edit.ReadOnly && cur.diff == nil && cur.multiDiff == nil &&
+			cur.commit != nil && cur.isGitPreview() && cur.buffer.String() == "package a\n"
+	})
+
+	if len(tt.Untracked()) != 0 || len(tt.StaticEffects()) != 0 {
+		t.Fatalf("reactivity: %v %v", tt.Untracked(), tt.StaticEffects())
 	}
 }
 

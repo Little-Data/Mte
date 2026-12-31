@@ -1120,12 +1120,7 @@ func (t *gitTimeline) commitLine(n *timelineNode, el ui.Element) {
 	el.ContextMenu(func(m *ui.Menu) {
 		t.closeHover()
 		t.app.stylePopupMenu(m)
-		m.Item(loc.GitCopyCommitId()).OnClick(func() { ui.Current().WriteClipboard(c.Hash) })
-		m.Item(loc.GitCopySubject()).OnClick(func() { ui.Current().WriteClipboard(c.Subject) })
-		if len(c.Parents) > 1 {
-			m.Separator()
-			t.parentOptions(m, n)
-		}
+		t.buildCommitContextMenu(m, n)
 	})
 	ui.Text(n.title).Style(single, s.When(c.Head, s.FontWeight(s.Semibold)))
 	ui.Text(c.Author).Style(small, single, flex, s.Width(0))
