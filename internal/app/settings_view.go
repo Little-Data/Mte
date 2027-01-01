@@ -701,8 +701,10 @@ func (a *app) preferenceRow(scope int, def preference, showBreadcrumb bool) {
 				} else if def.key == terminalDefaultProfile {
 					options = a.terminalProfileOptions()
 				}
-				ui.SelectNamed(selected, options, label).Label(name).Style(s.Width(292), s.MaxWidth(s.Fill),
-					s.Height(28), s.Radius(4), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).
+				a.settingsSelect(selected, options, label, settingsSelectConfig{
+					defaultValue: def.initial,
+					matchWidth:   true,
+				}).Label(name).Style(s.Width(292), s.MaxWidth(s.Fill)).
 					OnChange(func() { a.changePreference(scope, def.key, selected.Peek()) })
 			}
 		})

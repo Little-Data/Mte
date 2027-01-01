@@ -563,55 +563,94 @@ func (a *app) formatHealthStatusPanel(scope int, onEditCustom func(langID string
 					})
 
 					btnLabel := formatSelectorLabel(entry)
-					ui.ButtonBase().Label(loc.FormatSelectTool(entry.label)).
-						Style(fixedRow, s.Height(26), s.MinWidth(148), s.MaxWidth(216), s.PaddingX(8), s.Gap(6),
-							s.Radius(4), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
-							a.themeStyle(tpHoverBG), s.NoShrink(true)).
-						Menu(func(m *ui.Menu) {
-							a.stylePopupMenu(m)
-							isAuto := !entry.configured
-							isLSP := entry.configured && strings.EqualFold(strings.TrimSpace(entry.rawCmd), "lsp")
-							isOff := entry.kind == formatPlanDisabled
-							m.Item(loc.AutoDetect()).Checked(isAuto).OnClick(func() {
-								a.saveFormatCommand(scope, entry.langID, "")
-							})
-							m.Item(loc.FormatUseLsp()).Checked(isLSP).OnClick(func() {
-								a.saveFormatCommand(scope, entry.langID, "lsp")
-							})
-							var pluginFmts []builtinFormatter
-							if a.plugins != nil {
-								pluginFmts = a.plugins.formatterSnapshot()
+					isAuto := !entry.configured
+					isLSP := entry.configured && strings.EqualFold(strings.TrimSpace(entry.rawCmd), "lsp")
+					isOff := entry.kind == formatPlanDisabled
+					var pluginFmts []builtinFormatter
+					if a.plugins != nil {
+						pluginFmts = a.plugins.formatterSnapshot()
+					}
+					cands := mergedFormattersForLanguage(entry.langID, pluginFmts)
+					activeID := "__auto__"
+					matchedCand := false
+					switch {
+					case isAuto:
+						activeID = "__auto__"
+					case isLSP:
+						activeID = "__lsp__"
+					case isOff:
+						activeID = "__disable__"
+					default:
+						for _, cand := range cands {
+							if cmdLine := settings.JoinCommandArgs(cand.command); entry.rawCmd == cmdLine {
+								activeID = "cand:" + cmdLine
+								matchedCand = true
+								break
 							}
-							cands := mergedFormattersForLanguage(entry.langID, pluginFmts)
-							if len(cands) > 0 {
-								m.Separator()
-							}
-							for _, cand := range cands {
-								cand := cand
-								cmdLine := settings.JoinCommandArgs(cand.command)
-								m.Item(cand.name).Subtitle(cmdLine).Checked(entry.configured && entry.rawCmd == cmdLine).
-									OnClick(func() {
-										a.saveFormatCommand(scope, entry.langID, cmdLine)
-									})
-							}
-							m.Separator()
-							isCustom := entry.configured && !isLSP && !isOff
-							customItem := m.Item(loc.LspCustomCommand()).Checked(isCustom).OnClick(func() {
-								if onEditCustom != nil {
-									onEditCustom(entry.langID)
-								}
+						}
+						if !matchedCand {
+							activeID = "__custom__"
+						}
+					}
+					a.settingsRichSelect(loc.FormatSelectTool(entry.label), btnLabel, activeID, func() []settingsDropdownItem {
+						items := make([]settingsDropdownItem, 0, len(cands)+6)
+						items = append(items,
+							settingsDropdownItem{
+								id:    "__auto__",
+								label: loc.AutoDetect(),
+								onSelect: func() {
+									a.saveFormatCommand(scope, entry.langID, "")
+								},
+							},
+							settingsDropdownItem{
+								id:    "__lsp__",
+								label: loc.FormatUseLsp(),
+								onSelect: func() {
+									a.saveFormatCommand(scope, entry.langID, "lsp")
+								},
+							},
+						)
+						if len(cands) > 0 {
+							items = append(items, settingsDropdownItem{separator: true})
+						}
+						for _, cand := range cands {
+							cand := cand
+							cmdLine := settings.JoinCommandArgs(cand.command)
+							items = append(items, settingsDropdownItem{
+								id:       "cand:" + cmdLine,
+								label:    cand.name,
+								subtitle: cmdLine,
+								onSelect: func() {
+									a.saveFormatCommand(scope, entry.langID, cmdLine)
+								},
 							})
-							if isCustom {
-								customItem.Subtitle(entry.rawCmd)
-							}
-							m.Item(loc.LspDisableServer()).Checked(isOff).OnClick(func() {
-								a.saveFormatCommand(scope, entry.langID, "off")
-							})
-						}).
-						Children(func() {
-							ui.Text(btnLabel).Style(single, flex, s.FontSize(12), s.TextColor(pickStrong))
-							icon(downIcon, 11).Style(s.TextColor(muted), s.NoShrink(true))
-						})
+						}
+						items = append(items, settingsDropdownItem{separator: true})
+						customSub := ""
+						if entry.configured && !isLSP && !isOff && !matchedCand {
+							customSub = entry.rawCmd
+						}
+						items = append(items,
+							settingsDropdownItem{
+								id:       "__custom__",
+								label:    loc.LspCustomCommand(),
+								subtitle: customSub,
+								onSelect: func() {
+									if onEditCustom != nil {
+										onEditCustom(entry.langID)
+									}
+								},
+							},
+							settingsDropdownItem{
+								id:    "__disable__",
+								label: loc.LspDisableServer(),
+								onSelect: func() {
+									a.saveFormatCommand(scope, entry.langID, "off")
+								},
+							},
+						)
+						return items
+					})
 				})
 			})
 		})
@@ -652,24 +691,10 @@ func (a *app) formatCommandInput(scope int, prevLang, initialLang, initialCmd st
 				inLang = ui.TextInputBase(langSig).Placeholder("rust / typescript").OnSubmit(apply).OnChange(func() { problem.Set("") })
 				inLang.Label(loc.StatusLanguage()).FocusRing(false).
 					Style(flex, s.Width(0), s.Height(s.Fill), s.PaddingX(8), s.Font("monospace"), s.FontSize(12), a.themeStyle(tpPlaceholder))
-				ui.ButtonBase().KeepFocus().Label(loc.LspChooseLanguage()).Tooltip(loc.LspChooseLanguage()).
-					Style(fixedRow, s.Width(24), s.Height(s.Fill), s.Justify(s.Center),
-						s.BorderWidth(0, 0, 0, 1), s.BorderColor(s.Palette.Border), a.themeStyle(tpHoverBG), s.NoShrink(true)).
-					Menu(func(m *ui.Menu) {
-						a.stylePopupMenu(m)
-						cur := strings.ToLower(strings.TrimSpace(langSig.Peek()))
-						for _, opt := range a.lspLanguageOptions() {
-							opt := opt
-							m.Item(opt.label).Subtitle(opt.id).Checked(cur == opt.id).OnClick(func() {
-								langSig.Set(opt.id)
-								problem.Set("")
-								inCmd.Focus()
-							})
-						}
-					}).
-					Children(func() {
-						icon(downIcon, 11).Style(s.TextColor(muted))
-					})
+				a.settingsLanguagePickerButton(langSig, func(_ string) {
+					problem.Set("")
+					inCmd.Focus()
+				})
 			})
 			inCmd = ui.TextInputBase(cmdSig).Placeholder(loc.FormatCommandPlaceholder("{file}")).OnSubmit(apply).OnChange(func() { problem.Set("") })
 			inCmd.Label(loc.FormatCommandInput()).FocusRing(false).

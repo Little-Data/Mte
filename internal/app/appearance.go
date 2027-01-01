@@ -119,6 +119,11 @@ type themePalette struct {
 	inputBorder           s.Color
 	inputBorderHover      s.Color
 	inputPlaceholder      s.Color
+	dropdownBG            s.Color
+	dropdownFG            s.Color
+	dropdownBorder        s.Color
+	dropdownListBG        s.Color
+	dropdownListBorder    s.Color
 	secondaryButtonBG     s.Color
 	secondaryButtonHover  s.Color
 
@@ -169,10 +174,15 @@ type themePalette struct {
 	tabBaseStyle      s.Attr
 	tabActiveStyle    s.Attr
 	titleMenuOpen     s.Attr
-	inputStyle        s.Attr
-	placeholderStyle  s.Attr
-	pickInputStyle    s.Attr
-	dockHeaderHover   s.Attr
+	inputStyle           s.Attr
+	placeholderStyle     s.Attr
+	pickInputStyle       s.Attr
+	dropdownTrigger      s.Attr
+	dropdownPanel        s.Attr
+	dropdownItem         s.Attr
+	dropdownDefaultBadge s.Attr
+	dropdownSubtitle     s.Attr
+	dockHeaderHover      s.Attr
 	fgBright          s.Attr
 	fgDisabled        s.Attr
 	bgChosen          s.Attr
@@ -289,6 +299,11 @@ func buildThemePalette(mode mygo.ThemeSource, light, dark *theme.Resolved) *them
 		inputBorder:           pairColor(light.InputBorder, dark.InputBorder),
 		inputBorderHover:      pairColor(light.InputBorderHover, dark.InputBorderHover),
 		inputPlaceholder:      pairColor(light.InputPlaceholder, dark.InputPlaceholder),
+		dropdownBG:            pairColor(light.DropdownBG, dark.DropdownBG),
+		dropdownFG:            pairColor(light.DropdownFG, dark.DropdownFG),
+		dropdownBorder:        pairColor(light.DropdownBorder, dark.DropdownBorder),
+		dropdownListBG:        pairColor(light.DropdownListBG, dark.DropdownListBG),
+		dropdownListBorder:    pairColor(light.DropdownListBorder, dark.DropdownListBorder),
 		secondaryButtonBG:     pairColor(light.SecondaryButtonBG, dark.SecondaryButtonBG),
 		secondaryButtonHover:  pairColor(light.SecondaryButtonHover, dark.SecondaryButtonHover),
 
@@ -391,6 +406,30 @@ func buildThemePalette(mode mygo.ThemeSource, light, dark *theme.Resolved) *them
 	)
 	p.placeholderStyle = s.PlaceholderColor(p.inputPlaceholder)
 	p.pickInputStyle = s.Of(pickInput, p.placeholderStyle)
+	p.dropdownTrigger = s.Of(
+		s.Background(p.dropdownBG), s.TextColor(p.dropdownFG),
+		s.BorderWidth(1), s.BorderColor(p.dropdownBorder),
+		s.Hover(s.BorderColor(p.inputBorderHover)),
+		s.Focused(s.BorderColor(s.Palette.Focus)),
+	)
+	p.dropdownPanel = s.Of(
+		s.Padding(0), s.Radius(4),
+		s.Background(p.dropdownListBG),
+		s.BorderWidth(1), s.BorderColor(p.dropdownListBorder),
+		s.Shadow(s.BoxShadow{Y: 2, Blur: 8, Color: p.shadow}),
+	)
+	p.dropdownItem = s.Of(
+		s.TextColor(p.dropdownFG),
+		s.Focused(s.Background(p.chosen), s.TextColor(p.listSelectionFG)),
+	)
+	p.dropdownDefaultBadge = s.Of(
+		s.TextColor(p.link),
+		s.GroupFocusWithin(s.TextColor(p.listSelectionFG)),
+	)
+	p.dropdownSubtitle = s.Of(
+		s.TextColor(muted),
+		s.GroupFocusWithin(s.TextColor(p.listSelectionFG), s.Opacity(0.85)),
+	)
 	p.dockHeaderHover = s.Of(s.BorderWidth(1, 0, 0, 0), s.BorderColor(p.line), s.Hover(s.Background(p.hover)))
 	p.fgBright = s.TextColor(p.bright)
 	p.fgDisabled = s.TextColor(p.disabled)
@@ -654,9 +693,14 @@ func tpSettingsTOCActive(p *themePalette) s.Attr { return p.settingsTOCActive }
 func tpToastPanel(p *themePalette) s.Attr        { return p.toastPanel }
 func tpNotifSecondaryBtn(p *themePalette) s.Attr { return p.notifSecondaryBtn }
 func tpTitleMenuOpen(p *themePalette) s.Attr     { return p.titleMenuOpen }
-func tpInputStyle(p *themePalette) s.Attr        { return p.inputStyle }
-func tpPlaceholder(p *themePalette) s.Attr       { return p.placeholderStyle }
-func tpPickInput(p *themePalette) s.Attr         { return p.pickInputStyle }
+func tpInputStyle(p *themePalette) s.Attr           { return p.inputStyle }
+func tpPlaceholder(p *themePalette) s.Attr          { return p.placeholderStyle }
+func tpPickInput(p *themePalette) s.Attr            { return p.pickInputStyle }
+func tpDropdownTrigger(p *themePalette) s.Attr      { return p.dropdownTrigger }
+func tpDropdownPanel(p *themePalette) s.Attr        { return p.dropdownPanel }
+func tpDropdownItem(p *themePalette) s.Attr         { return p.dropdownItem }
+func tpDropdownDefaultBadge(p *themePalette) s.Attr { return p.dropdownDefaultBadge }
+func tpDropdownSubtitle(p *themePalette) s.Attr     { return p.dropdownSubtitle }
 func tpDockHeaderHover(p *themePalette) s.Attr   { return p.dockHeaderHover }
 func tpFGBright(p *themePalette) s.Attr          { return p.fgBright }
 func tpFGDisabled(p *themePalette) s.Attr        { return p.fgDisabled }

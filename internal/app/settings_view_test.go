@@ -284,3 +284,74 @@ func TestOpenSettingsJSONAndLiveReload(t *testing.T) {
 		t.Fatal(issues)
 	}
 }
+
+func TestSettingsDropdownVSCodeStyle(t *testing.T) {
+	root := t.TempDir()
+	store := settings.Store{Dir: t.TempDir()}
+	a, tt, _ := preferenceApp(t, root, store)
+
+	tt.Key(ui.Cmd, ui.KeyComma)
+	until(t, tt, func() bool { return a.prefs.open.Peek() && tt.Focused("搜索设置") })
+
+	// Verify standard preference dropdown (files.autoSave): flush below trigger,
+	// matching width, no checkmark icon, default badge shown on default option.
+	tt.Type("files.autoSave")
+	trigger, ok := tt.AccessByRole(ui.RolePopUpButton, "自动保存")
+	if !ok {
+		t.Fatalf("missing autoSave dropdown trigger: %q", tt.Texts())
+	}
+	click(t, tt, "自动保存")
+	var panel ui.AccessInfo
+	for _, n := range tt.AccessAll() {
+		if n.Role == ui.RoleList {
+			panel = n
+		}
+	}
+	if panel.Role != ui.RoleList {
+		t.Fatalf("autoSave dropdown listbox did not open: %q", tt.Texts())
+	}
+	if tt.HasExactText("✓") {
+		t.Fatalf("settings dropdown should not display checkmark icon: %q", tt.Texts())
+	}
+	if !tt.HasExactText("默认") {
+		t.Fatalf("settings dropdown should display default badge on default option: %q", tt.Texts())
+	}
+	if panel.Bounds.X != trigger.Bounds.X || panel.Bounds.W != trigger.Bounds.W {
+		t.Fatalf("dropdown panel width/x mismatch: panel=%+v trigger=%+v", panel.Bounds, trigger.Bounds)
+	}
+	if panel.Bounds.Y != trigger.Bounds.Y+trigger.Bounds.H {
+		t.Fatalf("dropdown panel should attach flush below trigger: panel.Y=%v want %v", panel.Bounds.Y, trigger.Bounds.Y+trigger.Bounds.H)
+	}
+
+	opt, ok := tt.AccessByRole(ui.RoleListItem, "编辑器失去焦点时保存")
+	if !ok {
+		t.Fatalf("missing autoSave option: %q", tt.Texts())
+	}
+	tt.ClickAt(opt.Bounds.Center())
+	if a.pref(autoSave) != "onFocusChange" {
+		t.Fatalf("autoSave = %q, want onFocusChange", a.pref(autoSave))
+	}
+
+	// Verify long virtualized dropdown (files.defaultLanguage) also omits checkmarks.
+	click(t, tt, "清空搜索")
+	click(t, tt, "搜索设置")
+	tt.Type("files.defaultLanguage")
+	click(t, tt, "默认语言")
+	if _, ok := tt.AccessByRole(ui.RoleListItem, "纯文本"); !ok {
+		t.Fatalf("defaultLanguage dropdown listbox did not open: %q", tt.Texts())
+	}
+	if tt.HasExactText("✓") {
+		t.Fatalf("virtualized settings dropdown should not display checkmark icon: %q", tt.Texts())
+	}
+	if !tt.HasExactText("默认") {
+		t.Fatalf("defaultLanguage dropdown should display default badge: %q", tt.Texts())
+	}
+	tt.Key(0, ui.KeyEscape)
+
+	if issues := tt.Untracked(); len(issues) > 0 {
+		t.Fatal(issues)
+	}
+	if issues := tt.StaticEffects(); len(issues) > 0 {
+		t.Fatal(issues)
+	}
+}

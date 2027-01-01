@@ -984,24 +984,10 @@ func (a *app) lspServerInput(scope int, prevLang, initialLang string, prevCfg se
 				inLang = ui.TextInputBase(langSig).Placeholder("go / typescript").OnSubmit(apply).OnChange(func() { problem.Set("") })
 				inLang.Label(loc.StatusLanguage()).FocusRing(false).
 					Style(flex, s.Width(0), s.Height(s.Fill), s.PaddingX(8), s.Font("monospace"), s.FontSize(12), a.themeStyle(tpPlaceholder))
-				ui.ButtonBase().KeepFocus().Label(loc.LspChooseLanguage()).Tooltip(loc.LspChooseLanguage()).
-					Style(fixedRow, s.Width(24), s.Height(s.Fill), s.Justify(s.Center),
-						s.BorderWidth(0, 0, 0, 1), s.BorderColor(s.Palette.Border), a.themeStyle(tpHoverBG), s.NoShrink(true)).
-					Menu(func(m *ui.Menu) {
-						a.stylePopupMenu(m)
-						cur := strings.ToLower(strings.TrimSpace(langSig.Peek()))
-						for _, opt := range a.lspLanguageOptions() {
-							opt := opt
-							m.Item(opt.label).Subtitle(opt.id).Checked(cur == opt.id).OnClick(func() {
-								langSig.Set(opt.id)
-								problem.Set("")
-								inCmd.Focus()
-							})
-						}
-					}).
-					Children(func() {
-						icon(downIcon, 11).Style(s.TextColor(muted))
-					})
+				a.settingsLanguagePickerButton(langSig, func(_ string) {
+					problem.Set("")
+					inCmd.Focus()
+				})
 			})
 			inCmd = ui.TextInputBase(cmdSig).Placeholder("gopls  /  typescript-language-server --stdio").OnSubmit(apply).OnChange(func() { problem.Set("") })
 			inCmd.Label(loc.LspServerCommand()).FocusRing(false).

@@ -721,60 +721,75 @@ func (a *app) lspHealthStatusPanel(scope int, onEditCustom func(langID string)) 
 						}
 						if !entry.auxiliary {
 							btnLabel := lspSelectorButtonLabel(entry, matchedIdx)
-							ui.ButtonBase().Label(loc.LspSelectServer(entry.label)).
-								Style(fixedRow, s.Height(26), s.MinWidth(148), s.MaxWidth(216), s.PaddingX(8), s.Gap(6),
-									s.Radius(4), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
-									a.themeStyle(tpHoverBG), s.NoShrink(true)).
-								Menu(func(m *ui.Menu) {
-									a.stylePopupMenu(m)
-									for i, cand := range entry.candidates {
-										cand := cand
-										label := cand.name
-										tip := shortenHomePath(cand.programPath)
-										switch cand.kind {
-										case lspHealthMissing:
-											label = loc.LspNotInstalled(cand.name)
-											tip = cand.detail
-										case lspHealthVersionFailed, lspHealthUnsupported:
-											label = loc.LspUnavailable(cand.name)
-											tip = cand.detail
+							isCustom := entry.configured && entry.kind != lspHealthDisabled && matchedIdx < 0
+							activeID := "__auto__"
+							switch {
+							case entry.kind == lspHealthDisabled:
+								activeID = "__disable__"
+							case matchedIdx >= 0 && matchedIdx < len(entry.candidates):
+								activeID = "cand:" + entry.candidates[matchedIdx].name
+							case isCustom:
+								activeID = "__custom__"
+							}
+							a.settingsRichSelect(loc.LspSelectServer(entry.label), btnLabel, activeID, func() []settingsDropdownItem {
+								items := make([]settingsDropdownItem, 0, len(entry.candidates)+4)
+								for _, cand := range entry.candidates {
+									cand := cand
+									label := cand.name
+									tip := shortenHomePath(cand.programPath)
+									switch cand.kind {
+									case lspHealthMissing:
+										label = loc.LspNotInstalled(cand.name)
+										tip = cand.detail
+									case lspHealthVersionFailed, lspHealthUnsupported:
+										label = loc.LspUnavailable(cand.name)
+										tip = cand.detail
+									}
+									items = append(items, settingsDropdownItem{
+										id:       "cand:" + cand.name,
+										label:    label,
+										subtitle: strings.Join(cand.command, " "),
+										tooltip:  tip,
+										onSelect: func() {
+											a.selectLSPServerCandidate(scope, entry.langID, cand.command)
+										},
+									})
+								}
+								if len(entry.candidates) > 0 {
+									items = append(items, settingsDropdownItem{separator: true})
+								}
+								if entry.configured || matchedIdx < 0 {
+									items = append(items, settingsDropdownItem{
+										id:    "__auto__",
+										label: loc.AutoDetect(),
+										onSelect: func() {
+											a.resetLSPServerChoice(scope, entry.langID)
+										},
+									})
+								}
+								customSub := ""
+								if isCustom && len(entry.configuredCmd) > 0 {
+									customSub = strings.Join(entry.configuredCmd, " ")
+								}
+								items = append(items, settingsDropdownItem{
+									id:       "__custom__",
+									label:    loc.LspCustomCommand(),
+									subtitle: customSub,
+									onSelect: func() {
+										if onEditCustom != nil {
+											onEditCustom(entry.langID)
 										}
-										it := m.Item(label).Subtitle(strings.Join(cand.command, " ")).Checked(i == matchedIdx).
-											OnClick(func() {
-												a.selectLSPServerCandidate(scope, entry.langID, cand.command)
-											})
-										if tip != "" {
-											it.Tooltip(tip)
-										}
-									}
-									if len(entry.candidates) > 0 {
-										m.Separator()
-									}
-									if entry.configured || matchedIdx < 0 {
-										m.Item(loc.AutoDetect()).Checked(!entry.configured && matchedIdx < 0).
-											OnClick(func() {
-												a.resetLSPServerChoice(scope, entry.langID)
-											})
-									}
-									isCustom := entry.configured && entry.kind != lspHealthDisabled && matchedIdx < 0
-									customItem := m.Item(loc.LspCustomCommand()).Checked(isCustom).
-										OnClick(func() {
-											if onEditCustom != nil {
-												onEditCustom(entry.langID)
-											}
-										})
-									if isCustom && len(entry.configuredCmd) > 0 {
-										customItem.Subtitle(strings.Join(entry.configuredCmd, " "))
-									}
-									m.Item(loc.LspDisableServer()).Checked(entry.kind == lspHealthDisabled).
-										OnClick(func() {
-											a.disableLSPServerChoice(scope, entry.langID)
-										})
-								}).
-								Children(func() {
-									ui.Text(btnLabel).Style(single, flex, s.FontSize(12), s.TextColor(pickStrong))
-									icon(downIcon, 11).Style(s.TextColor(muted), s.NoShrink(true))
+									},
 								})
+								items = append(items, settingsDropdownItem{
+									id:    "__disable__",
+									label: loc.LspDisableServer(),
+									onSelect: func() {
+										a.disableLSPServerChoice(scope, entry.langID)
+									},
+								})
+								return items
+							})
 						}
 					})
 				})
