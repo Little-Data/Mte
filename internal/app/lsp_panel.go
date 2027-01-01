@@ -1008,7 +1008,7 @@ func (a *app) lspServerInput(scope int, prevLang, initialLang string, prevCfg se
 				Style(flex, s.Width(0), s.Height(28), s.PaddingX(8), s.Font("monospace"), s.FontSize(12),
 					s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(4),
 					s.Focused(s.BorderColor(s.Palette.Focus)), a.themeStyle(tpPlaceholder))
-			ui.PrimaryButton(loc.ExcludeApply()).Style(s.Height(28), s.PaddingX(10), s.Radius(4), s.NoShrink(true)).OnClick(apply)
+			ui.PrimaryButton(loc.QuickPickConfirm()).Style(s.Height(28), s.PaddingX(10), s.Radius(4), s.NoShrink(true)).OnClick(apply)
 			ui.Button(loc.Cancel()).Style(s.Height(28), s.PaddingX(10), s.Radius(4), s.NoShrink(true)).OnClick(cancel)
 			if initialLang == "" {
 				inLang.Focus()

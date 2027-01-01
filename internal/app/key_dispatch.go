@@ -16,15 +16,15 @@ import (
 func workbenchKeySpecs() []keySpec {
 	var list []keySpec
 	add := func(group, id, title, aliases string, keys ...hotkey) {
-		when := loc.KeyWorkbench()
+		when := loc.Workbench()
 		if strings.HasPrefix(id, "terminal.") {
-			when = loc.KeyTerminal()
+			when = loc.Terminal()
 		}
 		list = append(list, keySpec{id: id, group: group, title: title, aliases: aliases, when: when, defaults: keys})
 	}
 	add(loc.CmdPreferences(), "workbench.keys", loc.KeyboardShortcuts(), "keyboard shortcuts keybindings", hotkey{
 		first: ui.KeyShortcut{Mods: ui.Cmd, Key: ui.KeyK}, second: ui.KeyShortcut{Mods: ui.Cmd, Key: ui.KeyS}})
-	add(loc.CmdPreferences(), "workbench.settings", loc.AppSettings(), "open settings preferences", keyOf(ui.Cmd, ui.KeyComma))
+	add(loc.CmdPreferences(), "workbench.settings", loc.Settings(), "open settings preferences", keyOf(ui.Cmd, ui.KeyComma))
 	add(loc.File(), "workbench.save", loc.Save(), "save", keyOf(ui.Cmd, ui.KeyS))
 	add(loc.File(), "workbench.openFile", loc.OpenFileMenu(), "open file", keyOf(ui.Cmd, ui.KeyO))
 	add(loc.File(), "workbench.openFolder", loc.OpenFolderMenu(), "open folder workspace", keyOf(ui.Cmd|ui.Shift, ui.KeyO))

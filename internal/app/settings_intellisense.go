@@ -698,9 +698,9 @@ func (a *app) settingsCompletions(d *document, req editor.CompletionRequest) (in
 			detail := opt.detail
 			if opt.value == sc.initial {
 				if detail != "" {
-					detail += " · " + loc.EditorBadgeDefault()
+					detail += " · " + loc.ProfileDefault()
 				} else {
-					detail = loc.EditorBadgeDefault()
+					detail = loc.ProfileDefault()
 				}
 			}
 			insert := opt.value

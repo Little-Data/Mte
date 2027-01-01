@@ -902,7 +902,7 @@ func (a *app) pluginKeySpecs() []keySpec {
 				id:       fullID,
 				group:    group,
 				title:    title,
-				when:     loc.KeyWorkbench(),
+				when:     loc.Workbench(),
 				aliases:  aliases,
 				defaults: defaults,
 			})

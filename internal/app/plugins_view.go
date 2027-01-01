@@ -120,18 +120,18 @@ func (a *app) pluginCard(p *plugins.Plugin) {
 			} else if p.IncompatibleReason != "" {
 				badge(loc.PluginsBadgeIncompatible(), s.TextColor(amberColor), s.Palette.SurfaceHover)
 			} else if !p.Enabled {
-				badge(loc.PluginsBadgeDisabled(), s.TextColor(muted), s.Palette.SurfaceHover)
+				badge(loc.LspDisabledLabel(), s.TextColor(muted), s.Palette.SurfaceHover)
 			}
 			ui.Box().Style(flex)
 			if p.LoadError == nil && p.IncompatibleReason == "" {
 				if p.Enabled {
-					smallBtn(loc.PluginsDisable(), false, func() { a.setPluginEnabled(id, false) })
+					smallBtn(loc.LspDisableServer(), false, func() { a.setPluginEnabled(id, false) })
 				} else {
-					smallBtn(loc.PluginsEnable(), false, func() { a.setPluginEnabled(id, true) })
+					smallBtn(loc.LspEnable(), false, func() { a.setPluginEnabled(id, true) })
 				}
 			}
 			if p.IsDev {
-				smallBtn(loc.PluginsReload(), false, func() {
+				smallBtn(loc.VideoRetry(), false, func() {
 					a.reloadPlugins()
 					a.notifyInfo("", loc.PluginsReloadedNotice())
 				})

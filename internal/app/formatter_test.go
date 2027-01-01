@@ -323,7 +323,7 @@ func TestFormattingSettingsSectionUI(t *testing.T) {
 	}
 
 	click(t, tt, "格式化")
-	if !tt.HasExactText("保存时格式化") || !tt.HasExactText("保存时修复问题") || !tt.HasExactText("排除语言") || !tt.HasExactText("格式化工具") || !tt.HasExactText("语言格式化工具") {
+	if !tt.HasExactText("保存时格式化") || !tt.HasExactText("保存时修复问题") || !tt.HasExactText("排除语言") || !tt.HasExactText("格式化程序") || !tt.HasExactText("语言格式化程序") {
 		t.Fatalf("Formatting settings panel content missing: %q", tt.Texts())
 	}
 
@@ -416,7 +416,7 @@ func TestFormatSelectionContextMenuAndRangeFiltering(t *testing.T) {
 		if l == "格式化文档" {
 			hasDoc = true
 		}
-		if l == "格式化选择" {
+		if l == "格式化选定内容" {
 			hasSel = true
 		}
 	}
@@ -434,7 +434,7 @@ func TestFormatSelectionContextMenuAndRangeFiltering(t *testing.T) {
 	labelsWithSel := openMenuLabels(tt)
 	hasSel = false
 	for _, l := range labelsWithSel {
-		if l == "格式化选择" {
+		if l == "格式化选定内容" {
 			hasSel = true
 		}
 	}
@@ -443,7 +443,7 @@ func TestFormatSelectionContextMenuAndRangeFiltering(t *testing.T) {
 	}
 
 	// Trigger Format Selection from the context menu and verify ONLY line 2 changed.
-	if err := tryChooseMenuItem(tt, "格式化选择"); err != nil {
+	if err := tryChooseMenuItem(tt, "格式化选定内容"); err != nil {
 		t.Fatalf("choose Format Selection: %v", err)
 	}
 	until(t, tt, func() bool {

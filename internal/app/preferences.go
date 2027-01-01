@@ -178,7 +178,7 @@ var settingSections = []settingSection{
 		children: []settingSection{
 			{id: sectionFilesSaving, name: loc.Messages.SettingsFilesSaving},
 			{id: sectionFilesExplorer, name: loc.Messages.Explorer},
-			{id: sectionFilesLocalHistory, name: loc.Messages.SettingsFilesLocalHistory},
+			{id: sectionFilesLocalHistory, name: loc.Messages.HistorySource},
 		},
 	},
 	{
@@ -238,11 +238,11 @@ var preferences = []preference{
 	{confirmDelete, sectionFilesExplorer, true, loc.Messages.ConfirmDelete, loc.ConfirmDeleteDescription, "true", nil},
 	{filesExclude, sectionFilesExplorer, false, loc.Messages.FilesExclude, loc.FilesExcludeDescription, "", nil},
 	{explorerAutoReveal, sectionFilesExplorer, false, loc.Messages.ExplorerAutoReveal, loc.ExplorerAutoRevealDescription, "true", nil},
-	{localHistoryEnabled, sectionFilesLocalHistory, false, loc.Messages.LocalHistoryEnabled, loc.LocalHistoryEnabledDescription, "true", nil},
+	{localHistoryEnabled, sectionFilesLocalHistory, false, loc.Messages.MinimapEnabled, loc.LocalHistoryEnabledDescription, "true", nil},
 	{localHistorySize, sectionFilesLocalHistory, false, loc.Messages.LocalHistorySize, loc.LocalHistorySizeDescription, "256", nil},
 	{localHistoryCount, sectionFilesLocalHistory, false, loc.Messages.LocalHistoryCount, loc.LocalHistoryCountDescription, "50", nil},
 	{localHistoryWindow, sectionFilesLocalHistory, false, loc.Messages.LocalHistoryWindow, loc.LocalHistoryWindowDescription, "10", nil},
-	{localHistoryExclude, sectionFilesLocalHistory, false, loc.Messages.LocalHistoryExclude, loc.LocalHistoryExcludeDescription, "", nil},
+	{localHistoryExclude, sectionFilesLocalHistory, false, loc.Messages.FilesExclude, loc.LocalHistoryExcludeDescription, "", nil},
 	{previewMode, sectionWorkbenchEditor, false, loc.Messages.EnablePreview, loc.EnablePreviewDescription, "true", nil},
 	{breadcrumbsEnabled, sectionWorkbenchEditor, false, loc.Messages.Breadcrumbs, loc.BreadcrumbsDescription, "true", nil},
 	{editorAssociations, sectionWorkbenchEditor, false, loc.Messages.EditorAssociations, loc.EditorAssociationsDescription, "", nil},
@@ -250,13 +250,13 @@ var preferences = []preference{
 	{outlineFollowCursor, sectionWorkbenchOutline, false, loc.Messages.OutlineFollowCursor, loc.OutlineFollowCursorDescription, "true", nil},
 	{outlineFilterOnType, sectionWorkbenchOutline, false, loc.Messages.OutlineFilterOnType, loc.OutlineFilterOnTypeDescription, "true", nil},
 	{outlineSortOrder, sectionWorkbenchOutline, false, loc.Messages.OutlineSortOrder, loc.OutlineSortOrderDescription, outlineSortPosition, []string{outlineSortPosition, outlineSortName, outlineSortCategory}},
-	{searchExclude, sectionFeaturesSearch, false, loc.Messages.SearchExclude, loc.SearchExcludeDescription, "", nil},
+	{searchExclude, sectionFeaturesSearch, false, loc.Messages.FilesExclude, loc.SearchExcludeDescription, "", nil},
 	{searchUseIgnoreFiles, sectionFeaturesSearch, false, loc.Messages.SearchUseIgnoreFiles, loc.SearchUseIgnoreFilesDescription, "true", nil},
 	{searchUseGlobalIgnoreFiles, sectionFeaturesSearch, false, loc.Messages.SearchUseGlobalIgnoreFiles, loc.SearchUseGlobalIgnoreFilesDescription, "true", nil},
 	{searchSmartCase, sectionFeaturesSearch, false, loc.Messages.SearchSmartCase, loc.SearchSmartCaseDescription, "false", nil},
 	{searchCollapseResults, sectionFeaturesSearch, false, loc.Messages.SearchCollapseResults, loc.SearchCollapseResultsDescription, searchCollapseAuto, []string{searchCollapseAuto, searchCollapseExpand, searchCollapseAlways}},
 	{searchMaxResults, sectionFeaturesSearch, false, loc.Messages.SearchMaxResults, loc.SearchMaxResultsDescription, strconv.Itoa(defaultSearchMaxResults), nil},
-	{searchHistoryEnabled, sectionFeaturesSearch, false, loc.Messages.SearchHistoryEnabled, loc.SearchHistoryEnabledDescription, "true", nil},
+	{searchHistoryEnabled, sectionFeaturesSearch, false, loc.Messages.SearchHistory, loc.SearchHistoryEnabledDescription, "true", nil},
 	{terminalDefaultProfile, sectionFeaturesTerminal, false, loc.Messages.TerminalDefaultProfile, loc.TerminalDefaultProfileDescription, "auto", []string{"auto"}},
 	{terminalLinksEnabled, sectionFeaturesTerminal, false, loc.Messages.TerminalLinks, loc.TerminalLinksDescription, "true", nil},
 	{gitLineMarkers, sectionFeaturesGit, false, loc.Messages.GitLineMarkers, loc.GitLineMarkersDescription, "true", nil},
@@ -269,7 +269,7 @@ var preferences = []preference{
 	{gitAutorefresh, sectionFeaturesGit, false, loc.Messages.GitAutorefresh, loc.GitAutorefreshDescription, "true", nil},
 	{gitConfirmSync, sectionFeaturesGit, false, loc.Messages.GitConfirmSync, loc.GitConfirmSyncDescription, "true", nil},
 	{mergeActions, sectionFeaturesMerge, false, loc.Messages.MergeActions, loc.MergeActionsDescription, "true", nil},
-	{mergeByDefault, sectionFeaturesMerge, false, loc.Messages.MergeByDefault, loc.MergeByDefaultDescription, "false", nil},
+	{mergeByDefault, sectionFeaturesMerge, false, loc.Messages.MergeEditor, loc.MergeByDefaultDescription, "false", nil},
 	{lspEnabled, sectionFeaturesLSP, false, loc.Messages.LspEnabled, loc.LspEnabledDescription, "true", nil},
 	{lspAutoStart, sectionFeaturesLSP, false, loc.Messages.LspAutoStart, loc.LspAutoStartDescription, "true", nil},
 	{lspServers, sectionFeaturesLSP, false, loc.Messages.LspServers, loc.LspServersDescription, "", nil},
@@ -427,7 +427,7 @@ func preferenceName(v string) string {
 	case outlineSortPosition:
 		return loc.OutlineOrderPosition()
 	case outlineSortName:
-		return loc.OutlineOrderName()
+		return loc.GitSortOrderName()
 	case outlineSortCategory:
 		return loc.OutlineOrderCategory()
 	case "peek":

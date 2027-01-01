@@ -111,7 +111,7 @@ func TestSettingsTwoLevelNavigation(t *testing.T) {
 
 	// Expanding via chevron reveals subcategories without leaving Common Settings.
 	click(t, tt, "展开 功能")
-	if !tt.HasExactText("Git") || !tt.HasExactText("合并冲突") || !tt.HasExactText("语言服务") || !tt.HasExactText("界面语言") {
+	if !tt.HasExactText("Git") || !tt.HasExactText("合并冲突") || !tt.HasExactText("语言服务") || !tt.HasExactText("显示语言") {
 		t.Fatalf("expanding chevron should keep Common Settings visible: %q", tt.Texts())
 	}
 	click(t, tt, "折叠 功能")
@@ -121,26 +121,26 @@ func TestSettingsTwoLevelNavigation(t *testing.T) {
 
 	// Selecting a parent expands its subcategories and shows all child groups.
 	click(t, tt, "功能")
-	if !tt.HasExactText("Git") || !tt.HasExactText("合并冲突") || !tt.HasExactText("语言服务") || !tt.HasExactText("搜索历史") || !tt.HasExactText("默认终端配置文件") {
+	if !tt.HasExactText("Git") || !tt.HasExactText("合并冲突") || !tt.HasExactText("语言服务") || !tt.HasExactText("搜索历史") || !tt.HasExactText("默认配置文件") {
 		t.Fatalf("selecting parent did not expand and show subcategories: %q", tt.Texts())
 	}
 
 	// Selecting a subcategory narrows the right pane to that subcategory.
 	click(t, tt, "Git")
-	if !tt.HasExactText("Git 自动提取") || tt.HasExactText("搜索历史") || tt.HasExactText("默认终端配置文件") {
+	if !tt.HasExactText("自动提取") || tt.HasExactText("搜索历史") || tt.HasExactText("默认配置文件") {
 		t.Fatalf("selecting Git subcategory did not filter settings: %q", tt.Texts())
 	}
 
 	// Searching by subcategory name matches in both Chinese and English with breadcrumbs.
 	click(t, tt, "搜索设置")
 	tt.Type("minimap")
-	if !tt.HasExactText("显示代码缩略图") || !tt.HasExactText("文本编辑器 › 代码缩略图:") {
+	if !tt.HasExactText("已启用") || !tt.HasExactText("文本编辑器 › 代码缩略图:") {
 		t.Fatalf("subcategory search failed: %q", tt.Texts())
 	}
 	click(t, tt, "清空搜索")
 	click(t, tt, "搜索设置")
 	tt.Type("lsp.enabled")
-	if !tt.HasExactText("启用语言服务器 (LSP)") || !tt.HasExactText("功能 › 语言服务:") {
+	if !tt.HasExactText("启用语言服务器") || !tt.HasExactText("功能 › 语言服务:") {
 		t.Fatalf("language server breadcrumb failed: %q", tt.Texts())
 	}
 	click(t, tt, "清空搜索")

@@ -636,7 +636,7 @@ func (a *app) preferenceRow(scope int, def preference, showBreadcrumb bool) {
 						case "all":
 							return loc.GitAutofetchAll()
 						default:
-							return loc.GitAutofetchOff()
+							return loc.AutoSaveOff()
 						}
 					}
 					if def.key == scmDefaultViewMode {
