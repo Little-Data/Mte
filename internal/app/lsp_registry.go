@@ -462,9 +462,10 @@ func mergedServersForLanguage(langID string, pluginServers []builtinLSPServer) [
 }
 
 func mergedServerNamed(name string, pluginServers []builtinLSPServer) (builtinLSPServer, bool) {
-	base := strings.TrimSuffix(filepath.Base(name), ".exe")
+	base := stripExecutableExt(name)
 	for _, s := range pluginServers {
-		if s.name == name || s.name == base {
+		if strings.EqualFold(s.name, name) || strings.EqualFold(s.name, base) ||
+			(len(s.command) > 0 && strings.EqualFold(stripExecutableExt(s.command[0]), base)) {
 			return s, true
 		}
 	}
@@ -532,9 +533,9 @@ func builtinAuxiliaryServersForLanguage(langID string) []builtinLSPServer {
 }
 
 func builtinServerNamed(name string) (builtinLSPServer, bool) {
-	base := strings.TrimSuffix(filepath.Base(name), ".exe")
+	base := stripExecutableExt(name)
 	for _, s := range builtinLSPServers {
-		if s.name == base {
+		if strings.EqualFold(s.name, base) {
 			return s, true
 		}
 	}
@@ -725,7 +726,8 @@ func resolveLSPServerWithPlugins(
 			baseProg := stripExecutableExt(cfg.Command[0])
 			for i := range pluginServers {
 				ps := &pluginServers[i]
-				if len(ps.command) > 0 && slices.Contains(ps.languages, langID) && (ps.name == baseProg || stripExecutableExt(ps.command[0]) == baseProg) {
+				if len(ps.command) > 0 && slices.Contains(ps.languages, langID) &&
+					(strings.EqualFold(ps.name, baseProg) || strings.EqualFold(stripExecutableExt(ps.command[0]), baseProg)) {
 					matchedPlugin = ps
 					break
 				}
@@ -1077,9 +1079,9 @@ func rootMarkersForLanguage(langID string) []string {
 }
 
 func sectionForProgram(program, langID string) string {
-	base := strings.TrimSuffix(filepath.Base(program), ".exe")
+	base := stripExecutableExt(program)
 	for _, c := range builtinLSPServers {
-		if c.name == base {
+		if strings.EqualFold(c.name, base) {
 			return c.section
 		}
 	}

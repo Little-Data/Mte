@@ -17,6 +17,8 @@ import (
 	"mte/internal/icontheme"
 	"mte/internal/languages"
 	"mte/internal/locpack"
+	"mte/internal/osutil"
+	"mte/internal/pathutil"
 	"mte/internal/theme"
 )
 
@@ -420,6 +422,7 @@ func LinkDevDir(configDir, dir string) (Manifest, error) {
 	if err != nil {
 		return Manifest{}, err
 	}
+	absDir = pathutil.Spelling(absDir)
 	rep := ValidateDir(absDir)
 	if rep.Err != nil {
 		return Manifest{}, rep.Err
@@ -430,7 +433,7 @@ func LinkDevDir(configDir, dir string) (Manifest, error) {
 	if err != nil {
 		return Manifest{}, err
 	}
-	if !slices.Contains(st.DevDirs, absDir) {
+	if !slices.ContainsFunc(st.DevDirs, func(existing string) bool { return pathutil.Same(existing, absDir) }) {
 		st.DevDirs = append(st.DevDirs, absDir)
 		slices.Sort(st.DevDirs)
 	}
@@ -612,14 +615,14 @@ func replaceDirAtomic(staging, dest string) error {
 	backup := filepath.Join(backupHolder, "old")
 	hadDest := false
 	if _, err := os.Stat(dest); err == nil {
-		if err := os.Rename(dest, backup); err != nil {
+		if err := osutil.ReplaceFile(dest, backup); err != nil {
 			return err
 		}
 		hadDest = true
 	}
-	if err := os.Rename(staging, dest); err != nil {
+	if err := osutil.ReplaceFile(staging, dest); err != nil {
 		if hadDest {
-			_ = os.Rename(backup, dest)
+			_ = osutil.ReplaceFile(backup, dest)
 		}
 		return err
 	}

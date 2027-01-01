@@ -104,8 +104,8 @@ func writeSampleFullPlugin(t *testing.T, dir string) {
 				{"command": "bgPrint", "location": "statusBar", "icon": "terminal"},
 			},
 			"keybindings": map[string][]string{
-				"echoTerm": {"Ctrl+Alt+N", "Cmd+F"}, // Cmd+F collides with built-in editor.find; built-in must win.
-				"bgPrint":  {"Cmd+S"},               // Intentionally collides with built-in workbench.save; built-in must win.
+				"echoTerm": {"Ctrl+Alt+N", "CmdOrCtrl+F"}, // CmdOrCtrl+F collides with built-in editor.find; built-in must win.
+				"bgPrint":  {"CmdOrCtrl+S"},               // Intentionally collides with built-in workbench.save; built-in must win.
 			},
 		},
 	}
@@ -691,14 +691,20 @@ func TestPluginsCommandsKeybindingsAndExecution(t *testing.T) {
 	}
 	a.tabs.Set([]*document{doc})
 
-	// 1. Keybindings: plugin binding registered; built-in workbench Cmd+S AND editor Cmd+F NOT overridden.
-	saveKey, _ := parseHotkey("Cmd+S")
-	if got := a.keys.global[saveKey]; got != "workbench.save" {
-		t.Fatalf("built-in Cmd+S was overwritten by %q", got)
+	// 1. Keybindings: plugin binding registered; built-in workbench CmdOrCtrl+S AND editor CmdOrCtrl+F NOT overridden.
+	saveKey, okSave := parseHotkey("CmdOrCtrl+S")
+	if !okSave || saveKey != keyOf(ui.Cmd, ui.KeyS) {
+		t.Fatalf("parseHotkey(CmdOrCtrl+S) = (%+v, %v), want %+v", saveKey, okSave, keyOf(ui.Cmd, ui.KeyS))
 	}
-	findKey, _ := parseHotkey("Cmd+F")
+	if got := a.keys.global[saveKey]; got != "workbench.save" {
+		t.Fatalf("built-in CmdOrCtrl+S was overwritten by %q", got)
+	}
+	findKey, okFind := parseHotkey("CmdOrCtrl+F")
+	if !okFind || findKey != keyOf(ui.Cmd, ui.KeyF) {
+		t.Fatalf("parseHotkey(CmdOrCtrl+F) = (%+v, %v), want %+v", findKey, okFind, keyOf(ui.Cmd, ui.KeyF))
+	}
 	if got, exists := a.keys.global[findKey]; exists {
-		t.Fatalf("built-in editor Cmd+F was hijacked in k.global by %q", got)
+		t.Fatalf("built-in editor CmdOrCtrl+F was hijacked in k.global by %q", got)
 	}
 	runKey, _ := parseHotkey("Ctrl+Alt+N")
 	if got := a.keys.global[runKey]; got != "plugin.acme.full-pack.echoTerm" {
@@ -923,13 +929,22 @@ func TestAuditRegressionFixes(t *testing.T) {
 	}
 	a.trust.dialog.Set(nil)
 
-	// 4. Background plugin command emitting >256 KiB single line must not deadlock.
-	if runtime.GOOS != "windows" {
+	// 4. Background plugin command emitting >256 KiB single line must not deadlock
+	//    and resolves bare executable names from envFunc's PATH across all platforms.
+	testBinBase := filepath.Base(os.Args[0])
+	if plugins.ValidateProgramName(testBinBase) == nil {
+		prevEnvFunc := a.formatter.envFunc
+		a.formatter.envFunc = func() []string {
+			return mergeEnv(os.Environ(), map[string]string{
+				"PATH": filepath.Dir(os.Args[0]) + string(filepath.ListSeparator) + os.Getenv("PATH"),
+			})
+		}
 		a.runPluginCommand(pExt, plugins.CommandContribution{
 			ID:      "bigline",
 			Title:   plugins.NewLocalizedText("BigLine"),
-			Command: []string{"python3", "-c", "print('A' * 350000)"},
+			Command: []string{testBinBase, "-test.run=^TestPluginBigLineHelperProcess$"},
 			Cwd:     ws,
+			Env:     map[string]string{"MTE_PLUGIN_BIGLINE_HELPER": "1"},
 			RunIn:   "background",
 		}, savedFile)
 		doneBG := make(chan struct{})
@@ -939,9 +954,21 @@ func TestAuditRegressionFixes(t *testing.T) {
 		}()
 		select {
 		case <-doneBG:
-		case <-time.After(5 * time.Second):
+		case <-time.After(10 * time.Second):
 			a.plugins.cancelAllBackground()
 			t.Fatal("background plugin command deadlocked on >256 KiB single line")
+		}
+		a.formatter.envFunc = prevEnvFunc
+		snapBG := a.output.activeChannelSnapshot("plugin:acme.ext")
+		sawTruncated := false
+		for _, ent := range snapBG.entries {
+			if strings.Contains(ent.message, "…(truncated)") {
+				sawTruncated = true
+				break
+			}
+		}
+		if !sawTruncated {
+			t.Fatalf("expected truncated >256 KiB line output in plugin channel, got %+v", snapBG.entries)
 		}
 		a.output.clearChannel("plugin:acme.ext")
 	}
@@ -1027,7 +1054,9 @@ func TestAuditRegressionFixes(t *testing.T) {
 	fmtCfgDir := t.TempDir()
 	fmtStore := settings.Store{Dir: fmtCfgDir}
 	if err := fmtStore.Save(fmtWS, settings.Values{
-		settings.FormatCommands: `{"rust":"` + filepath.ToSlash(fmtScript) + `"}`,
+		settings.FormatCommands: settings.FormatFormatCommands(map[string]string{
+			"rust": settings.JoinCommandArgs([]string{fmtScript}),
+		}),
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -1049,7 +1078,7 @@ func TestAuditRegressionFixes(t *testing.T) {
 func TestPass2AuditRegressionFixes(t *testing.T) {
 	defer func() { _ = locpack.Reset(loc.Catalog) }()
 
-	// 1. Shadowed plugin default keybindings (Cmd+S / Cmd+F) must NOT appear in
+	// 1. Shadowed plugin default keybindings (CmdOrCtrl+S / CmdOrCtrl+F) must NOT appear in
 	//    k.current or block keyConflict on built-ins; non-conflicting same-stroke
 	//    plugin commands are allowed in keyConflict.
 	cfgDir := t.TempDir()
@@ -1063,9 +1092,9 @@ func TestPass2AuditRegressionFixes(t *testing.T) {
 	defer a.trust.wait()
 
 	if got := a.keys.peek("plugin.acme.full-pack.bgPrint"); len(got) != 0 {
-		t.Fatalf("shadowed plugin default Cmd+S should be filtered out of k.current, got %v", got)
+		t.Fatalf("shadowed plugin default CmdOrCtrl+S should be filtered out of k.current, got %v", got)
 	}
-	saveKey, _ := parseHotkey("Cmd+S")
+	saveKey, _ := parseHotkey("CmdOrCtrl+S")
 	if conflict := a.keyConflict(keyRow{id: "workbench.saveAll", index: -1}, saveKey); conflict != "Save" && conflict != loc.Save() {
 		// Should conflict ONLY with built-in Save, never with plugin bgPrint.
 		if strings.Contains(conflict, "Background") {
@@ -1184,4 +1213,77 @@ func TestPass2AuditRegressionFixes(t *testing.T) {
 		}
 	}()
 	wg.Wait()
+}
+
+func TestPluginBigLineHelperProcess(t *testing.T) {
+	if os.Getenv("MTE_PLUGIN_BIGLINE_HELPER") != "1" {
+		return
+	}
+	_, _ = os.Stdout.WriteString(strings.Repeat("A", 350000) + "\n")
+	os.Exit(0)
+}
+
+func TestPluginCrossPlatformFixes(t *testing.T) {
+	// 1. CmdOrCtrl / Mod map to platform primary modifier (ui.Cmd).
+	if h, ok := parseHotkey("CmdOrCtrl+Shift+P"); !ok || h != keyOf(ui.Cmd|ui.Shift, ui.KeyP) {
+		t.Fatalf("parseHotkey(CmdOrCtrl+Shift+P) = (%+v, %v), want %+v", h, ok, keyOf(ui.Cmd|ui.Shift, ui.KeyP))
+	}
+	if h, ok := parseHotkey("Mod+S"); !ok || h != keyOf(ui.Cmd, ui.KeyS) {
+		t.Fatalf("parseHotkey(Mod+S) = (%+v, %v), want %+v", h, ok, keyOf(ui.Cmd, ui.KeyS))
+	}
+
+	// 2. resolveCommandProgram resolves bare names from env PATH and Windows SystemRoot powershell.exe.
+	fakeSysRoot := t.TempDir()
+	psDir := filepath.Join(fakeSysRoot, "System32", "WindowsPowerShell", "v1.0")
+	if err := os.MkdirAll(psDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	psExe := filepath.Join(psDir, "powershell.exe")
+	if err := os.WriteFile(psExe, []byte("stub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := resolveCommandProgram("powershell.exe", []string{"SystemRoot=" + fakeSysRoot}, "windows"); got != psExe {
+		t.Fatalf("resolveCommandProgram(powershell.exe) = %q, want %q", got, psExe)
+	}
+	binDir := t.TempDir()
+	toolName := "mte-custom-tool"
+	toolFile := toolName
+	if runtime.GOOS == "windows" {
+		toolFile += ".cmd"
+	}
+	toolPath := filepath.Join(binDir, toolFile)
+	if err := os.WriteFile(toolPath, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := resolveCommandProgram(toolName, []string{"PATH=" + binDir}, runtime.GOOS); got != toolPath {
+		t.Fatalf("resolveCommandProgram(%q) = %q, want %q", toolName, got, toolPath)
+	}
+
+	// 3. Plugin formatter & LSP matching handles Windows .exe/.cmd extensions case-insensitively.
+	winFmts := []builtinFormatter{{
+		name:       "myfmt",
+		command:    []string{"myfmt.exe", "--stdin"},
+		languages:  []string{"acmelang"},
+		localPaths: []string{"bin/myfmt"},
+		pluginID:   "acme.win",
+		pluginDir:  "/opt/win",
+	}}
+	if matched, ok := matchPluginFormatterProgram("MYFMT.CMD", "acmelang", winFmts); !ok || matched.pluginID != "acme.win" {
+		t.Fatalf("matchPluginFormatterProgram failed for Windows extension/case: ok=%v matched=%+v", ok, matched)
+	}
+	if lp := localPathsForFormatterProgramWithPlugins("myfmt.exe", "acmelang", winFmts); !slices.Equal(lp, []string{"bin/myfmt"}) {
+		t.Fatalf("localPathsForFormatterProgramWithPlugins = %v, want [bin/myfmt]", lp)
+	}
+	winLSPs := []builtinLSPServer{{
+		name:      "my-lsp",
+		command:   []string{"my-lsp.exe", "--stdio"},
+		languages: []string{"acmelang"},
+		pluginID:  "acme.win",
+	}}
+	if srv, ok := mergedServerNamed("my-lsp.cmd", winLSPs); !ok || srv.pluginID != "acme.win" {
+		t.Fatalf("mergedServerNamed(my-lsp.cmd) failed: ok=%v srv=%+v", ok, srv)
+	}
+	if srv, ok := mergedServerNamed("GOPLS.EXE", nil); !ok || srv.name != "gopls" {
+		t.Fatalf("mergedServerNamed(GOPLS.EXE) failed: ok=%v srv=%+v", ok, srv)
+	}
 }

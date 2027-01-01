@@ -30,6 +30,37 @@ func (a *app) currentGOOS() string {
 	return runtime.GOOS
 }
 
+// resolveCommandProgram resolves a bare command name against env's PATH (not
+// the parent GUI process's PATH) so macOS Finder launches and Windows .cmd/.bat
+// wrappers work reliably, and resolves Windows powershell.exe from SystemRoot.
+func resolveCommandProgram(prog string, env []string, goos string) string {
+	if prog == "" || filepath.IsAbs(prog) {
+		return prog
+	}
+	if goos == "windows" && strings.EqualFold(prog, "powershell.exe") {
+		sysRoot := ""
+		for _, entry := range env {
+			if k, v, ok := strings.Cut(entry, "="); ok && strings.EqualFold(k, "SystemRoot") && v != "" {
+				sysRoot = v
+				break
+			}
+		}
+		if sysRoot == "" {
+			sysRoot = os.Getenv("SystemRoot")
+		}
+		if sysRoot != "" {
+			cand := filepath.Join(sysRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+			if info, err := os.Stat(cand); err == nil && !info.IsDir() {
+				return cand
+			}
+		}
+	}
+	if resolved, ok := findExecutableInPath(prog, env); ok {
+		return resolved
+	}
+	return prog
+}
+
 func (a *app) pluginEvalContext(targetPath string) plugins.EvalContext {
 	isGitRepo := false
 	if a.git != nil && a.git.Peek() != nil {
@@ -472,7 +503,8 @@ func (a *app) runBackgroundPluginCommand(pluginID, pluginName, title, cwd string
 		}
 		env := mergeEnv(baseEnv, envOverrides)
 
-		ec := exec.CommandContext(ctx, argv[0], argv[1:]...)
+		prog := resolveCommandProgram(argv[0], env, a.currentGOOS())
+		ec := exec.CommandContext(ctx, prog, argv[1:]...)
 		if cwd != "" {
 			ec.Dir = cwd
 		}

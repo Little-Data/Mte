@@ -65,6 +65,8 @@ func parseStroke(s string) (ui.KeyShortcut, bool) {
 			mods |= ui.Ctrl
 		case "super", "cmd":
 			mods |= ui.Super
+		case "cmdorctrl", "mod":
+			mods |= ui.Cmd
 		case "shift":
 			mods |= ui.Shift
 		case "alt":

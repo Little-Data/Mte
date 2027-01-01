@@ -593,7 +593,8 @@ func builtinFormattersForLanguage(langID string) []builtinFormatter {
 func matchPluginFormatterProgram(prog, langID string, pluginFormatters []builtinFormatter) (builtinFormatter, bool) {
 	base := stripExecutableExt(prog)
 	for _, f := range pluginFormatters {
-		if (langID == "" || slices.Contains(f.languages, langID)) && (f.name == base || (len(f.command) > 0 && f.command[0] == base)) {
+		if (langID == "" || slices.Contains(f.languages, langID)) &&
+			(strings.EqualFold(f.name, base) || (len(f.command) > 0 && strings.EqualFold(stripExecutableExt(f.command[0]), base))) {
 			return f, true
 		}
 	}
@@ -607,12 +608,14 @@ func localPathsForFormatterProgram(prog, langID string) []string {
 func localPathsForFormatterProgramWithPlugins(prog, langID string, pluginFormatters []builtinFormatter) []string {
 	base := stripExecutableExt(prog)
 	for _, f := range pluginFormatters {
-		if (langID == "" || slices.Contains(f.languages, langID)) && (f.name == base || (len(f.command) > 0 && f.command[0] == base)) && len(f.localPaths) > 0 {
+		if (langID == "" || slices.Contains(f.languages, langID)) &&
+			(strings.EqualFold(f.name, base) || (len(f.command) > 0 && strings.EqualFold(stripExecutableExt(f.command[0]), base))) &&
+			len(f.localPaths) > 0 {
 			return f.localPaths
 		}
 	}
 	for _, f := range builtinFormatters {
-		if f.name == base || (len(f.command) > 0 && f.command[0] == base) {
+		if strings.EqualFold(f.name, base) || (len(f.command) > 0 && strings.EqualFold(stripExecutableExt(f.command[0]), base)) {
 			return f.localPaths
 		}
 	}

@@ -95,11 +95,12 @@ func ExpandString(s string, vars TemplateVars) string {
 //     `/bin/sh -c <script> -- <val1> <val2> ...` and referenced as `"${N}"`,
 //     `${N}`, or `'"${N}"'` according to the active lexical frame.
 //   - On Windows, dynamic values are passed via `_MTE_SH_N` environment
-//     variables and referenced as `$env:_MTE_SH_N` (or `$($env:_MTE_SH_N)` in
+//     variables and referenced as `${env:_MTE_SH_N}` (or `$($env:_MTE_SH_N)` in
 //     double quotes) inside a UTF-16LE Base64 `-EncodedCommand` script executed
 //     by `powershell.exe -NoProfile -EncodedCommand <b64>`. Using `-EncodedCommand`
 //     completely avoids `syscall.EscapeArg` / `cmd.exe /C` quote mangling in
-//     both `os/exec` and ConPTY.
+//     both `os/exec` and ConPTY, while the UTF-8 encoding prologue prevents
+//     OEM codepage mojibake on non-English Windows.
 func BuildShellCommand(argv []string, vars TemplateVars, goos string) ([]string, map[string]string) {
 	if len(argv) == 0 {
 		return nil, nil
@@ -195,7 +196,7 @@ func buildWindowsPowerShellCommand(rawScript string, vars TemplateVars, relFile,
 					if inDouble {
 						b.WriteString("$($env:" + envKey + ")")
 					} else {
-						b.WriteString("$env:" + envKey)
+						b.WriteString("${env:" + envKey + "}")
 					}
 					i += closeIdx + 2
 					atWordStart = false
@@ -216,7 +217,8 @@ func buildWindowsPowerShellCommand(rawScript string, vars TemplateVars, relFile,
 	if len(extraEnv) == 0 {
 		extraEnv = nil
 	}
-	encoded := encodePowerShellUTF16LEBase64(b.String())
+	const psUTF8Prologue = "$OutputEncoding = [System.Text.UTF8Encoding]::new($false); try { [Console]::OutputEncoding = $OutputEncoding } catch {}; $Error.Clear()\n"
+	encoded := encodePowerShellUTF16LEBase64(psUTF8Prologue + b.String())
 	return []string{"powershell.exe", "-NoProfile", "-EncodedCommand", encoded}, extraEnv
 }
 
@@ -253,7 +255,7 @@ func expandPowerShellSingleQuoted(inner string, vars TemplateVars, relFile, dir,
 					hasPlaceholder = true
 					flushLiteral(i)
 					envKey := addEnv(val)
-					parts = append(parts, "$env:"+envKey)
+					parts = append(parts, "${env:"+envKey+"}")
 					i += closeIdx + 2
 					literalStart = i
 					continue
@@ -269,7 +271,7 @@ func expandPowerShellSingleQuoted(inner string, vars TemplateVars, relFile, dir,
 	if len(parts) == 1 {
 		return parts[0], true
 	}
-	return "(" + strings.Join(parts, " + ") + ")", true
+	return "$(" + strings.Join(parts, " + ") + ")", true
 }
 
 func encodePowerShellUTF16LEBase64(script string) string {

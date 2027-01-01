@@ -294,7 +294,7 @@ func TestTemplateSinglePassExpansion(t *testing.T) {
 	want := []string{
 		"/ws/sub/{root}/main.go",
 		filepath.Join("sub", "{root}", "main.go"),
-		"/ws/sub/{root}",
+		filepath.FromSlash("/ws/sub/{root}"),
 		"/ws",
 		".go",
 		"42",
@@ -460,12 +460,17 @@ func TestSecurityHardeningFixes(t *testing.T) {
 			}
 		}
 	}
-	winArgv, winEnv := BuildShellCommand([]string{"Write-Output", "{file}", `"{file}"`, `'{file}'`, `'pre-{file}-post'`}, TemplateVars{File: `a"&calc&"b $(whoami) %PATH%`}, "windows")
+	winArgv, winEnv := BuildShellCommand([]string{"Write-Output", "{file}", `"{file}"`, `'{file}'`, `'pre-{file}-post'`, `{file}_bak`, `--flag='pre-{file}-post'`}, TemplateVars{File: `a"&calc&"b $(whoami) %PATH%`}, "windows")
 	if len(winArgv) != 4 || winArgv[0] != "powershell.exe" || winArgv[2] != "-EncodedCommand" || winEnv["_MTE_SH_0"] == "" {
 		t.Fatalf("unexpected Windows BuildShellCommand result: argv=%v env=%v", winArgv, winEnv)
 	}
 	psScript := decodePSEncodedCommand(t, winArgv[3])
-	if !strings.Contains(psScript, "$env:_MTE_SH_0") || !strings.Contains(psScript, `"$($env:_MTE_SH_1)"`) || !strings.Contains(psScript, `'pre-' + $env:_MTE_SH_3 + '-post'`) {
+	if !strings.Contains(psScript, "[System.Text.UTF8Encoding]::new($false)") ||
+		!strings.Contains(psScript, "${env:_MTE_SH_0}") ||
+		!strings.Contains(psScript, `"$($env:_MTE_SH_1)"`) ||
+		!strings.Contains(psScript, "$('pre-' + ${env:_MTE_SH_3} + '-post')") ||
+		!strings.Contains(psScript, "${env:_MTE_SH_4}_bak") ||
+		!strings.Contains(psScript, "--flag=$('pre-' + ${env:_MTE_SH_5} + '-post')") {
 		t.Fatalf("unexpected decoded PowerShell script: %s", psScript)
 	}
 	if strings.Contains(psScript, "calc") || strings.Contains(psScript, "whoami") {
@@ -573,8 +578,8 @@ func TestSecurityHardeningFixes(t *testing.T) {
 		t.Fatal("expected ValidateDir to reject plugin overriding built-in material-icon-theme")
 	}
 
-	// 9. Expanded env var blocklist blocks JDK/HOME/NPM/LUA/DOTNET/GIT hijack vars.
-	for _, k := range []string{"JDK_JAVA_OPTIONS", "HOME", "NPM_CONFIG_USERCONFIG", "LUA_INIT_5_4", "DOTNET_STARTUP_HOOKS", "GIT_EXTERNAL_DIFF", "CARGO_TARGET_X86_64_LINKER"} {
+	// 9. Expanded env var blocklist blocks JDK/HOME/NPM/LUA/DOTNET/GIT/Windows hijack vars.
+	for _, k := range []string{"JDK_JAVA_OPTIONS", "HOME", "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "PSMODULEPATH", "NPM_CONFIG_USERCONFIG", "LUA_INIT_5_4", "DOTNET_STARTUP_HOOKS", "GIT_EXTERNAL_DIFF", "CARGO_TARGET_X86_64_LINKER"} {
 		if !IsBlockedPluginEnvVar(k) {
 			t.Fatalf("expected IsBlockedPluginEnvVar(%q) == true", k)
 		}
@@ -647,5 +652,17 @@ func TestSecurityHardeningFixes(t *testing.T) {
 	cloned := reg.Clone()
 	if cloned == reg || len(cloned.Plugins()) != len(reg.Plugins()) {
 		t.Fatalf("Registry.Clone returned invalid copy")
+	}
+
+	// 14. LinkDevDir deduplicates repeated links to the same plugin directory.
+	if _, err := LinkDevDir(cfg, devOther); err != nil {
+		t.Fatalf("duplicate LinkDevDir: %v", err)
+	}
+	stAfter, err := LoadState(cfg)
+	if err != nil {
+		t.Fatalf("LoadState: %v", err)
+	}
+	if len(stAfter.DevDirs) != 1 {
+		t.Fatalf("expected 1 deduplicated devDir, got %v", stAfter.DevDirs)
 	}
 }
