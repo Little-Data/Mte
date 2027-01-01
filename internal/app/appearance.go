@@ -154,26 +154,26 @@ type themePalette struct {
 	gitGraph        [6]s.Color
 
 	// Pre-built reusable style bundles (interned once by MyGo).
-	tooltipStyle      s.Attr
-	pickRow           s.Attr
-	crumbStyle        s.Attr
-	crumbPanel        s.Attr
-	settingsRowHover  s.Attr
-	settingsModified  s.Attr
-	settingsTOCActive s.Attr
-	textHitStyle      s.Attr
-	resultRemoved     s.Attr
-	resultAdded       s.Attr
-	toastPanel        s.Attr
-	notifSecondaryBtn s.Attr
-	hoverBG           s.Attr
-	hoverFocusBG      s.Attr
-	toolbarHover      s.Attr
-	hoverBright       s.Attr
-	searchBtnStyle    s.Attr
-	tabBaseStyle      s.Attr
-	tabActiveStyle    s.Attr
-	titleMenuOpen     s.Attr
+	tooltipStyle         s.Attr
+	pickRow              s.Attr
+	crumbStyle           s.Attr
+	crumbPanel           s.Attr
+	settingsRowHover     s.Attr
+	settingsModified     s.Attr
+	settingsTOCActive    s.Attr
+	textHitStyle         s.Attr
+	resultRemoved        s.Attr
+	resultAdded          s.Attr
+	toastPanel           s.Attr
+	notifSecondaryBtn    s.Attr
+	hoverBG              s.Attr
+	hoverFocusBG         s.Attr
+	toolbarHover         s.Attr
+	hoverBright          s.Attr
+	searchBtnStyle       s.Attr
+	tabBaseStyle         s.Attr
+	tabActiveStyle       s.Attr
+	titleMenuOpen        s.Attr
 	inputStyle           s.Attr
 	placeholderStyle     s.Attr
 	pickInputStyle       s.Attr
@@ -183,19 +183,19 @@ type themePalette struct {
 	dropdownDefaultBadge s.Attr
 	dropdownSubtitle     s.Attr
 	dockHeaderHover      s.Attr
-	fgBright          s.Attr
-	fgDisabled        s.Attr
-	bgChosen          s.Attr
-	bgMatch           s.Attr
-	chosenBright      s.Attr
-	chosenLink        s.Attr
-	selectedTermRow   s.Attr
-	activityItem      s.Attr
-	activityActive    s.Attr
-	statusAction      s.Attr
-	listActiveSel     s.Attr
-	listActiveFocus   s.Attr
-	listInactiveSel   s.Attr
+	fgBright             s.Attr
+	fgDisabled           s.Attr
+	bgChosen             s.Attr
+	bgMatch              s.Attr
+	chosenBright         s.Attr
+	chosenLink           s.Attr
+	selectedTermRow      s.Attr
+	activityItem         s.Attr
+	activityActive       s.Attr
+	statusAction         s.Attr
+	listActiveSel        s.Attr
+	listActiveFocus      s.Attr
+	listInactiveSel      s.Attr
 }
 
 func pairColor(l, d s.Color) s.Color {
@@ -677,22 +677,22 @@ func tpBadgeFG(p *themePalette) s.Color               { return p.badgeFG }
 func tpLSPPeekHeaderBG(p *themePalette) s.Color       { return p.lspPeekHeaderBG }
 func tpInputPlaceholder(p *themePalette) s.Color      { return p.inputPlaceholder }
 
-func tpHoverBG(p *themePalette) s.Attr           { return p.hoverBG }
-func tpHoverFocusBG(p *themePalette) s.Attr      { return p.hoverFocusBG }
-func tpToolbarHover(p *themePalette) s.Attr      { return p.toolbarHover }
-func tpHoverBright(p *themePalette) s.Attr       { return p.hoverBright }
-func tpSearchBtn(p *themePalette) s.Attr         { return p.searchBtnStyle }
-func tpTabBase(p *themePalette) s.Attr           { return p.tabBaseStyle }
-func tpTabActive(p *themePalette) s.Attr         { return p.tabActiveStyle }
-func tpCrumbStyle(p *themePalette) s.Attr        { return p.crumbStyle }
-func tpCrumbPanel(p *themePalette) s.Attr        { return p.crumbPanel }
-func tpPickRow(p *themePalette) s.Attr           { return p.pickRow }
-func tpSettingsRowHover(p *themePalette) s.Attr  { return p.settingsRowHover }
-func tpSettingsModified(p *themePalette) s.Attr  { return p.settingsModified }
-func tpSettingsTOCActive(p *themePalette) s.Attr { return p.settingsTOCActive }
-func tpToastPanel(p *themePalette) s.Attr        { return p.toastPanel }
-func tpNotifSecondaryBtn(p *themePalette) s.Attr { return p.notifSecondaryBtn }
-func tpTitleMenuOpen(p *themePalette) s.Attr     { return p.titleMenuOpen }
+func tpHoverBG(p *themePalette) s.Attr              { return p.hoverBG }
+func tpHoverFocusBG(p *themePalette) s.Attr         { return p.hoverFocusBG }
+func tpToolbarHover(p *themePalette) s.Attr         { return p.toolbarHover }
+func tpHoverBright(p *themePalette) s.Attr          { return p.hoverBright }
+func tpSearchBtn(p *themePalette) s.Attr            { return p.searchBtnStyle }
+func tpTabBase(p *themePalette) s.Attr              { return p.tabBaseStyle }
+func tpTabActive(p *themePalette) s.Attr            { return p.tabActiveStyle }
+func tpCrumbStyle(p *themePalette) s.Attr           { return p.crumbStyle }
+func tpCrumbPanel(p *themePalette) s.Attr           { return p.crumbPanel }
+func tpPickRow(p *themePalette) s.Attr              { return p.pickRow }
+func tpSettingsRowHover(p *themePalette) s.Attr     { return p.settingsRowHover }
+func tpSettingsModified(p *themePalette) s.Attr     { return p.settingsModified }
+func tpSettingsTOCActive(p *themePalette) s.Attr    { return p.settingsTOCActive }
+func tpToastPanel(p *themePalette) s.Attr           { return p.toastPanel }
+func tpNotifSecondaryBtn(p *themePalette) s.Attr    { return p.notifSecondaryBtn }
+func tpTitleMenuOpen(p *themePalette) s.Attr        { return p.titleMenuOpen }
 func tpInputStyle(p *themePalette) s.Attr           { return p.inputStyle }
 func tpPlaceholder(p *themePalette) s.Attr          { return p.placeholderStyle }
 func tpPickInput(p *themePalette) s.Attr            { return p.pickInputStyle }
@@ -701,18 +701,18 @@ func tpDropdownPanel(p *themePalette) s.Attr        { return p.dropdownPanel }
 func tpDropdownItem(p *themePalette) s.Attr         { return p.dropdownItem }
 func tpDropdownDefaultBadge(p *themePalette) s.Attr { return p.dropdownDefaultBadge }
 func tpDropdownSubtitle(p *themePalette) s.Attr     { return p.dropdownSubtitle }
-func tpDockHeaderHover(p *themePalette) s.Attr   { return p.dockHeaderHover }
-func tpFGBright(p *themePalette) s.Attr          { return p.fgBright }
-func tpFGDisabled(p *themePalette) s.Attr        { return p.fgDisabled }
-func tpBGChosen(p *themePalette) s.Attr          { return p.bgChosen }
-func tpBGMatch(p *themePalette) s.Attr           { return p.bgMatch }
-func tpChosenBright(p *themePalette) s.Attr      { return p.chosenBright }
-func tpChosenLink(p *themePalette) s.Attr        { return p.chosenLink }
-func tpSelectedTermRow(p *themePalette) s.Attr   { return p.selectedTermRow }
-func tpActivityItem(p *themePalette) s.Attr      { return p.activityItem }
-func tpActivityActive(p *themePalette) s.Attr    { return p.activityActive }
-func tpStatusAction(p *themePalette) s.Attr      { return p.statusAction }
-func tpListActiveSel(p *themePalette) s.Attr     { return p.listActiveSel }
+func tpDockHeaderHover(p *themePalette) s.Attr      { return p.dockHeaderHover }
+func tpFGBright(p *themePalette) s.Attr             { return p.fgBright }
+func tpFGDisabled(p *themePalette) s.Attr           { return p.fgDisabled }
+func tpBGChosen(p *themePalette) s.Attr             { return p.bgChosen }
+func tpBGMatch(p *themePalette) s.Attr              { return p.bgMatch }
+func tpChosenBright(p *themePalette) s.Attr         { return p.chosenBright }
+func tpChosenLink(p *themePalette) s.Attr           { return p.chosenLink }
+func tpSelectedTermRow(p *themePalette) s.Attr      { return p.selectedTermRow }
+func tpActivityItem(p *themePalette) s.Attr         { return p.activityItem }
+func tpActivityActive(p *themePalette) s.Attr       { return p.activityActive }
+func tpStatusAction(p *themePalette) s.Attr         { return p.statusAction }
+func tpListActiveSel(p *themePalette) s.Attr        { return p.listActiveSel }
 
 func (a *app) codeTheme() *editor.Theme {
 	return a.palette().codeTheme

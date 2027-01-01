@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -699,6 +700,26 @@ func (a *app) applyRemoteUserPreference(key string, next settings.Values) {
 		a.formatter.bump()
 	} else if !isUserOnlyPreference(key) && a.pref(key) != before {
 		a.applyPreference(key)
+	}
+}
+
+// openAppDataDir opens the user data directory (AppData on Windows) in
+// the system file manager, beside the settings stored in it.
+func (a *app) openAppDataDir() {
+	dir := a.baseStore().Dir
+	if dir == "" {
+		return
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		a.notifyError("", err.Error(), "")
+		return
+	}
+	open := a.files.openPath
+	if open == nil {
+		open = mygo.Shell.OpenPath
+	}
+	if err := open(dir); err != nil {
+		a.notifyError("", err.Error(), "")
 	}
 }
 

@@ -27,6 +27,9 @@ func TestManageKeybindings(t *testing.T) {
 	if !tt.HasExactText(loc.Settings()) || !tt.HasExactText(a.keys.text("workbench.keys")) {
 		t.Fatal("management menu is missing application settings or the shortcut hint", tt.Texts())
 	}
+	if tt.HasExactText(loc.OpenAppDataDir()) {
+		t.Fatal("management menu should hide Open App Data Directory without a backing store", tt.Texts())
+	}
 	click(t, tt, loc.KeyboardShortcuts())
 	if !tt.Focused(loc.KeySearchPlaceholder()) {
 		t.Fatal("menu did not open the keybindings editor", tt.Texts())
@@ -42,6 +45,30 @@ func TestManageKeybindings(t *testing.T) {
 	tt.Type("keyboard shortcuts")
 	tt.Key(0, ui.KeyEnter)
 	until(t, tt, func() bool { return tt.Focused(loc.KeySearchPlaceholder()) })
+}
+
+func TestManageOpenAppDataDir(t *testing.T) {
+	dataDir := filepath.Join(t.TempDir(), "app-data")
+	store := settings.Store{Dir: dataDir}
+	a, tt, _ := preferenceApp(t, "", store)
+	var opened string
+	a.files.openPath = func(path string) error {
+		opened = path
+		return nil
+	}
+
+	click(t, tt, loc.Manage())
+	if !tt.HasExactText(loc.OpenAppDataDir()) {
+		t.Fatalf("management menu missing %q: %q", loc.OpenAppDataDir(), tt.Texts())
+	}
+	click(t, tt, loc.OpenAppDataDir())
+	if opened != dataDir {
+		t.Fatalf("openPath called with %q, want %q", opened, dataDir)
+	}
+	info, err := os.Stat(dataDir)
+	if err != nil || !info.IsDir() {
+		t.Fatalf("expected app data directory %q to be created, err=%v", dataDir, err)
+	}
 }
 
 func TestWorkbenchShortcutEditAndRestart(t *testing.T) {

@@ -203,7 +203,6 @@ func TestLSPSettingsServerSelectorUI(t *testing.T) {
 	until(t, tt, func() bool {
 		return tt.HasExactText(selectorLabel) && tt.HasExactText("typescript-language-server")
 	})
-
 	openDropdownLabels := func() []string {
 		var out []string
 		for _, n := range tt.AccessAll() {
@@ -212,6 +211,18 @@ func TestLSPSettingsServerSelectorUI(t *testing.T) {
 			}
 		}
 		return out
+	}
+	openDropdownButton := func(label string) {
+		t.Helper()
+		until(t, tt, func() bool {
+			if len(openDropdownLabels()) > 0 {
+				return true
+			}
+			if _, ok := tt.Find(label); ok {
+				click(t, tt, label)
+			}
+			return len(openDropdownLabels()) > 0
+		})
 	}
 	chooseDropdownOption := func(label string) {
 		t.Helper()
@@ -223,8 +234,7 @@ func TestLSPSettingsServerSelectorUI(t *testing.T) {
 	}
 
 	// Open the selector dropdown and pick oxlint (VS Code dropdown without checkmarks).
-	click(t, tt, selectorLabel)
-	until(t, tt, func() bool { return len(openDropdownLabels()) > 0 })
+	openDropdownButton(selectorLabel)
 	if tt.HasExactText("✓") {
 		t.Fatal("LSP selector dropdown should not render checkmark icon")
 	}
@@ -248,16 +258,14 @@ func TestLSPSettingsServerSelectorUI(t *testing.T) {
 	})
 
 	// Disable via selector dropdown.
-	click(t, tt, selectorLabel)
-	until(t, tt, func() bool { return len(openDropdownLabels()) > 0 })
+	openDropdownButton(selectorLabel)
 	chooseDropdownOption("禁用")
 	until(t, tt, func() bool {
 		return a.prefs.lspServerLayer(userScope)["typescript"].IsDisabled() && tt.HasExactText("已禁用")
 	})
 
 	// Restore Auto Detect via selector dropdown.
-	click(t, tt, selectorLabel)
-	until(t, tt, func() bool { return len(openDropdownLabels()) > 0 })
+	openDropdownButton(selectorLabel)
 	chooseDropdownOption("自动检测")
 	until(t, tt, func() bool {
 		_, exists := a.prefs.lspServerLayer(userScope)["typescript"]
@@ -265,8 +273,7 @@ func TestLSPSettingsServerSelectorUI(t *testing.T) {
 	})
 
 	// Choose Custom Command… opens the inline input pre-filled with typescript (single row, no disable checkbox).
-	click(t, tt, selectorLabel)
-	until(t, tt, func() bool { return len(openDropdownLabels()) > 0 })
+	openDropdownButton(selectorLabel)
 	chooseDropdownOption("自定义命令…")
 	until(t, tt, func() bool { return tt.Focused("启动命令与参数") })
 	if tt.HasExactText("对该语言禁用语言服务器") {
@@ -275,8 +282,7 @@ func TestLSPSettingsServerSelectorUI(t *testing.T) {
 
 	// Language combobox dropdown lets the user pick a language directly, and still supports typing custom IDs.
 	tt.Scroll(ui.Point{X: 600, Y: 360}, 0, 120)
-	click(t, tt, "选择语言")
-	until(t, tt, func() bool { return len(openDropdownLabels()) > 0 })
+	openDropdownButton("选择语言")
 	if tt.HasExactText("✓") {
 		t.Fatal("LSP language picker dropdown should not render checkmark icon")
 	}
