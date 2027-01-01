@@ -24,7 +24,7 @@ func TestManageKeybindings(t *testing.T) {
 		t.Fatal("obsolete title bar settings button")
 	}
 	click(t, tt, loc.Manage())
-	if !tt.HasExactText(loc.AppSettings()) || !tt.HasExactText(a.keys.text("workbench.keys")) {
+	if !tt.HasExactText(loc.Settings()) || !tt.HasExactText(a.keys.text("workbench.keys")) {
 		t.Fatal("management menu is missing application settings or the shortcut hint", tt.Texts())
 	}
 	if tt.HasExactText(loc.OpenAppDataDir()) {
