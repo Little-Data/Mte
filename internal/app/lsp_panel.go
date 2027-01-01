@@ -175,6 +175,9 @@ func (a *app) lspStatusTooltip(d *document) string {
 		return main
 	}
 	if st.needsApproval && st.pendingSpec != nil {
+		if !a.isWorkspaceTrusted(st.pendingSpec.root) {
+			return loc.WorkspaceTrustRestrictedTooltip()
+		}
 		return loc.LspOfferTitle(filepath.Base(st.pendingSpec.root), st.pendingSpec.name)
 	}
 	if st.projectDisabled && st.pendingSpec != nil {
@@ -199,16 +202,31 @@ func (a *app) pickLSPAction(d *document) {
 	st := a.lsp.statusFor(a, d)
 	var items []pickItem
 	if (st.needsApproval || st.projectDisabled) && st.pendingSpec != nil {
-		items = append(items, pickItem{
-			ID:     "approve",
-			Title:  loc.LspEnableForProject(st.pendingSpec.name),
-			Detail: filepath.Base(st.pendingSpec.root),
-		})
-		if !st.projectDisabled {
-			items = append(items,
-				pickItem{ID: "ignore", Title: loc.LspIgnoreProject()},
-				pickItem{ID: "disable", Title: loc.LspDisableProject()},
-			)
+		if !a.isWorkspaceTrusted(st.pendingSpec.root) {
+			trustRoot := a.lsp.trustRootFor(a, st.pendingSpec.root)
+			items = append(items, pickItem{
+				ID:     "trust",
+				Title:  loc.WorkspaceTrustEnableAction(),
+				Detail: filepath.Base(trustRoot),
+			})
+			if !st.projectDisabled {
+				items = append(items,
+					pickItem{ID: "ignore", Title: loc.LspIgnoreProject()},
+					pickItem{ID: "disable", Title: loc.LspDisableProject()},
+				)
+			}
+		} else {
+			items = append(items, pickItem{
+				ID:     "approve",
+				Title:  loc.LspEnableForProject(st.pendingSpec.name),
+				Detail: filepath.Base(st.pendingSpec.root),
+			})
+			if !st.projectDisabled {
+				items = append(items,
+					pickItem{ID: "ignore", Title: loc.LspIgnoreProject()},
+					pickItem{ID: "disable", Title: loc.LspDisableProject()},
+				)
+			}
 		}
 	}
 	if st.server != nil {
@@ -253,6 +271,10 @@ func (a *app) pickLSPAction(d *document) {
 	)
 	a.pick(loc.LspStatus(), items, func(id string) {
 		switch id {
+		case "trust":
+			if st.pendingSpec != nil {
+				a.promptWorkspaceTrust(a.lsp.trustRootFor(a, st.pendingSpec.root))
+			}
 		case "approve":
 			if st.pendingSpec != nil {
 				a.lsp.approveAndStart(a, st.pendingSpec)

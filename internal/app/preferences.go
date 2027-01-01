@@ -8,12 +8,14 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
 	"mte/internal/icontheme"
 	"mte/internal/languages"
 	"mte/internal/loc"
+	"mte/internal/locpack"
 	"mte/internal/pathutil"
 	"mte/internal/settings"
 	"mte/internal/textfile"
@@ -141,6 +143,7 @@ const (
 	sectionFeaturesFormatting = "features.formatting"
 
 	sectionApplication         = "application"
+	sectionApplicationPlugins  = "application.plugins"
 	sectionApplicationSecurity = "application.security"
 	sectionApplicationUpdate   = "application.update"
 )
@@ -192,6 +195,7 @@ var settingSections = []settingSection{
 	{
 		id: sectionApplication, name: loc.Messages.SettingsApplication,
 		children: []settingSection{
+			{id: sectionApplicationPlugins, name: loc.Messages.Plugins},
 			{id: sectionApplicationSecurity, name: loc.Messages.SettingsApplicationSecurity},
 			{id: sectionApplicationUpdate, name: loc.Messages.SettingsApplicationUpdate},
 		},
@@ -319,6 +323,9 @@ func sectionPreferences(scope int, sectionID string) []preference {
 }
 
 func sectionHasPreferences(scope int, id string) bool {
+	if id == sectionApplicationPlugins {
+		return scope == userScope
+	}
 	parent, child := findSettingSection(id)
 	if child != nil {
 		return len(sectionPreferences(scope, child.id)) > 0
@@ -327,6 +334,9 @@ func sectionHasPreferences(scope int, id string) bool {
 		return len(sectionPreferences(scope, parent.id)) > 0
 	}
 	for _, sub := range parent.children {
+		if sub.id == sectionApplicationPlugins && scope == userScope {
+			return true
+		}
 		if len(sectionPreferences(scope, sub.id)) > 0 {
 			return true
 		}
@@ -441,6 +451,7 @@ type preferenceState struct {
 	langs                        *languages.Registry
 	themes                       *theme.Registry
 	iconThemes                   *icontheme.Registry
+	locpacks                     *locpack.Registry
 	open                         *ui.Signal[bool]
 	layers                       [2]*ui.Signal[settings.Values]
 	loadErr                      [2]error
@@ -453,7 +464,11 @@ func newPreferences(store settings.Store, root string, langs *languages.Registry
 }
 
 func newPreferencesWithIconThemes(store settings.Store, root string, langs *languages.Registry, themes *theme.Registry, iconThemes *icontheme.Registry) *preferenceState {
-	p := &preferenceState{store: store, langs: langs, themes: themes, iconThemes: iconThemes, open: ui.NewSignal(false), saveNote: ui.NewSignal("")}
+	return newPreferencesFull(store, root, langs, themes, iconThemes, nil)
+}
+
+func newPreferencesFull(store settings.Store, root string, langs *languages.Registry, themes *theme.Registry, iconThemes *icontheme.Registry, locpacks *locpack.Registry) *preferenceState {
+	p := &preferenceState{store: store, langs: langs, themes: themes, iconThemes: iconThemes, locpacks: locpacks, open: ui.NewSignal(false), saveNote: ui.NewSignal("")}
 	p.exclusions = ui.NewSignal[*workspace.Exclusions](nil)
 	p.searchExclusions = ui.NewSignal[*workspace.Exclusions](nil)
 	p.load(userScope, "")
@@ -464,12 +479,32 @@ func newPreferencesWithIconThemes(store settings.Store, root string, langs *lang
 func (p *preferenceState) sanitizeValues(v settings.Values) {
 	// Ignore unknown values without changing the user's configuration file.
 	for _, def := range preferences {
-		if def.key == filesExclude || def.key == searchExclude || def.key == snippetTemplates || def.key == localHistoryExclude || def.key == lspServers || def.key == editorAssociations {
+		if def.key == filesExclude || def.key == searchExclude || def.key == snippetTemplates || def.key == localHistoryExclude || def.key == lspServers || def.key == editorAssociations || def.key == formatPrefCommands || def.key == formatPrefOnSaveExclude {
 			continue // Structured settings have their own editors.
 		}
 		if x, ok := v[def.key]; ok {
 			valid := slices.Contains(def.options, x)
-			if def.key == defaultLanguage {
+			if def.key == displayLanguage {
+				if x == "system" {
+					valid = true
+				} else if norm := i18n.Normalize(x); norm != "" {
+					if norm == "zh-Hans" || norm == "en" {
+						valid = true
+						v[def.key] = norm
+					} else if p.locpacks != nil {
+						if m, ok := p.locpacks.Lookup(norm); ok {
+							valid = true
+							v[def.key] = m.Tag
+						} else if slices.Contains(i18n.Languages(), norm) {
+							valid = true
+							v[def.key] = norm
+						}
+					} else if slices.Contains(i18n.Languages(), norm) {
+						valid = true
+						v[def.key] = norm
+					}
+				}
+			} else if def.key == defaultLanguage {
 				valid = x == "plain" || (p.langs != nil && p.langs.Named(x) != nil)
 			} else if def.key == colorTheme {
 				valid = x == "system" || x == "light" || x == "dark" || (p.themes != nil && p.themes.Lookup(x) != nil)

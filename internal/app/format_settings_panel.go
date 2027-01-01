@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"unicode"
+	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -96,10 +98,56 @@ func probeAllFormatHealth(
 	lspConfigs, lspWSConfigs map[string]settings.LSPServerConfig,
 	env []string,
 ) []formatHealthEntry {
-	results := make([]formatHealthEntry, len(formatHealthTargets))
+	return probeAllFormatHealthWithPlugins(ctx, wsRoot, userCfg, wsCfg, lspConfigs, lspWSConfigs, env, nil, nil)
+}
+
+func formatTitleCaseLangID(langID string) string {
+	if langID == "" {
+		return ""
+	}
+	r, size := utf8.DecodeRuneInString(langID)
+	return string(unicode.ToUpper(r)) + langID[size:]
+}
+
+func formatHealthTargetsWithPlugins(pluginFormatters []builtinFormatter) []formatHealthTarget {
+	targets := slices.Clone(formatHealthTargets)
+	seen := make(map[string]bool, len(targets))
+	for _, t := range targets {
+		seen[t.langID] = true
+		seen[lspConfigLanguageKey(t.langID)] = true
+		seen[lspConfigFamilyKey(t.langID)] = true
+	}
+	for _, f := range pluginFormatters {
+		for _, langID := range f.languages {
+			if langID == "" || seen[langID] || seen[lspConfigLanguageKey(langID)] || seen[lspConfigFamilyKey(langID)] {
+				continue
+			}
+			seen[langID] = true
+			targets = append(targets, formatHealthTarget{
+				key:    langID,
+				label:  formatTitleCaseLangID(langID),
+				langID: langID,
+				sample: "file." + langID,
+			})
+		}
+	}
+	return targets
+}
+
+func probeAllFormatHealthWithPlugins(
+	ctx context.Context,
+	wsRoot string,
+	userCfg, wsCfg settings.FormatConfig,
+	lspConfigs, lspWSConfigs map[string]settings.LSPServerConfig,
+	env []string,
+	pluginServers []builtinLSPServer,
+	pluginFormatters []builtinFormatter,
+) []formatHealthEntry {
+	targets := formatHealthTargetsWithPlugins(pluginFormatters)
+	results := make([]formatHealthEntry, len(targets))
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, 6)
-	for i, target := range formatHealthTargets {
+	for i, target := range targets {
 		i, target := i, target
 		wg.Add(1)
 		go func() {
@@ -110,7 +158,7 @@ func probeAllFormatHealth(
 			case <-ctx.Done():
 				return
 			}
-			results[i] = probeSingleFormatHealth(wsRoot, target, userCfg, wsCfg, lspConfigs, lspWSConfigs, env)
+			results[i] = probeSingleFormatHealthWithPlugins(wsRoot, target, userCfg, wsCfg, lspConfigs, lspWSConfigs, env, pluginServers, pluginFormatters)
 		}()
 	}
 	wg.Wait()
@@ -124,6 +172,18 @@ func probeSingleFormatHealth(
 	lspConfigs, lspWSConfigs map[string]settings.LSPServerConfig,
 	env []string,
 ) formatHealthEntry {
+	return probeSingleFormatHealthWithPlugins(wsRoot, target, userCfg, wsCfg, lspConfigs, lspWSConfigs, env, nil, nil)
+}
+
+func probeSingleFormatHealthWithPlugins(
+	wsRoot string,
+	target formatHealthTarget,
+	userCfg, wsCfg settings.FormatConfig,
+	lspConfigs, lspWSConfigs map[string]settings.LSPServerConfig,
+	env []string,
+	pluginServers []builtinLSPServer,
+	pluginFormatters []builtinFormatter,
+) formatHealthEntry {
 	filePath := ""
 	if wsRoot != "" {
 		filePath = filepath.Join(wsRoot, target.sample)
@@ -133,21 +193,22 @@ func probeSingleFormatHealth(
 
 	lspReady := false
 	lspName := ""
-	if res := resolveLSPServerDetailed(wsRoot, filePath, target.langID, lspConfigs, lspWSConfigs, env, nil); res.server != nil {
+	if res := resolveLSPServerWithPlugins(wsRoot, filePath, target.langID, lspConfigs, lspWSConfigs, env, nil, pluginServers); res.server != nil {
 		lspReady = true
 		lspName = res.server.name
 	}
 
 	plan := resolveFormatPlan(formatResolveInput{
-		workspaceRoot: wsRoot,
-		filePath:      filePath,
-		langID:        target.langID,
-		tabSize:       4,
-		userCfg:       userCfg,
-		wsCfg:         wsCfg,
-		lspReady:      lspReady,
-		lspServerName: lspName,
-		env:           env,
+		workspaceRoot:    wsRoot,
+		filePath:         filePath,
+		langID:           target.langID,
+		tabSize:          4,
+		userCfg:          userCfg,
+		wsCfg:            wsCfg,
+		lspReady:         lspReady,
+		lspServerName:    lspName,
+		env:              env,
+		pluginFormatters: pluginFormatters,
 	})
 	return formatHealthEntry{
 		key:        target.key,
@@ -274,19 +335,41 @@ func (a *app) formatToolsEditor(scope int) {
 	// 2. Additional languages not covered by formatHealthTargets, plus inline editor
 	// when editing a custom command.
 	type editorState struct {
-		raw     string
-		editing *string
+		raw       string
+		editing   *string
+		pluginRev int
 	}
 	ui.DynamicOn(func() editorState {
+		pluginRev := 0
+		if a.plugins != nil {
+			pluginRev = a.plugins.revision.Get()
+		}
 		return editorState{
-			raw:     a.prefs.layers[scope].Get()[settings.FormatCommands],
-			editing: editing.Get(),
+			raw:       a.prefs.layers[scope].Get()[settings.FormatCommands],
+			editing:   editing.Get(),
+			pluginRev: pluginRev,
 		}
 	}, func(st editorState) {
 		layer := a.prefs.formatLayer(scope)
+		var pluginFmts []builtinFormatter
+		if a.plugins != nil {
+			pluginFmts = a.plugins.formatterSnapshot()
+		}
+		knownTargets := formatHealthTargetsWithPlugins(pluginFmts)
+		isKnownTarget := func(lang string) bool {
+			if isBuiltinFormatTarget(lang) {
+				return true
+			}
+			for _, t := range knownTargets {
+				if t.key == lang || t.langID == lang {
+					return true
+				}
+			}
+			return false
+		}
 		keys := make([]string, 0, len(layer.Commands))
 		for k := range layer.Commands {
-			if !isBuiltinFormatTarget(k) {
+			if !isKnownTarget(k) {
 				keys = append(keys, k)
 			}
 		}
@@ -355,9 +438,15 @@ func (a *app) formatHealthStatusPanel(scope int, onEditCustom func(langID string
 		}
 		lspConfigs := a.prefs.lspServersFor(scope)
 		lspWSConfigs := a.prefs.lspServerLayer(workspaceScope)
+		var pluginServers []builtinLSPServer
+		var pluginFormatters []builtinFormatter
+		if a.plugins != nil {
+			pluginServers = a.plugins.lspServerSnapshot()
+			pluginFormatters = a.plugins.formatterSnapshot()
+		}
 		go func() {
 			env := a.formatter.env(a)
-			res := probeAllFormatHealth(ctx, wsRoot, userCfg, wsCfg, lspConfigs, lspWSConfigs, env)
+			res := probeAllFormatHealthWithPlugins(ctx, wsRoot, userCfg, wsCfg, lspConfigs, lspWSConfigs, env, pluginServers, pluginFormatters)
 			cancel()
 			c.Post(func() {
 				if mySeq != seq {
@@ -489,8 +578,15 @@ func (a *app) formatHealthStatusPanel(scope int, onEditCustom func(langID string
 							m.Item(loc.FormatUseLsp()).Checked(isLSP).OnClick(func() {
 								a.saveFormatCommand(scope, entry.langID, "lsp")
 							})
-							m.Separator()
-							for _, cand := range builtinFormattersForLanguage(entry.langID) {
+							var pluginFmts []builtinFormatter
+							if a.plugins != nil {
+								pluginFmts = a.plugins.formatterSnapshot()
+							}
+							cands := mergedFormattersForLanguage(entry.langID, pluginFmts)
+							if len(cands) > 0 {
+								m.Separator()
+							}
+							for _, cand := range cands {
 								cand := cand
 								cmdLine := settings.JoinCommandArgs(cand.command)
 								m.Item(cand.name).Subtitle(cmdLine).Checked(entry.configured && entry.rawCmd == cmdLine).

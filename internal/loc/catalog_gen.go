@@ -13618,25 +13618,25 @@ func (msgs Messages) LspEnabledDescription() string {
 	return Catalog.Format(msgs.locale, "lspEnabledDescription", nil)
 }
 
-// LspAutoStart says "自动启动全局语言服务器"
+// LspAutoStart says "在受信任工作区中自动启动语言服务器"
 // in the language the app shows.
 func LspAutoStart() string {
 	return Catalog.Say("lspAutoStart", nil)
 }
 
-// LspAutoStart says "自动启动全局语言服务器"
+// LspAutoStart says "在受信任工作区中自动启动语言服务器"
 // in the language of msgs.
 func (msgs Messages) LspAutoStart() string {
 	return Catalog.Format(msgs.locale, "lspAutoStart", nil)
 }
 
-// LspAutoStartDescription says "自动启动 PATH 中全局安装的语言服务器。项目目录内的可执行文件（如 node_modules/.bin…"
+// LspAutoStartDescription says "…"
 // in the language the app shows.
 func LspAutoStartDescription() string {
 	return Catalog.Say("lspAutoStartDescription", nil)
 }
 
-// LspAutoStartDescription says "自动启动 PATH 中全局安装的语言服务器。项目目录内的可执行文件（如 node_modules/.bin…"
+// LspAutoStartDescription says "…"
 // in the language of msgs.
 func (msgs Messages) LspAutoStartDescription() string {
 	return Catalog.Format(msgs.locale, "lspAutoStartDescription", nil)
@@ -14288,18 +14288,6 @@ func LspOfferTrust() string {
 // in the language of msgs.
 func (msgs Messages) LspOfferTrust() string {
 	return Catalog.Format(msgs.locale, "lspOfferTrust", nil)
-}
-
-// LspOfferProjectBinary says "此服务器来自项目目录或工作区配置，可能运行项目中的代码。"
-// in the language the app shows.
-func LspOfferProjectBinary() string {
-	return Catalog.Say("lspOfferProjectBinary", nil)
-}
-
-// LspOfferProjectBinary says "此服务器来自项目目录或工作区配置，可能运行项目中的代码。"
-// in the language of msgs.
-func (msgs Messages) LspOfferProjectBinary() string {
-	return Catalog.Format(msgs.locale, "lspOfferProjectBinary", nil)
 }
 
 // LspEnable says "启用"
@@ -16414,42 +16402,6 @@ func (msgs Messages) FormatDisabledForLanguage(language string) string {
 	return Catalog.Format(msgs.locale, "formatDisabledForLanguage", map[string]any{"language": language})
 }
 
-// FormatApproveTitle says "允许在当前项目运行格式化工具 {tool} 吗？"
-// in the language the app shows.
-func FormatApproveTitle(tool string) string {
-	return Catalog.Say("formatApproveTitle", map[string]any{"tool": tool})
-}
-
-// FormatApproveTitle says "允许在当前项目运行格式化工具 {tool} 吗？"
-// in the language of msgs.
-func (msgs Messages) FormatApproveTitle(tool string) string {
-	return Catalog.Format(msgs.locale, "formatApproveTitle", map[string]any{"tool": tool})
-}
-
-// FormatApproveDetail says "此格式化工具来自项目目录或工作区配置，执行时可能运行项目代码。\n\n命令：{command}\n…"
-// in the language the app shows.
-func FormatApproveDetail(command string, root string) string {
-	return Catalog.Say("formatApproveDetail", map[string]any{"command": command, "root": root})
-}
-
-// FormatApproveDetail says "此格式化工具来自项目目录或工作区配置，执行时可能运行项目代码。\n\n命令：{command}\n…"
-// in the language of msgs.
-func (msgs Messages) FormatApproveDetail(command string, root string) string {
-	return Catalog.Format(msgs.locale, "formatApproveDetail", map[string]any{"command": command, "root": root})
-}
-
-// FormatApproveAllow says "允许并格式化"
-// in the language the app shows.
-func FormatApproveAllow() string {
-	return Catalog.Say("formatApproveAllow", nil)
-}
-
-// FormatApproveAllow says "允许并格式化"
-// in the language of msgs.
-func (msgs Messages) FormatApproveAllow() string {
-	return Catalog.Format(msgs.locale, "formatApproveAllow", nil)
-}
-
 // FormatSelectTool says "选择 {language} 格式化程序"
 // in the language the app shows.
 func FormatSelectTool(language string) string {
@@ -17480,18 +17432,6 @@ func LspEditOutsideWorkspace(path string) string {
 // in the language of msgs.
 func (msgs Messages) LspEditOutsideWorkspace(path string) string {
 	return Catalog.Format(msgs.locale, "lspEditOutsideWorkspace", map[string]any{"path": path})
-}
-
-// FormatApproveConfigDetail says "此格式化工具可能会加载并执行当前项目中的配置文件或插件。\n\n命令：{command}\n配置：{co…"
-// in the language the app shows.
-func FormatApproveConfigDetail(command string, config string, root string) string {
-	return Catalog.Say("formatApproveConfigDetail", map[string]any{"command": command, "config": config, "root": root})
-}
-
-// FormatApproveConfigDetail says "此格式化工具可能会加载并执行当前项目中的配置文件或插件。\n\n命令：{command}\n配置：{co…"
-// in the language of msgs.
-func (msgs Messages) FormatApproveConfigDetail(command string, config string, root string) string {
-	return Catalog.Format(msgs.locale, "formatApproveConfigDetail", map[string]any{"command": command, "config": config, "root": root})
 }
 
 // FilesOpenWith says "打开方式…"
@@ -19664,4 +19604,628 @@ func TitlebarAdminBrand() string {
 // in the language of msgs.
 func (msgs Messages) TitlebarAdminBrand() string {
 	return Catalog.Format(msgs.locale, "titlebarAdminBrand", nil)
+}
+
+// DisplayLanguageConfigure says "配置显示语言"
+// in the language the app shows.
+func DisplayLanguageConfigure() string {
+	return Catalog.Say("displayLanguageConfigure", nil)
+}
+
+// DisplayLanguageConfigure says "配置显示语言"
+// in the language of msgs.
+func (msgs Messages) DisplayLanguageConfigure() string {
+	return Catalog.Format(msgs.locale, "displayLanguageConfigure", nil)
+}
+
+// DisplayLanguagePickerTitle says "选择显示语言"
+// in the language the app shows.
+func DisplayLanguagePickerTitle() string {
+	return Catalog.Say("displayLanguagePickerTitle", nil)
+}
+
+// DisplayLanguagePickerTitle says "选择显示语言"
+// in the language of msgs.
+func (msgs Messages) DisplayLanguagePickerTitle() string {
+	return Catalog.Format(msgs.locale, "displayLanguagePickerTitle", nil)
+}
+
+// DisplayLanguageGroupBuiltin says "内置语言"
+// in the language the app shows.
+func DisplayLanguageGroupBuiltin() string {
+	return Catalog.Say("displayLanguageGroupBuiltin", nil)
+}
+
+// DisplayLanguageGroupBuiltin says "内置语言"
+// in the language of msgs.
+func (msgs Messages) DisplayLanguageGroupBuiltin() string {
+	return Catalog.Format(msgs.locale, "displayLanguageGroupBuiltin", nil)
+}
+
+// DisplayLanguageGroupExternal says "语言包"
+// in the language the app shows.
+func DisplayLanguageGroupExternal() string {
+	return Catalog.Say("displayLanguageGroupExternal", nil)
+}
+
+// DisplayLanguageGroupExternal says "语言包"
+// in the language of msgs.
+func (msgs Messages) DisplayLanguageGroupExternal() string {
+	return Catalog.Format(msgs.locale, "displayLanguageGroupExternal", nil)
+}
+
+// DisplayLanguageOpenFolder says "打开语言包目录…"
+// in the language the app shows.
+func DisplayLanguageOpenFolder() string {
+	return Catalog.Say("displayLanguageOpenFolder", nil)
+}
+
+// DisplayLanguageOpenFolder says "打开语言包目录…"
+// in the language of msgs.
+func (msgs Messages) DisplayLanguageOpenFolder() string {
+	return Catalog.Format(msgs.locale, "displayLanguageOpenFolder", nil)
+}
+
+// DisplayLanguageOpenFolderDetail says "将 <tag>.json、文件夹或 .zip 语言包放入此目录"
+// in the language the app shows.
+func DisplayLanguageOpenFolderDetail() string {
+	return Catalog.Say("displayLanguageOpenFolderDetail", nil)
+}
+
+// DisplayLanguageOpenFolderDetail says "将 <tag>.json、文件夹或 .zip 语言包放入此目录"
+// in the language of msgs.
+func (msgs Messages) DisplayLanguageOpenFolderDetail() string {
+	return Catalog.Format(msgs.locale, "displayLanguageOpenFolderDetail", nil)
+}
+
+// DisplayLanguageExportTemplate says "导出翻译模板…"
+// in the language the app shows.
+func DisplayLanguageExportTemplate() string {
+	return Catalog.Say("displayLanguageExportTemplate", nil)
+}
+
+// DisplayLanguageExportTemplate says "导出翻译模板…"
+// in the language of msgs.
+func (msgs Messages) DisplayLanguageExportTemplate() string {
+	return Catalog.Format(msgs.locale, "displayLanguageExportTemplate", nil)
+}
+
+// DisplayLanguageExportTemplateDetail says "导出英文基准模板文件用于制作语言包"
+// in the language the app shows.
+func DisplayLanguageExportTemplateDetail() string {
+	return Catalog.Say("displayLanguageExportTemplateDetail", nil)
+}
+
+// DisplayLanguageExportTemplateDetail says "导出英文基准模板文件用于制作语言包"
+// in the language of msgs.
+func (msgs Messages) DisplayLanguageExportTemplateDetail() string {
+	return Catalog.Format(msgs.locale, "displayLanguageExportTemplateDetail", nil)
+}
+
+// DisplayLanguageTemplateExported says "已导出翻译模板到 {path}"
+// in the language the app shows.
+func DisplayLanguageTemplateExported(path string) string {
+	return Catalog.Say("displayLanguageTemplateExported", map[string]any{"path": path})
+}
+
+// DisplayLanguageTemplateExported says "已导出翻译模板到 {path}"
+// in the language of msgs.
+func (msgs Messages) DisplayLanguageTemplateExported(path string) string {
+	return Catalog.Format(msgs.locale, "displayLanguageTemplateExported", map[string]any{"path": path})
+}
+
+// DisplayLanguageCoverage says "已翻译 {percent}%"
+// in the language the app shows.
+func DisplayLanguageCoverage(percent string) string {
+	return Catalog.Say("displayLanguageCoverage", map[string]any{"percent": percent})
+}
+
+// DisplayLanguageCoverage says "已翻译 {percent}%"
+// in the language of msgs.
+func (msgs Messages) DisplayLanguageCoverage(percent string) string {
+	return Catalog.Format(msgs.locale, "displayLanguageCoverage", map[string]any{"percent": percent})
+}
+
+// Plugins says "插件"
+// in the language the app shows.
+func Plugins() string {
+	return Catalog.Say("plugins", nil)
+}
+
+// Plugins says "插件"
+// in the language of msgs.
+func (msgs Messages) Plugins() string {
+	return Catalog.Format(msgs.locale, "plugins", nil)
+}
+
+// PluginsManage says "管理插件"
+// in the language the app shows.
+func PluginsManage() string {
+	return Catalog.Say("pluginsManage", nil)
+}
+
+// PluginsManage says "管理插件"
+// in the language of msgs.
+func (msgs Messages) PluginsManage() string {
+	return Catalog.Format(msgs.locale, "pluginsManage", nil)
+}
+
+// PluginsSectionDescription says "管理本地安装的插件与开发目录链接。外部程序执行受工作区信任控制。"
+// in the language the app shows.
+func PluginsSectionDescription() string {
+	return Catalog.Say("pluginsSectionDescription", nil)
+}
+
+// PluginsSectionDescription says "管理本地安装的插件与开发目录链接。外部程序执行受工作区信任控制。"
+// in the language of msgs.
+func (msgs Messages) PluginsSectionDescription() string {
+	return Catalog.Format(msgs.locale, "pluginsSectionDescription", nil)
+}
+
+// PluginsInstallFromFolder says "从文件夹安装…"
+// in the language the app shows.
+func PluginsInstallFromFolder() string {
+	return Catalog.Say("pluginsInstallFromFolder", nil)
+}
+
+// PluginsInstallFromFolder says "从文件夹安装…"
+// in the language of msgs.
+func (msgs Messages) PluginsInstallFromFolder() string {
+	return Catalog.Format(msgs.locale, "pluginsInstallFromFolder", nil)
+}
+
+// PluginsInstallFromZip says "从 ZIP 安装…"
+// in the language the app shows.
+func PluginsInstallFromZip() string {
+	return Catalog.Say("pluginsInstallFromZip", nil)
+}
+
+// PluginsInstallFromZip says "从 ZIP 安装…"
+// in the language of msgs.
+func (msgs Messages) PluginsInstallFromZip() string {
+	return Catalog.Format(msgs.locale, "pluginsInstallFromZip", nil)
+}
+
+// PluginsLoadDevFolder says "加载开发目录…"
+// in the language the app shows.
+func PluginsLoadDevFolder() string {
+	return Catalog.Say("pluginsLoadDevFolder", nil)
+}
+
+// PluginsLoadDevFolder says "加载开发目录…"
+// in the language of msgs.
+func (msgs Messages) PluginsLoadDevFolder() string {
+	return Catalog.Format(msgs.locale, "pluginsLoadDevFolder", nil)
+}
+
+// PluginsReloadAll says "重载插件"
+// in the language the app shows.
+func PluginsReloadAll() string {
+	return Catalog.Say("pluginsReloadAll", nil)
+}
+
+// PluginsReloadAll says "重载插件"
+// in the language of msgs.
+func (msgs Messages) PluginsReloadAll() string {
+	return Catalog.Format(msgs.locale, "pluginsReloadAll", nil)
+}
+
+// PluginsOpenFolder says "打开插件目录"
+// in the language the app shows.
+func PluginsOpenFolder() string {
+	return Catalog.Say("pluginsOpenFolder", nil)
+}
+
+// PluginsOpenFolder says "打开插件目录"
+// in the language of msgs.
+func (msgs Messages) PluginsOpenFolder() string {
+	return Catalog.Format(msgs.locale, "pluginsOpenFolder", nil)
+}
+
+// PluginsEmpty says "尚未安装任何插件。可从本地文件夹、ZIP 压缩包安装或加载开发目录。"
+// in the language the app shows.
+func PluginsEmpty() string {
+	return Catalog.Say("pluginsEmpty", nil)
+}
+
+// PluginsEmpty says "尚未安装任何插件。可从本地文件夹、ZIP 压缩包安装或加载开发目录。"
+// in the language of msgs.
+func (msgs Messages) PluginsEmpty() string {
+	return Catalog.Format(msgs.locale, "pluginsEmpty", nil)
+}
+
+// PluginsBadgeDev says "开发"
+// in the language the app shows.
+func PluginsBadgeDev() string {
+	return Catalog.Say("pluginsBadgeDev", nil)
+}
+
+// PluginsBadgeDev says "开发"
+// in the language of msgs.
+func (msgs Messages) PluginsBadgeDev() string {
+	return Catalog.Format(msgs.locale, "pluginsBadgeDev", nil)
+}
+
+// PluginsBadgeInstalled says "已安装"
+// in the language the app shows.
+func PluginsBadgeInstalled() string {
+	return Catalog.Say("pluginsBadgeInstalled", nil)
+}
+
+// PluginsBadgeInstalled says "已安装"
+// in the language of msgs.
+func (msgs Messages) PluginsBadgeInstalled() string {
+	return Catalog.Format(msgs.locale, "pluginsBadgeInstalled", nil)
+}
+
+// PluginsBadgeDisabled says "已禁用"
+// in the language the app shows.
+func PluginsBadgeDisabled() string {
+	return Catalog.Say("pluginsBadgeDisabled", nil)
+}
+
+// PluginsBadgeDisabled says "已禁用"
+// in the language of msgs.
+func (msgs Messages) PluginsBadgeDisabled() string {
+	return Catalog.Format(msgs.locale, "pluginsBadgeDisabled", nil)
+}
+
+// PluginsBadgeIncompatible says "不兼容"
+// in the language the app shows.
+func PluginsBadgeIncompatible() string {
+	return Catalog.Say("pluginsBadgeIncompatible", nil)
+}
+
+// PluginsBadgeIncompatible says "不兼容"
+// in the language of msgs.
+func (msgs Messages) PluginsBadgeIncompatible() string {
+	return Catalog.Format(msgs.locale, "pluginsBadgeIncompatible", nil)
+}
+
+// PluginsBadgeError says "错误"
+// in the language the app shows.
+func PluginsBadgeError() string {
+	return Catalog.Say("pluginsBadgeError", nil)
+}
+
+// PluginsBadgeError says "错误"
+// in the language of msgs.
+func (msgs Messages) PluginsBadgeError() string {
+	return Catalog.Format(msgs.locale, "pluginsBadgeError", nil)
+}
+
+// PluginsEnable says "启用"
+// in the language the app shows.
+func PluginsEnable() string {
+	return Catalog.Say("pluginsEnable", nil)
+}
+
+// PluginsEnable says "启用"
+// in the language of msgs.
+func (msgs Messages) PluginsEnable() string {
+	return Catalog.Format(msgs.locale, "pluginsEnable", nil)
+}
+
+// PluginsDisable says "禁用"
+// in the language the app shows.
+func PluginsDisable() string {
+	return Catalog.Say("pluginsDisable", nil)
+}
+
+// PluginsDisable says "禁用"
+// in the language of msgs.
+func (msgs Messages) PluginsDisable() string {
+	return Catalog.Format(msgs.locale, "pluginsDisable", nil)
+}
+
+// PluginsReload says "重载"
+// in the language the app shows.
+func PluginsReload() string {
+	return Catalog.Say("pluginsReload", nil)
+}
+
+// PluginsReload says "重载"
+// in the language of msgs.
+func (msgs Messages) PluginsReload() string {
+	return Catalog.Format(msgs.locale, "pluginsReload", nil)
+}
+
+// PluginsUninstall says "卸载"
+// in the language the app shows.
+func PluginsUninstall() string {
+	return Catalog.Say("pluginsUninstall", nil)
+}
+
+// PluginsUninstall says "卸载"
+// in the language of msgs.
+func (msgs Messages) PluginsUninstall() string {
+	return Catalog.Format(msgs.locale, "pluginsUninstall", nil)
+}
+
+// PluginsUnlink says "取消链接"
+// in the language the app shows.
+func PluginsUnlink() string {
+	return Catalog.Say("pluginsUnlink", nil)
+}
+
+// PluginsUnlink says "取消链接"
+// in the language of msgs.
+func (msgs Messages) PluginsUnlink() string {
+	return Catalog.Format(msgs.locale, "pluginsUnlink", nil)
+}
+
+// PluginsInstalledNotice says "已安装插件 {name}"
+// in the language the app shows.
+func PluginsInstalledNotice(name string) string {
+	return Catalog.Say("pluginsInstalledNotice", map[string]any{"name": name})
+}
+
+// PluginsInstalledNotice says "已安装插件 {name}"
+// in the language of msgs.
+func (msgs Messages) PluginsInstalledNotice(name string) string {
+	return Catalog.Format(msgs.locale, "pluginsInstalledNotice", map[string]any{"name": name})
+}
+
+// PluginsDevLinkedNotice says "已加载开发插件 {name}"
+// in the language the app shows.
+func PluginsDevLinkedNotice(name string) string {
+	return Catalog.Say("pluginsDevLinkedNotice", map[string]any{"name": name})
+}
+
+// PluginsDevLinkedNotice says "已加载开发插件 {name}"
+// in the language of msgs.
+func (msgs Messages) PluginsDevLinkedNotice(name string) string {
+	return Catalog.Format(msgs.locale, "pluginsDevLinkedNotice", map[string]any{"name": name})
+}
+
+// PluginsUninstalledNotice says "已移除插件 {name}"
+// in the language the app shows.
+func PluginsUninstalledNotice(name string) string {
+	return Catalog.Say("pluginsUninstalledNotice", map[string]any{"name": name})
+}
+
+// PluginsUninstalledNotice says "已移除插件 {name}"
+// in the language of msgs.
+func (msgs Messages) PluginsUninstalledNotice(name string) string {
+	return Catalog.Format(msgs.locale, "pluginsUninstalledNotice", map[string]any{"name": name})
+}
+
+// PluginsReloadedNotice says "已重新加载插件"
+// in the language the app shows.
+func PluginsReloadedNotice() string {
+	return Catalog.Say("pluginsReloadedNotice", nil)
+}
+
+// PluginsReloadedNotice says "已重新加载插件"
+// in the language of msgs.
+func (msgs Messages) PluginsReloadedNotice() string {
+	return Catalog.Format(msgs.locale, "pluginsReloadedNotice", nil)
+}
+
+// PluginsActionFailed says "插件操作失败：{error}"
+// in the language the app shows.
+func PluginsActionFailed(error string) string {
+	return Catalog.Say("pluginsActionFailed", map[string]any{"error": error})
+}
+
+// PluginsActionFailed says "插件操作失败：{error}"
+// in the language of msgs.
+func (msgs Messages) PluginsActionFailed(error string) string {
+	return Catalog.Format(msgs.locale, "pluginsActionFailed", map[string]any{"error": error})
+}
+
+// PluginsExternalPrograms says "声明的外部程序"
+// in the language the app shows.
+func PluginsExternalPrograms() string {
+	return Catalog.Say("pluginsExternalPrograms", nil)
+}
+
+// PluginsExternalPrograms says "声明的外部程序"
+// in the language of msgs.
+func (msgs Messages) PluginsExternalPrograms() string {
+	return Catalog.Format(msgs.locale, "pluginsExternalPrograms", nil)
+}
+
+// PluginsProgramShellBadge says "Shell 模式"
+// in the language the app shows.
+func PluginsProgramShellBadge() string {
+	return Catalog.Say("pluginsProgramShellBadge", nil)
+}
+
+// PluginsProgramShellBadge says "Shell 模式"
+// in the language of msgs.
+func (msgs Messages) PluginsProgramShellBadge() string {
+	return Catalog.Format(msgs.locale, "pluginsProgramShellBadge", nil)
+}
+
+// PluginsRestrictedWorkspace says "当前工作区处于受限模式，已阻止插件“{plugin}”运行外部程序。请先信任当前工作区。"
+// in the language the app shows.
+func PluginsRestrictedWorkspace(plugin string) string {
+	return Catalog.Say("pluginsRestrictedWorkspace", map[string]any{"plugin": plugin})
+}
+
+// PluginsRestrictedWorkspace says "当前工作区处于受限模式，已阻止插件“{plugin}”运行外部程序。请先信任当前工作区。"
+// in the language of msgs.
+func (msgs Messages) PluginsRestrictedWorkspace(plugin string) string {
+	return Catalog.Format(msgs.locale, "pluginsRestrictedWorkspace", map[string]any{"plugin": plugin})
+}
+
+// PluginsCommandFailed says "插件命令“{title}”执行失败：{error}"
+// in the language the app shows.
+func PluginsCommandFailed(title string, error string) string {
+	return Catalog.Say("pluginsCommandFailed", map[string]any{"title": title, "error": error})
+}
+
+// PluginsCommandFailed says "插件命令“{title}”执行失败：{error}"
+// in the language of msgs.
+func (msgs Messages) PluginsCommandFailed(title string, error string) string {
+	return Catalog.Format(msgs.locale, "pluginsCommandFailed", map[string]any{"title": title, "error": error})
+}
+
+// PluginsCommandFinished says "插件命令“{title}”已完成"
+// in the language the app shows.
+func PluginsCommandFinished(title string) string {
+	return Catalog.Say("pluginsCommandFinished", map[string]any{"title": title})
+}
+
+// PluginsCommandFinished says "插件命令“{title}”已完成"
+// in the language of msgs.
+func (msgs Messages) PluginsCommandFinished(title string) string {
+	return Catalog.Format(msgs.locale, "pluginsCommandFinished", map[string]any{"title": title})
+}
+
+// PluginsContribThemes says "{count} 主题"
+// in the language the app shows.
+func PluginsContribThemes(count string) string {
+	return Catalog.Say("pluginsContribThemes", map[string]any{"count": count})
+}
+
+// PluginsContribThemes says "{count} 主题"
+// in the language of msgs.
+func (msgs Messages) PluginsContribThemes(count string) string {
+	return Catalog.Format(msgs.locale, "pluginsContribThemes", map[string]any{"count": count})
+}
+
+// PluginsContribIconThemes says "{count} 图标主题"
+// in the language the app shows.
+func PluginsContribIconThemes(count string) string {
+	return Catalog.Say("pluginsContribIconThemes", map[string]any{"count": count})
+}
+
+// PluginsContribIconThemes says "{count} 图标主题"
+// in the language of msgs.
+func (msgs Messages) PluginsContribIconThemes(count string) string {
+	return Catalog.Format(msgs.locale, "pluginsContribIconThemes", map[string]any{"count": count})
+}
+
+// PluginsContribLanguages says "{count} 语言"
+// in the language the app shows.
+func PluginsContribLanguages(count string) string {
+	return Catalog.Say("pluginsContribLanguages", map[string]any{"count": count})
+}
+
+// PluginsContribLanguages says "{count} 语言"
+// in the language of msgs.
+func (msgs Messages) PluginsContribLanguages(count string) string {
+	return Catalog.Format(msgs.locale, "pluginsContribLanguages", map[string]any{"count": count})
+}
+
+// PluginsContribLocalizations says "{count} 语言包"
+// in the language the app shows.
+func PluginsContribLocalizations(count string) string {
+	return Catalog.Say("pluginsContribLocalizations", map[string]any{"count": count})
+}
+
+// PluginsContribLocalizations says "{count} 语言包"
+// in the language of msgs.
+func (msgs Messages) PluginsContribLocalizations(count string) string {
+	return Catalog.Format(msgs.locale, "pluginsContribLocalizations", map[string]any{"count": count})
+}
+
+// PluginsContribSnippets says "{count} 片段"
+// in the language the app shows.
+func PluginsContribSnippets(count string) string {
+	return Catalog.Say("pluginsContribSnippets", map[string]any{"count": count})
+}
+
+// PluginsContribSnippets says "{count} 片段"
+// in the language of msgs.
+func (msgs Messages) PluginsContribSnippets(count string) string {
+	return Catalog.Format(msgs.locale, "pluginsContribSnippets", map[string]any{"count": count})
+}
+
+// PluginsContribLSP says "{count} LSP"
+// in the language the app shows.
+func PluginsContribLSP(count string) string {
+	return Catalog.Say("pluginsContribLSP", map[string]any{"count": count})
+}
+
+// PluginsContribLSP says "{count} LSP"
+// in the language of msgs.
+func (msgs Messages) PluginsContribLSP(count string) string {
+	return Catalog.Format(msgs.locale, "pluginsContribLSP", map[string]any{"count": count})
+}
+
+// PluginsContribFormatters says "{count} 格式化器"
+// in the language the app shows.
+func PluginsContribFormatters(count string) string {
+	return Catalog.Say("pluginsContribFormatters", map[string]any{"count": count})
+}
+
+// PluginsContribFormatters says "{count} 格式化器"
+// in the language of msgs.
+func (msgs Messages) PluginsContribFormatters(count string) string {
+	return Catalog.Format(msgs.locale, "pluginsContribFormatters", map[string]any{"count": count})
+}
+
+// PluginsContribFixers says "{count} 修复器"
+// in the language the app shows.
+func PluginsContribFixers(count string) string {
+	return Catalog.Say("pluginsContribFixers", map[string]any{"count": count})
+}
+
+// PluginsContribFixers says "{count} 修复器"
+// in the language of msgs.
+func (msgs Messages) PluginsContribFixers(count string) string {
+	return Catalog.Format(msgs.locale, "pluginsContribFixers", map[string]any{"count": count})
+}
+
+// PluginsContribCommands says "{count} 命令"
+// in the language the app shows.
+func PluginsContribCommands(count string) string {
+	return Catalog.Say("pluginsContribCommands", map[string]any{"count": count})
+}
+
+// PluginsContribCommands says "{count} 命令"
+// in the language of msgs.
+func (msgs Messages) PluginsContribCommands(count string) string {
+	return Catalog.Format(msgs.locale, "pluginsContribCommands", map[string]any{"count": count})
+}
+
+// PluginsConfirmUninstallTitle says "卸载插件“{name}”？"
+// in the language the app shows.
+func PluginsConfirmUninstallTitle(name string) string {
+	return Catalog.Say("pluginsConfirmUninstallTitle", map[string]any{"name": name})
+}
+
+// PluginsConfirmUninstallTitle says "卸载插件“{name}”？"
+// in the language of msgs.
+func (msgs Messages) PluginsConfirmUninstallTitle(name string) string {
+	return Catalog.Format(msgs.locale, "pluginsConfirmUninstallTitle", map[string]any{"name": name})
+}
+
+// PluginsConfirmUninstallDetail says "将删除已安装的插件文件。"
+// in the language the app shows.
+func PluginsConfirmUninstallDetail() string {
+	return Catalog.Say("pluginsConfirmUninstallDetail", nil)
+}
+
+// PluginsConfirmUninstallDetail says "将删除已安装的插件文件。"
+// in the language of msgs.
+func (msgs Messages) PluginsConfirmUninstallDetail() string {
+	return Catalog.Format(msgs.locale, "pluginsConfirmUninstallDetail", nil)
+}
+
+// PluginsConfirmUnlinkTitle says "取消链接开发插件“{name}”？"
+// in the language the app shows.
+func PluginsConfirmUnlinkTitle(name string) string {
+	return Catalog.Say("pluginsConfirmUnlinkTitle", map[string]any{"name": name})
+}
+
+// PluginsConfirmUnlinkTitle says "取消链接开发插件“{name}”？"
+// in the language of msgs.
+func (msgs Messages) PluginsConfirmUnlinkTitle(name string) string {
+	return Catalog.Format(msgs.locale, "pluginsConfirmUnlinkTitle", map[string]any{"name": name})
+}
+
+// PluginsConfirmUnlinkDetail says "仅从 MTE 移除链接，不会删除你磁盘上的插件源目录。"
+// in the language the app shows.
+func PluginsConfirmUnlinkDetail() string {
+	return Catalog.Say("pluginsConfirmUnlinkDetail", nil)
+}
+
+// PluginsConfirmUnlinkDetail says "仅从 MTE 移除链接，不会删除你磁盘上的插件源目录。"
+// in the language of msgs.
+func (msgs Messages) PluginsConfirmUnlinkDetail() string {
+	return Catalog.Format(msgs.locale, "pluginsConfirmUnlinkDetail", nil)
 }

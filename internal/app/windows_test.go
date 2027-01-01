@@ -481,7 +481,7 @@ func TestStartupMenuDedupAndBootLanguagesReuse(t *testing.T) {
 	th.mgr.bootLangs, th.mgr.bootLangErrs = bootLangs, bootErrs
 
 	first := th.mgr.open("", nil, false)
-	if first.langs != bootLangs {
+	if first.langs.Load() != bootLangs {
 		t.Fatal("expected initial window to reuse boot language registry")
 	}
 	if th.mgr.bootLangs != nil {
@@ -494,7 +494,7 @@ func TestStartupMenuDedupAndBootLanguagesReuse(t *testing.T) {
 	}
 
 	second := th.mgr.open("", nil, false)
-	if second.langs == bootLangs {
+	if second.langs.Load() == bootLangs {
 		t.Fatal("expected subsequent window to load fresh language registry")
 	}
 	beforeSwitch := th.appMenuSet

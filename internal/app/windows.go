@@ -15,7 +15,9 @@ import (
 
 	"mte/internal/languages"
 	"mte/internal/loc"
+	"mte/internal/locpack"
 	"mte/internal/pathutil"
+	"mte/internal/plugins"
 	"mte/internal/settings"
 	"mte/internal/textfile"
 )
@@ -45,6 +47,8 @@ type windowManager struct {
 	bootLangs         *languages.Registry
 	bootLangErrs      []error
 	bootLangsDone     chan struct{}
+	bootPlugins       *plugins.Registry
+	bootPluginErrs    []error
 	bootPreload       *bootPreload
 	themeSource       mygo.ThemeSource
 	themeSourceSet    bool
@@ -294,7 +298,8 @@ func (m *windowManager) openWithTasks(root string, tasks []cliOpenTask, restoreS
 	m.waitConfig()
 	opts := m.windowOptions(root)
 	langs, langErrs := m.takeBootLanguages()
-	a := newWorkbenchWithLanguages(root, m.history, langs, langErrs)
+	bootPlugins, bootPluginErrs := m.takeBootPlugins()
+	a := newWorkbenchWithBoot(root, m.history, langs, langErrs, bootPlugins, bootPluginErrs)
 	a.manager = m
 	a.setLocale = m.setLocale
 	if m.availableUpdate != "" {
@@ -382,11 +387,15 @@ func (m *windowManager) takeBootFile(path string, preferred textfile.Encoding) *
 }
 
 func (m *windowManager) preloadBootLanguages(configDir string) {
+	m.preloadBootLanguagesWithPlugins(configDir, nil)
+}
+
+func (m *windowManager) preloadBootLanguagesWithPlugins(configDir string, pluginCfgs []languages.UserLanguageConfig) {
 	done := make(chan struct{})
 	m.bootLangsDone = done
 	go func() {
 		defer close(done)
-		m.bootLangs, m.bootLangErrs = languages.New(configDir)
+		m.bootLangs, m.bootLangErrs = languages.NewWithPlugins(configDir, pluginCfgs)
 	}()
 }
 
@@ -398,6 +407,17 @@ func (m *windowManager) takeBootLanguages() (*languages.Registry, []error) {
 	langs, errs := m.bootLangs, m.bootLangErrs
 	m.bootLangs, m.bootLangErrs = nil, nil
 	return langs, errs
+}
+
+func (m *windowManager) setBootPlugins(reg *plugins.Registry, errs []error) {
+	m.bootPlugins = reg
+	m.bootPluginErrs = errs
+}
+
+func (m *windowManager) takeBootPlugins() (*plugins.Registry, []error) {
+	reg, errs := m.bootPlugins, m.bootPluginErrs
+	m.bootPlugins, m.bootPluginErrs = nil, nil
+	return reg, errs
 }
 
 func (m *windowManager) openNewWindow() *app {
@@ -543,6 +563,8 @@ func (m *windowManager) onQuitCanceled() {
 }
 
 func (m *windowManager) onClosed(a *app) {
+	a.windowClosing.Store(true)
+	a.teardownWorkbenchResources()
 	a.closeAllAuxWindows()
 	m.wait.onWindowClosed(a)
 	// If the last window closed individually (not via Cmd+Q), remember it so
@@ -873,6 +895,69 @@ func (m *windowManager) syncWorkspaceTrust(source *app, policy settings.Workspac
 		m.runOnWindow(target, func() {
 			target.applyRemoteWorkspaceTrust(snapshot)
 		})
+	}
+}
+
+func (m *windowManager) syncPlugins(source *app) {
+	for _, w := range m.windows {
+		if w == source {
+			continue
+		}
+		target := w
+		m.runOnWindow(target, func() {
+			target.reloadPluginsLocal(false)
+		})
+	}
+}
+
+func (m *windowManager) syncPluginSnapshot(source *app, snap pluginReloadSnapshot) {
+	for _, w := range m.windows {
+		if w == source || w.windowClosing.Load() || w.tornDown.Load() {
+			continue
+		}
+		target := w
+		var seq uint64
+		if target.plugins != nil {
+			seq = target.plugins.reloadSeq.Add(1)
+		}
+		targetSnap := snap
+		if snap.reg != nil {
+			targetSnap.reg = snap.reg.Clone()
+		}
+		apply := func() {
+			if target.windowClosing.Load() || target.tornDown.Load() {
+				return
+			}
+			if target.plugins != nil && target.plugins.reloadSeq.Load() != seq {
+				return
+			}
+			target.applyPluginReloadSnapshot(targetSnap, false)
+		}
+		if target.plugins != nil && target.plugins.hasUI() {
+			target.plugins.post(apply)
+		} else {
+			m.runOnWindow(target, apply)
+		}
+	}
+}
+
+func (m *windowManager) syncLocpacks(source *app, reg *locpack.Registry) {
+	for _, w := range m.windows {
+		if w == source || w.windowClosing.Load() || w.tornDown.Load() {
+			continue
+		}
+		target := w
+		apply := func() {
+			if target.windowClosing.Load() || target.tornDown.Load() {
+				return
+			}
+			target.applyLocpackRegistry(reg, false)
+		}
+		if target.plugins != nil && target.plugins.hasUI() {
+			target.plugins.post(apply)
+		} else {
+			m.runOnWindow(target, apply)
+		}
 	}
 }
 

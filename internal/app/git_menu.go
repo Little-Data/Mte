@@ -239,6 +239,7 @@ func (a *app) gitMenuFor(m *ui.Menu, root string, g *gitview.Status) {
 		a.showGitHistory()
 	}))
 	m.Item(loc.GitShowOutput()).OnClick(func() { a.showOutputChannel(outputChannelGit) })
+	a.appendPluginMenus(m, "git", root, true)
 }
 
 func (a *app) withRepoStatus(root, label string, cached *gitview.Status, fn func(*gitview.Status)) {

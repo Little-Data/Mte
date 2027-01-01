@@ -91,7 +91,10 @@
     "publicKey": "ZPCDTkiCYi4l3PmenY5aqpwbndYEifyFmVLl9Oyu95o="
   },
   "macos": {
-    "signingIdentity": "-"
+    "signingIdentity": "-",
+    "infoPlist": {
+      "CFBundleAllowMixedLocalizations": true
+    }
   },
   "windows": {
     "installerInclude": "packaging/windows/installer.nsh"
