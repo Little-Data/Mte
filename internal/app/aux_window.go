@@ -332,7 +332,7 @@ func (w *auxWindow) onClose(e *mygo.CloseEvent) {
 	docs := w.docs()
 	last := make([]*document, 0, len(docs))
 	for _, d := range docs {
-		if d.edit != nil && len(a.tabs.viewsOf(d)) == 1 {
+		if (d.edit != nil || d.hexModel != nil) && len(a.tabs.viewsOf(d)) == 1 {
 			last = append(last, d)
 		}
 	}
@@ -365,7 +365,7 @@ func (w *auxWindow) onClosed() {
 		tabs := g.tabs.Peek()
 		for i := len(tabs) - 1; i >= 0; i-- {
 			d := tabs[i]
-			if d.textModel == nil || len(a.tabs.viewsOf(d)) == 1 {
+			if (d.textModel == nil && d.hexModel == nil) || len(a.tabs.viewsOf(d)) == 1 {
 				releasedBytes += docMemoryBytes(d)
 			}
 			if !w.suppressHistory && !a.allowClose {
