@@ -78,27 +78,28 @@ index 1111111..2222222 100644
  			}
  			if old, ok := d.extra[f.Format]; ok {
  				procReleaseStgMedium.Call(uintptr(unsafe.Pointer(&old)))
-@@ -211,17 +218,20 @@ func initDataSource() {
+@@ -211,17 +218,19 @@ func initDataSource() {
  			if direction != 1 {
  				return eNotImpl
  			}
-+			d := dragObjects[this]
+ 			d := dragObjects[this]
  			var formats []formatEtc
--			for _, f := range dragObjects[this].formats {
-+			for _, f := range d.formats {
+ 			for _, f := range d.formats {
  				format := nativeFormat(f)
--				if provider := dragObjects[this].providers[f]; provider != nil && f == cfBitmap {
+-				if provider := d.providers[f]; provider != nil && f == cfBitmap {
 +				if m, ok := d.extra[f]; ok && m.Tymed != 0 {
 +					format.Tymed = m.Tymed
 +				} else if provider := d.providers[f]; provider != nil && f == cfBitmap {
  					format.Tymed = tymedGDI
- 				} else if provider != nil {
+ 				} else if provider != nil && !d.clipboard {
+ 					// Clipboard formats advertise HGLOBAL alone so OLE records
+ 					// memory handles (not streams) in Ole Private Data and apps
+ 					// like WPS Writer paste CF_HTML and text cleanly.
  					format.Tymed |= tymedStream
  				}
  				formats = append(formats, format)
  			}
--			if d := dragObjects[this]; d.fileData != nil {
-+			if d.fileData != nil {
+ 			if d.fileData != nil {
  				formats = append(formats, d.contents)
  			}
  			*(*uintptr)(native(out)) = newFormatEnum(formats, 0)
