@@ -662,7 +662,7 @@ func TestUpdateDialogHelpers(t *testing.T) {
 	if got := formatByteSize(3*1024*1024 + 512*1024); got != "3.5 MB" {
 		t.Fatalf("formatByteSize(3.5MB) = %q", got)
 	}
-	if !isExternalUpdateLink("https://github.com/Open-Mte/Mte/releases") ||
+	if !isExternalUpdateLink("https://github.com/Open-Mte/mte/releases") ||
 		isExternalUpdateLink("file:///etc/passwd") ||
 		isExternalUpdateLink("javascript:alert(1)") {
 		t.Fatal("unexpected isExternalUpdateLink classification")

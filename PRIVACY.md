@@ -1,7 +1,7 @@
 # Privacy Policy
 
 - **Effective Date:** January 1, 2027
-- **Applies to:** MTE (Mini Text Editor) desktop application (`Open-Mte/Mte`) and the project website (`https://mte.imalun.com`)
+- **Applies to:** MTE (Mini Text Editor) desktop application (`Open-Mte/mte`) and the project website (`https://mte.imalun.com`)
 
 MTE is a local-first, open-source native code editor. We do not collect telemetry, analytics, crash reports, or personal data, and we do not operate backend servers that receive your source code, files, or activity.
 
@@ -55,7 +55,7 @@ MTE integrates with the locally installed `git` and `ssh` executables to display
 
 MTE is designed to work offline. Network connections are initiated only for specific features and connect directly to the relevant third-party or user-specified endpoints:
 
-- **Application Updates:** When checking for or installing updates, MTE contacts GitHub Releases for `Open-Mte/Mte` to retrieve release metadata and signed update packages.
+- **Application Updates:** When checking for or installing updates, MTE contacts GitHub Releases for `Open-Mte/mte` to retrieve release metadata and signed update packages.
 - **Git Commit Author Avatars:** When viewing the Git Timeline, MTE may request commit author avatars from GitHub Avatars (`avatars.githubusercontent.com` / `github.com`) or Gravatar (`www.gravatar.com`, using the MD5 hash of the commit author's email address).
 - **Markdown Remote Images:** When previewing a Markdown document that references external `http://` or `https://` image URLs, MTE fetches those images directly from the referenced hosts.
 - **User-Initiated External Tools and Commands:** Remote Git operations (`fetch`, `pull`, `push`, `clone`), language server (LSP) or formatter installations, and commands you execute in the integrated terminal connect directly to the hosts configured by you or those tools.
@@ -85,8 +85,8 @@ The MTE project website is a static site hosted on GitHub Pages:
 
 ## 7. Changes and Contact
 
-Because MTE is open source, every change to this Privacy Policy is publicly tracked in the repository history at <https://github.com/Open-Mte/Mte>.
+Because MTE is open source, every change to this Privacy Policy is publicly tracked in the repository history at <https://github.com/Open-Mte/mte>.
 
 If you have questions or concerns about this Privacy Policy or MTE's data practices, please open an issue at:
 
-- **GitHub Issues:** <https://github.com/Open-Mte/Mte/issues>
+- **GitHub Issues:** <https://github.com/Open-Mte/mte/issues>

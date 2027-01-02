@@ -137,7 +137,7 @@ function buildFallbackRelease(repo: string): ChangelogRelease[] {
 }
 
 export function getAllChangelogReleases(): ChangelogRelease[] {
-  const repo = releaseDisplay.repo || 'Open-Mte/Mte';
+  const repo = releaseDisplay.repo || 'Open-Mte/mte';
   const candidates = [
     path.resolve(process.cwd(), '../CHANGELOG.md'),
     path.resolve(process.cwd(), 'CHANGELOG.md'),

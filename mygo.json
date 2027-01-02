@@ -87,7 +87,7 @@
   ],
   "i18n": { "dir": "internal/loc", "source": "zh-Hans" },
   "updates": {
-    "github": "Open-Mte/Mte",
+    "github": "Open-Mte/mte",
     "publicKey": "ZPCDTkiCYi4l3PmenY5aqpwbndYEifyFmVLl9Oyu95o="
   },
   "macos": {

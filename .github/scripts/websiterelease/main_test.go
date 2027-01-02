@@ -14,7 +14,7 @@ func TestBuildReleaseData(t *testing.T) {
 
 	if err := os.WriteFile(mygoPath, []byte(`{
   "version": "0.2.0",
-  "updates": { "github": "Open-Mte/Mte" }
+  "updates": { "github": "Open-Mte/mte" }
 }
 `), 0o644); err != nil {
 		t.Fatal(err)

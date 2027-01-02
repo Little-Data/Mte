@@ -6,7 +6,7 @@
 
 import { withBase } from '../utils/url.ts';
 
-const COMMIT_BASE_URL = 'https://github.com/Open-Mte/Mte/commit/';
+const COMMIT_BASE_URL = 'https://github.com/Open-Mte/mte/commit/';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const COPY = {

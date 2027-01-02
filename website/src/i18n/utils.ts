@@ -31,8 +31,8 @@ export function useTranslations(lang: Locale) {
 
 /**
  * Build a localized path respecting Astro's configured base path.
- * - zh-CN (default, unprefixed): `/Mte/` or `/Mte/<subpath>`
- * - en: `/Mte/en/` or `/Mte/en/<subpath>`
+ * - zh-CN (default, unprefixed): `/mte/` or `/mte/<subpath>`
+ * - en: `/mte/en/` or `/mte/en/<subpath>`
  */
 export function getLocalePath(lang: Locale, subpath = ''): string {
   const clean = subpath.replace(/^\/+/, '');

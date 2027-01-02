@@ -94,7 +94,7 @@ func buildReleaseData(mygoPath, goModPath, changelogPath, versionOverride string
 
 	repo := strings.TrimSpace(cfg.Updates.GitHub)
 	if repo == "" {
-		repo = "Open-Mte/Mte"
+		repo = "Open-Mte/mte"
 	}
 
 	rawGoMod, err := os.ReadFile(goModPath)

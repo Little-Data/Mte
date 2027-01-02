@@ -17,7 +17,7 @@ const { lang = DEFAULT_LOCALE } = Astro.props;
 const t = useTranslations(lang);
 
 const ver = releaseDisplay.version;
-const repo = releaseDisplay.repo || 'Open-Mte/Mte';
+const repo = releaseDisplay.repo || 'Open-Mte/mte';
 const dlBase = `https://github.com/${repo}/releases/download/v${ver}`;
 const artifacts = {
   macArmDmg: `${dlBase}/mte-${ver}-arm64.dmg`,

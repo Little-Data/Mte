@@ -141,8 +141,8 @@ export const I18N = {
     'rel.ab3Title': '纯本地运行与零遥测',
     'rel.ab3Desc': '无账号体系、无云端依赖、无埋点遥测，不捆绑外部工具链；所有文件、索引与配置完全保存在本地。',
     'rel.ab4Title': 'GNU GPL v3.0 开源',
-    'rel.ab4Desc': '完整源代码公开于 Open-Mte/Mte，采用 GPL-3.0-only 许可协议，欢迎 Issue 与 PR。',
-    'rel.qsCode': 'git clone https://github.com/Open-Mte/Mte.git && cd Mte\ngo run . .                                   # 打开当前目录\ngo tool mygo build -skip-dmg -skip-installer # 构建当前系统应用',
+    'rel.ab4Desc': '完整源代码公开于 Open-Mte/mte，采用 GPL-3.0-only 许可协议，欢迎 Issue 与 PR。',
+    'rel.qsCode': 'git clone https://github.com/Open-Mte/mte.git && cd mte\ngo run . .                                   # 打开当前目录\ngo tool mygo build -skip-dmg -skip-installer # 构建当前系统应用',
     'rel.copyCmd': '复制',
 
     'dl.kicker': '下载 · MTE {version}',
@@ -388,8 +388,8 @@ export const I18N = {
     'rel.ab3Title': 'Local-First & Zero Telemetry',
     'rel.ab3Desc': 'No accounts, cloud dependencies, telemetry, or bundled runtimes—your files, indexes, and settings stay 100% local.',
     'rel.ab4Title': 'GNU GPL v3.0 Licensed',
-    'rel.ab4Desc': 'Full source code is open at Open-Mte/Mte under GPL-3.0-only—issues and pull requests welcome.',
-    'rel.qsCode': 'git clone https://github.com/Open-Mte/Mte.git && cd Mte\ngo run . .                                   # Open current folder\ngo tool mygo build -skip-dmg -skip-installer # Build native app',
+    'rel.ab4Desc': 'Full source code is open at Open-Mte/mte under GPL-3.0-only—issues and pull requests welcome.',
+    'rel.qsCode': 'git clone https://github.com/Open-Mte/mte.git && cd mte\ngo run . .                                   # Open current folder\ngo tool mygo build -skip-dmg -skip-installer # Build native app',
     'rel.copyCmd': 'Copy',
 
     'dl.kicker': 'Download · MTE {version}',

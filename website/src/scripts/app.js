@@ -20,7 +20,7 @@ const DEFAULT_RELEASE = {
   date: '2026-12-22',
   goVersion: '1.27.3',
   mygoVersion: 'v1.0.0-beta.14',
-  changelogUrl: 'https://github.com/Open-Mte/Mte/blob/main/CHANGELOG.md',
+  changelogUrl: 'https://github.com/Open-Mte/mte/blob/main/CHANGELOG.md',
   items: null,
 };
 

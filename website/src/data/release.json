@@ -3,9 +3,9 @@
   "date": "2026-12-26",
   "goVersion": "1.27.3",
   "mygoVersion": "v1.0.0-beta.16",
-  "repo": "Open-Mte/Mte",
-  "changelogUrl": "https://github.com/Open-Mte/Mte/blob/main/CHANGELOG.md",
-  "releaseUrl": "https://github.com/Open-Mte/Mte/releases/tag/v0.1.4",
+  "repo": "Open-Mte/mte",
+  "changelogUrl": "https://github.com/Open-Mte/mte/blob/main/CHANGELOG.md",
+  "releaseUrl": "https://github.com/Open-Mte/mte/releases/tag/v0.1.4",
   "totalItems": 5,
   "items": [
     {
